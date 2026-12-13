@@ -1,0 +1,232 @@
+package iq.jafari.mathana;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+
+import iq.jafari.mathana.core.Models.AudioItem;
+import iq.jafari.mathana.core.Models.Config;
+
+/** أدوات بناء الواجهة برمجياً (بدون مكتبات خارجية) */
+final class Ui {
+    static final int GREEN = Color.parseColor("#0F5132");
+    static final int GOLD = Color.parseColor("#B8860B");
+    static final int BG = Color.parseColor("#F4F1EA");
+    static final int MUTED = Color.parseColor("#6B6B6B");
+    static final int RED = Color.parseColor("#B02A37");
+    static final String[] WEEKDAYS = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+    static final String[] GMONTHS = {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب",
+            "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"};
+
+    private Ui() {}
+
+    static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+    static TextView text(Context c, String s, float sp, boolean bold, int color) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        return t;
+    }
+
+    static TextView text(Context c, String s) { return text(c, s, 15, false, Color.BLACK); }
+
+    static TextView title(Context c, String s) {
+        TextView t = text(c, s, 17, true, GREEN);
+        t.setPadding(0, dp(c, 6), 0, dp(c, 6));
+        return t;
+    }
+
+    static LinearLayout vbox(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout hbox(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout card(Context c) {
+        LinearLayout l = vbox(c);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.WHITE);
+        g.setCornerRadius(dp(c, 12));
+        g.setStroke(dp(c, 1), Color.parseColor("#E2DCCB"));
+        l.setBackground(g);
+        int p = dp(c, 12);
+        l.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(c, 10));
+        l.setLayoutParams(lp);
+        return l;
+    }
+
+    static Button button(Context c, String s, View.OnClickListener l) {
+        Button b = new Button(c);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    static Button primary(Context c, String s, View.OnClickListener l) {
+        Button b = button(c, s, l);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(GREEN);
+        g.setCornerRadius(dp(c, 10));
+        b.setBackground(g);
+        b.setTextColor(Color.WHITE);
+        return b;
+    }
+
+    static LinearLayout.LayoutParams weight(float w) {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w);
+    }
+
+    /** صف «عنوان : قيمة» قابل للنقر */
+    static LinearLayout row(Context c, String label, String value, View.OnClickListener l) {
+        LinearLayout r = hbox(c);
+        int p = dp(c, 8);
+        r.setPadding(0, p, 0, p);
+        TextView a = text(c, label, 15, false, Color.BLACK);
+        TextView b = text(c, value, 15, true, l != null ? GREEN : Color.BLACK);
+        b.setGravity(Gravity.END);
+        r.addView(a, weight(1));
+        r.addView(b, weight(1));
+        if (l != null) {
+            r.setOnClickListener(l);
+            r.setBackgroundResource(android.R.drawable.list_selector_background);
+        }
+        return r;
+    }
+
+    static Switch toggle(Context c, String label, boolean on, Consumer<Boolean> cb) {
+        Switch s = new Switch(c);
+        s.setText(label);
+        s.setTextSize(15);
+        s.setChecked(on);
+        s.setPadding(0, dp(c, 6), 0, dp(c, 6));
+        s.setOnCheckedChangeListener((v, b) -> cb.accept(b));
+        return s;
+    }
+
+    static View divider(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(Color.parseColor("#EEE8D8"));
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1)));
+        return v;
+    }
+
+    // ---------------------------------------------------------------- حوارات
+    static void choose(Context c, String title, String[] items, int checked, IntConsumer cb) {
+        new AlertDialog.Builder(c).setTitle(title)
+                .setSingleChoiceItems(items, checked, (d, w) -> { d.dismiss(); cb.accept(w); })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    static void chooseMulti(Context c, String title, String[] items, boolean[] checked, Consumer<boolean[]> cb) {
+        boolean[] st = checked.clone();
+        new AlertDialog.Builder(c).setTitle(title)
+                .setMultiChoiceItems(items, st, (d, w, b) -> st[w] = b)
+                .setPositiveButton("موافق", (d, w) -> cb.accept(st))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    static void input(Context c, String title, String initial, boolean number, Consumer<String> cb) {
+        EditText e = new EditText(c);
+        e.setText(initial);
+        e.setSelectAllOnFocus(true);
+        if (number) e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        int p = dp(c, 20);
+        LinearLayout box = vbox(c);
+        box.setPadding(p, dp(c, 8), p, 0);
+        box.addView(e);
+        new AlertDialog.Builder(c).setTitle(title).setView(box)
+                .setPositiveButton("موافق", (d, w) -> cb.accept(e.getText().toString().trim()))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    static void confirm(Context c, String msg, Runnable yes) {
+        new AlertDialog.Builder(c).setMessage(msg)
+                .setPositiveButton("نعم", (d, w) -> yes.run())
+                .setNegativeButton("لا", null).show();
+    }
+
+    static void info(Context c, String title, String msg) {
+        new AlertDialog.Builder(c).setTitle(title).setMessage(msg).setPositiveButton("حسناً", null).show();
+    }
+
+    /** اختيار ملف صوتي من المكتبة (الفئة المفضلة تظهر أولاً) */
+    static void pickAudio(Context c, Config cfg, String title, int preferredCat, Consumer<AudioItem> cb) {
+        List<AudioItem> l = new java.util.ArrayList<>();
+        for (AudioItem a : cfg.library) if (a.category == preferredCat) l.add(a);
+        for (AudioItem a : cfg.library) if (a.category != preferredCat) l.add(a);
+        if (l.isEmpty()) {
+            info(c, title, "المكتبة فارغة. أضف الملفات أولاً من تبويب «المكتبة».");
+            return;
+        }
+        String[] names = new String[l.size()];
+        for (int i = 0; i < names.length; i++) {
+            AudioItem a = l.get(i);
+            names[i] = a.title + "  (" + AudioItem.CATEGORIES[a.category] + " · " + dur(a.durationMs) + ")";
+        }
+        new AlertDialog.Builder(c).setTitle(title)
+                .setItems(names, (d, w) -> cb.accept(l.get(w)))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    // ---------------------------------------------------------------- تنسيق
+    static String hm(int minutes, boolean h24) {
+        int m = ((minutes % 1440) + 1440) % 1440;
+        int hh = m / 60, mm = m % 60;
+        if (h24) return String.format(java.util.Locale.US, "%02d:%02d", hh, mm);
+        String ap = hh < 12 ? "ص" : "م";
+        int h12 = hh % 12 == 0 ? 12 : hh % 12;
+        return String.format(java.util.Locale.US, "%d:%02d %s", h12, mm, ap);
+    }
+
+    static String time(long ms, boolean h24) {
+        ZonedDateTime z = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault());
+        return hm(z.getHour() * 60 + z.getMinute(), h24);
+    }
+
+    static String dur(long ms) {
+        if (ms <= 0) return "مدة غير معروفة";
+        long s = ms / 1000;
+        if (s >= 3600) return String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+        return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60);
+    }
+
+    static String gdate(LocalDate d) {
+        return weekday(d.getDayOfWeek()) + " " + d.getDayOfMonth() + " " + GMONTHS[d.getMonthValue() - 1] + " " + d.getYear();
+    }
+
+    static String weekday(DayOfWeek w) { return WEEKDAYS[w.getValue() % 7]; }
+}

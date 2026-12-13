@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="48.5" android:scaleX="0.76" android:scaleY="0.76" android:translateY="5.5">
+        <!-- المأذنة -->
+        <path android:pathData="M40,84 L68,84 L68,87 L40,87 Z M43,80.5 L65,80.5 L65,83.5 L43,83.5 Z M46,80 L47.5,57 L60.5,57 L62,80 Z M43,53.5 L65,53.5 L65,55.2 L62.5,57 L45.5,57 L43,55.2 Z M48.5,53.5 L49.2,42 L58.8,42 L59.5,53.5 Z M45.5,39 L62.5,39 L62.5,40.4 L60.5,42 L47.5,42 L45.5,40.4 Z M50,39 L50,33.5 L58,33.5 L58,39 Z M49,33.5 L59,33.5 L59,32.3 L49,32.3 Z M49.2,32.3 C47.6,28.6 50.6,26.2 54,22.8 C57.4,26.2 60.4,28.6 58.8,32.3 Z M53.5,17.5 L54.5,17.5 L54.5,23 L53.5,23 Z M54,19.6 A1,1 0 1,1 54,21.6 A1,1 0 1,1 54,19.6 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="40" android:startY="0" android:endX="68" android:endY="0">
+                    <item android:offset="0" android:color="#FF9C6E12" />
+                    <item android:offset="0.35" android:color="#FFF6DC8C" />
+                    <item android:offset="0.6" android:color="#FFE2B54A" />
+                    <item android:offset="1" android:color="#FF8E630E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- الهلال -->
+        <path android:fillColor="#F6DC8C"
+            android:pathData="M54.8,10.2 A4,4 0 1,0 54.8,17.6 A3.2,3.2 0 1,1 54.8,10.2 Z" />
+        <!-- النوافذ -->
+        <path android:fillColor="#0B3F27"
+            android:pathData="M52.2,77 L52.2,70 A1.8,1.8 0 0,1 55.8,70 L55.8,77 Z M52.6,65 L52.6,60.5 A1.4,1.4 0 0,1 55.4,60.5 L55.4,65 Z M52.8,51 L52.8,46.8 A1.2,1.2 0 0,1 55.2,46.8 L55.2,51 Z M51.3,39 L51.3,35.8 A1,1 0 0,1 53.3,35.8 L53.3,39 Z M54.7,39 L54.7,35.8 A1,1 0 0,1 56.7,35.8 L56.7,39 Z" />
+        <!-- حواجز الشرفات -->
+        <path android:strokeColor="#0B3F27" android:strokeAlpha="0.8" android:strokeWidth="0.45"
+            android:pathData="M44,54.4 L64,54.4 M46.5,39.9 L61.5,39.9" />
+    </group>
+</vector>

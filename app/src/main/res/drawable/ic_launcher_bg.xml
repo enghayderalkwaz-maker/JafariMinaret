@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="46" android:gradientRadius="70">
+                <item android:offset="0" android:color="#FF1F7A52" />
+                <item android:offset="0.55" android:color="#FF0F5132" />
+                <item android:offset="1" android:color="#FF07301E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- نجمة ثمانية (ربع الحزب) -->
+    <path android:strokeColor="#2E8A60" android:strokeAlpha="0.4" android:strokeWidth="1.6"
+        android:pathData="M30,30 L78,30 L78,78 L30,78 Z M54,20 L88,54 L54,88 L20,54 Z" />
+    <path android:strokeColor="#2E8A60" android:strokeAlpha="0.25" android:strokeWidth="0.8"
+        android:pathData="M54,32 A22,22 0 1,1 54,76 A22,22 0 1,1 54,32 Z" />
+</vector>
