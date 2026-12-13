@@ -1,14 +1,17 @@
 package iq.jafari.mathana;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -142,6 +145,44 @@ final class Ui {
         v.setBackgroundColor(Color.parseColor("#EEE8D8"));
         v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1)));
         return v;
+    }
+
+    // ---------------------------------------------------------------- الشريط العلوي والحواف
+    /** شريط عنوان أخضر (بديل شريط النظام). back = زر رجوع يغلق الصفحة */
+    static LinearLayout header(Activity a, String title, boolean back) {
+        LinearLayout h = hbox(a);
+        h.setBackgroundColor(Color.parseColor("#0B3D26"));
+        int p = dp(a, 14);
+        h.setPadding(p, p, p, p);
+        if (back) {
+            TextView b = text(a, "→", 22, true, Color.WHITE);
+            b.setPadding(0, 0, dp(a, 4), 0);
+            b.setOnClickListener(v -> a.finish());
+            h.addView(b);
+            View gap = new View(a);
+            h.addView(gap, new LinearLayout.LayoutParams(dp(a, 12), 1));
+        }
+        TextView t = text(a, title, 19, true, Color.WHITE);
+        h.addView(t, weight(1));
+        return h;
+    }
+
+    /**
+     * أندرويد 15/16 يرسم التطبيق خلف شريط الحالة وشريط التنقل.
+     * نضيف مسافة أعلى الشريط العلوي وأسفل العنصر السفلي بقدر أشرطة النظام.
+     */
+    static void fitSystemBars(View root, View top, View bottom) {
+        if (Build.VERSION.SDK_INT < 30) return;
+        final int tl = top.getPaddingLeft(), tt = top.getPaddingTop(), tr = top.getPaddingRight(), tb = top.getPaddingBottom();
+        final int bl = bottom.getPaddingLeft(), bt = bottom.getPaddingTop(), br = bottom.getPaddingRight(), bb = bottom.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            android.graphics.Insets s = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            android.graphics.Insets ime = ins.getInsets(WindowInsets.Type.ime());
+            top.setPadding(tl + s.left, tt + s.top, tr + s.right, tb);
+            bottom.setPadding(bl + s.left, bt, br + s.right, bb + Math.max(s.bottom, ime.bottom));
+            return WindowInsets.CONSUMED;
+        });
+        root.requestApplyInsets();
     }
 
     // ---------------------------------------------------------------- حوارات

@@ -65,9 +65,9 @@ public final class Net {
                 return new Object[]{j.optDouble("latitude", 0), j.optDouble("longitude", 0), j.optString("city", "")};
         } catch (Exception ignored) { }
         try {
-            JSONObject j = new JSONObject(get("http://ip-api.com/json/?lang=ar"));
-            if ("success".equals(j.optString("status")))
-                return new Object[]{j.optDouble("lat", 0), j.optDouble("lon", 0), j.optString("city", "")};
+            JSONObject j = new JSONObject(get("https://ipapi.co/json/"));
+            if (j.has("latitude") && !j.optBoolean("error", false))
+                return new Object[]{j.optDouble("latitude", 0), j.optDouble("longitude", 0), j.optString("city", "")};
         } catch (Exception ignored) { }
         return null;
     }

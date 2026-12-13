@@ -52,6 +52,11 @@
 
 > احفظ ملف المفتاح `release.jks` وكلمة المرور في مكان آمن، فإذا فُقدا فلن يمكن تثبيت التحديثات فوق النسخة القديمة.
 
+## النشر على Google Play
+- كل بناء يُخرج ملفين في Artifacts: `JafariMinaret-apk` للتثبيت المباشر، و `JafariMinaret-aab-for-google-play` لرفعه إلى Play Console.
+- نصوص صفحة المتجر في `store/listing.txt`، والأيقونة في `store/icon-512.png`، والصورة الرئيسية في `store/feature-graphic-1024x500.png`.
+- سياسة الخصوصية في `PRIVACY.md`، ورابطها للمتجر: https://github.com/enghayderalkwaz-maker/JafariMinaret/blob/main/PRIVACY.md
+
 ## البناء محلياً (اختياري)
 تحتاج Android Studio (أو JDK 17 مع Android SDK 35 وGradle 8.9 فأحدث)، ثم:
 ```

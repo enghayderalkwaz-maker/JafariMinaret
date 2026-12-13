@@ -1,0 +1,73 @@
+==================== نص صفحة التطبيق في Google Play ====================
+(انسخ كل جزء إلى الخانة المقابلة في Play Console ← Grow users ← Store presence ← Main store listing)
+
+---------- App name (الحد 30 حرفاً) ----------
+المأذنة الجعفرية
+
+---------- Short description (الحد 80 حرفاً) ----------
+أذان بالمواقيت الجعفرية وأدعية وزيارات لمكبرات الجوامع، يعمل بدون إنترنت
+
+---------- Full description (الحد 4000 حرف) ----------
+«المأذنة الجعفرية» تطبيق مجاني بلا إعلانات، يحوّل هاتف أندرويد إلى جهاز أذان للجامع يُوصل بالمكسر ومكبرات المأذنة، ويرفع الأذان ويشغّل القرآن والأدعية والزيارات في أوقاتها تلقائياً.
+
+◆ المواقيت الجعفرية
+• الفجر والمغرب (ذهاب الحمرة المشرقية) والعشاء بالزوايا المعتمدة: منهج قم أو منهج طهران أو زوايا مخصصة.
+• منتصف الليل الشرعي.
+• تعديل احتياطي بالدقائق لكل وقت، للمطابقة مع تقويم المرجع في مدينتك.
+• قائمة بالمدن العراقية والمقدسة، أو تحديد الموقع تلقائياً.
+
+◆ الأذان
+• تفعيل كل وقت على حدة، مع الجمع بين الصلاتين.
+• مؤذن مختلف لكل وقت، من الأصوات التي تضيفها بنفسك.
+
+◆ البرامج الدينية
+• قرآن قبل الفجر، ودعاء الصباح، ودعاء كميل ليلة الجمعة، ودعاء الافتتاح في ليالي رمضان، وزيارة عاشوراء في محرم وصفر، والرثاء في أيام الوفيات… وأي برنامج تريده.
+• التوقيت: ساعة ثابتة، أو قبل أو بعد أي صلاة، أو «ينتهي قبل الأذان» تلقائياً حسب طول الملف.
+• التكرار: يومي، أو أسبوعي، أو أيام محددة من الشهر الهجري، أو سنوي، أو في أيام الولادات والوفيات.
+• التقييد بأشهر معينة: محرم، صفر، رجب، شعبان، رمضان…
+
+◆ لا تعارض مع الأذان
+• هامش أمان قبل الأذان وبعده.
+• البرنامج الذي يقترب من وقت الأذان يُقصّ أو يُقدَّم أو يُؤخَّر حسب اختيارك، والأذان يوقف أي صوت يعمل وقتها.
+
+◆ التقويم الهجري والمناسبات
+• بداية الشهر حسب الرؤية، مع مزامنة تلقائية عند توفر الإنترنت، أو تعديل يدوي بتقديم يوم أو تأخيره.
+• ولادات ووفيات أهل البيت عليهم السلام والأعياد، قابلة للتعديل والإضافة.
+
+◆ موثوق للعمل الدائم
+• يعمل بدون إنترنت.
+• يعمل في الخلفية والشاشة مطفأة، ويعود للعمل تلقائياً بعد إعادة تشغيل الهاتف.
+• ضبط مستوى الصوت تلقائياً، والإخراج عبر سماعة الأذن (AUX) أو بلوتوث إلى المكسر.
+• نسخة احتياطية لنقل الإعدادات بين الجوامع.
+
+ملاحظة: لا يحتوي التطبيق على تسجيلات صوتية. أضف أصوات المؤذنين والقرّاء والأدعية من ذاكرة الهاتف أو برابط تنزيل.
+
+=========================== English ===========================
+
+---------- App name ----------
+Jafari Minaret - Shia Adhan
+
+---------- Short description (max 80) ----------
+Shia (Jafari) adhan times, duas & ziyarat scheduler for mosque speakers. Offline
+
+---------- Full description ----------
+Jafari Minaret is a free, ad-free app that turns an Android phone into a mosque adhan player. Connect it to the mixer and minaret speakers, and it plays the adhan, Quran, duas and ziyarat automatically on time.
+
+• Jafari (Shia Ithna Ashari) prayer times: Fajr, Maghrib (4°) and Isha angles per Qom or Tehran method, or custom; shar'i midnight; per-prayer minute adjustments.
+• Adhan per prayer with a separate muezzin for each, using audio you add.
+• Religious programs: fixed time, before/after any prayer, or "end before adhan" computed from audio length. Daily, weekly, Hijri monthly, yearly, or on Ahl al-Bayt occasion days. Restrict to months such as Muharram, Rajab, Sha'ban, Ramadan.
+• Never overlaps the adhan: a safety margin around every adhan; programs are trimmed, moved earlier, delayed or skipped as you choose.
+• Hijri calendar by moon sighting, with optional online sync and manual ±1 day.
+• Works offline, in the background, survives reboots. Automatic volume, AUX/Bluetooth output to the mixer.
+
+No audio recordings are bundled; import your own from the phone or a download link.
+
+==================== معلومات أخرى مطلوبة ====================
+Category (الفئة) .............. Lifestyle (نمط الحياة)
+Tags ........................... Religion / Prayer times
+Contact email ................. (بريدك)
+Website ....................... https://github.com/enghayderalkwaz-maker/JafariMinaret
+Privacy policy URL ............ https://github.com/enghayderalkwaz-maker/JafariMinaret/blob/main/PRIVACY.md
+App icon (512x512) ............ store/icon-512.png
+Feature graphic (1024x500) .... store/feature-graphic-1024x500.png
+Phone screenshots ............. من 2 إلى 8 صور تأخذها من هاتفك (انظر الدليل)

@@ -42,14 +42,18 @@ public class ProgramActivity extends Activity {
             work = new Program();
             isNew = true;
         }
-        setTitle(isNew ? "برنامج جديد" : "تعديل البرنامج");
+        LinearLayout root = Ui.vbox(this);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout top = Ui.header(this, isNew ? "برنامج جديد" : "تعديل البرنامج", true);
+        root.addView(top);
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Ui.BG);
         box = Ui.vbox(this);
         int p = Ui.dp(this, 12);
         box.setPadding(p, p, p, p);
         sv.addView(box);
-        setContentView(sv);
+        root.addView(sv, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+        Ui.fitSystemBars(root, top, box);
         render();
     }
 

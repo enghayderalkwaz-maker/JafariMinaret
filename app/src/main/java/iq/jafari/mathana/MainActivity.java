@@ -91,12 +91,15 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
+        LinearLayout top = Ui.header(this, getString(R.string.app_name), false);
+        root.addView(top);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         tabBar = Ui.hbox(this);
         tabBar.setBackgroundColor(Color.WHITE);
         root.addView(tabBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        Ui.fitSystemBars(root, top, tabBar);
         if (b != null) tab = b.getInt("tab", 0);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIF);
@@ -115,6 +118,18 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** يشرح سبب إذن «المنبّهات والتذكيرات» ثم يفتح صفحته في الإعدادات */
+    private void requestExactAlarms() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("إذن المنبّهات والتذكيرات")
+                .setMessage("يحتاج التطبيق هذا الإذن ليرفع الأذان في وقته بالضبط حتى والهاتف مقفل. ستُفتح صفحة الإذن: فعّل «السماح بضبط المنبّهات والتذكيرات» ثم ارجع.")
+                .setPositiveButton("متابعة", (d, w) -> {
+                    try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+                    catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+                })
+                .setNegativeButton("لاحقاً", null).show();
+    }
+
     /** بعد تحديد الموقع: التحقق من المواقيت ثم مزامنة التقويم، وعرض النتيجة */
     private void continueSetup() {
         setupMode = false;
@@ -127,6 +142,8 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Store.state(this).edit().putBoolean("setupDone", true).apply();
                 render();
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) requestExactAlarms();
                 if (ftc != null) showTimesCheck(ftc, "\nالتقويم الهجري: " + hj);
                 else Ui.info(this, "انتهى الإعداد", "تعذّر التحقق من المواقيت (لا يوجد إنترنت؟)، والمواقيت محسوبة محلياً بدقة.\n\nالتقويم الهجري: " + hj);
             });
@@ -323,19 +340,18 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
             any = true;
             w.addView(Ui.text(this, "⚠ إذن المنبّهات الدقيقة غير مفعّل — قد يتأخر الأذان.", 14, true, Ui.RED));
-            w.addView(Ui.button(this, "تفعيل المنبّهات الدقيقة", v ->
-                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())))));
+            w.addView(Ui.button(this, "تفعيل المنبّهات الدقيقة", v -> requestExactAlarms()));
         }
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
             any = true;
             w.addView(Ui.text(this, "⚠ التطبيق خاضع لتوفير البطارية — يُنصح باستثنائه ليعمل في الخلفية بثبات.", 14, true, Ui.RED));
             w.addView(Ui.button(this, "استثناء من توفير البطارية", v -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
-                } catch (Exception e) {
-                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                }
+                Ui.info(this, "توفير البطارية", "ستُفتح قائمة التطبيقات: اختر «كل التطبيقات»، ثم «المأذنة الجعفرية»، ثم «عدم التحسين» أو «غير مقيّد».");
+                h.postDelayed(() -> {
+                    try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                    catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+                }, 2500);
             }));
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

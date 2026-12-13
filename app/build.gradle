@@ -9,14 +9,14 @@ def hijriUrl = repo ? "https://raw.githubusercontent.com/${repo}/${branch}/hijri
 
 android {
     namespace 'iq.jafari.mathana'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "iq.jafari.mathana"
         minSdk 26
-        targetSdk 35
-        versionCode 2
-        versionName "1.1.0"
+        targetSdk 36
+        versionCode 3
+        versionName "1.2.0"
         buildConfigField "String", "HIJRI_URL", "\"${hijriUrl}\""
     }
 
