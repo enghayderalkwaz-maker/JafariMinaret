@@ -698,10 +698,16 @@ public class MainActivity extends Activity {
 
         LinearLayout calc = Ui.card(this);
         calc.addView(Ui.title(this, "طريقة الحساب"));
-        String[] mnames = new String[iq.jafari.mathana.core.CalcMethod.count()];
-        for (int i = 0; i < mnames.length; i++) mnames[i] = iq.jafari.mathana.core.CalcMethod.nameOf(i);
-        calc.addView(Ui.row(this, "المنهج", mnames[Math.max(0, Math.min(c.method, mnames.length - 1))], v ->
-                Ui.choose(this, "منهج الحساب (الثلاثة الأولى جعفرية)", mnames, c.method, w -> { c.method = w; save(); })));
+        final int[] morder = iq.jafari.mathana.core.CalcMethod.ORDER;
+        String[] mnames = new String[morder.length];
+        int mcur = 0;
+        for (int i = 0; i < morder.length; i++) {
+            mnames[i] = iq.jafari.mathana.core.CalcMethod.nameOf(morder[i]);
+            if (morder[i] == c.method) mcur = i;
+        }
+        final int mcurF = mcur;
+        calc.addView(Ui.row(this, "المنهج", iq.jafari.mathana.core.CalcMethod.nameOf(c.method), v ->
+                Ui.choose(this, "منهج الحساب (الأربعة الأولى جعفرية)", mnames, mcurF, w -> { c.method = morder[w]; save(); })));
         if (c.method == iq.jafari.mathana.core.CalcMethod.CUSTOM) {
             calc.addView(angleRow("زاوية الفجر", c.fajrAngle, x -> c.fajrAngle = x));
             calc.addView(Ui.row(this, "المغرب", c.maghribByAngle ? "بالزاوية (ذهاب الحمرة)" : "بعد الغروب بدقائق", v ->

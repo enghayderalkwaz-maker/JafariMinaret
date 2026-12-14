@@ -69,7 +69,7 @@ public final class Models {
     public static final class Config {
         public String city = "النجف الأشرف";
         public double lat = 31.9961, lng = 44.3146;
-        public int method = 0;
+        public int method = CalcMethod.NAJAF; // للتثبيت الجديد: منهج مكتب المرجعية في النجف
         public double fajrAngle = 16, ishaAngle = 14, maghribAngle = 4;
         public int ishaMinutes = 0;            // مخصص: العشاء بعد المغرب بدقائق (0 = بالزاوية)
         public boolean maghribByAngle = true;  // مخصص: المغرب بالزاوية أو بعد الغروب بدقائق
