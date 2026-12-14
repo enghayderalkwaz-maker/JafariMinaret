@@ -41,6 +41,15 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
+        <activity
+            android:name=".SectionActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReaderActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout" />
+
         <service
             android:name=".PlayerService"
             android:exported="false"

@@ -117,6 +117,8 @@ public final class Store {
         o.put("city", c.city); o.put("lat", c.lat); o.put("lng", c.lng);
         o.put("method", c.method);
         o.put("fajrAngle", c.fajrAngle); o.put("ishaAngle", c.ishaAngle); o.put("maghribAngle", c.maghribAngle);
+        o.put("ishaMinutes", c.ishaMinutes); o.put("maghribByAngle", c.maghribByAngle); o.put("maghribMinutes", c.maghribMinutes);
+        o.put("jafariMidnight", c.jafariMidnight); o.put("asrFactor", c.asrFactor);
         JSONArray off = new JSONArray(), on = new JSONArray(), au = new JSONArray();
         for (int k = 0; k < PrayerCalc.COUNT; k++) {
             off.put(c.offsets[k]); on.put(c.adhanOn[k]); au.put(c.adhanAudio[k] == null ? "" : c.adhanAudio[k]);
@@ -143,6 +145,7 @@ public final class Store {
         for (AudioItem a : c.library) {
             JSONObject j = new JSONObject();
             j.put("id", a.id); j.put("title", a.title); j.put("cat", a.category); j.put("file", a.file); j.put("dur", a.durationMs);
+            j.put("ref", a.ref == null ? "" : a.ref);
             ls.put(j);
         }
         o.put("library", ls);
@@ -159,6 +162,9 @@ public final class Store {
         c.lat = o.optDouble("lat", c.lat); c.lng = o.optDouble("lng", c.lng);
         c.method = o.optInt("method", 0);
         c.fajrAngle = o.optDouble("fajrAngle", 16); c.ishaAngle = o.optDouble("ishaAngle", 14);
+        c.ishaMinutes = o.optInt("ishaMinutes", 0); c.maghribByAngle = o.optBoolean("maghribByAngle", true);
+        c.maghribMinutes = o.optInt("maghribMinutes", 0); c.jafariMidnight = o.optBoolean("jafariMidnight", true);
+        c.asrFactor = o.optInt("asrFactor", 1);
         c.maghribAngle = o.optDouble("maghribAngle", 4);
         JSONArray off = o.optJSONArray("offsets"), on = o.optJSONArray("adhanOn"), au = o.optJSONArray("adhanAudio");
         for (int k = 0; k < PrayerCalc.COUNT; k++) {
@@ -192,7 +198,7 @@ public final class Store {
             JSONObject j = ls.getJSONObject(i);
             AudioItem a = new AudioItem();
             a.id = j.getString("id"); a.title = j.optString("title"); a.category = j.optInt("cat");
-            a.file = j.optString("file"); a.durationMs = j.optLong("dur");
+            a.file = j.optString("file"); a.durationMs = j.optLong("dur"); a.ref = j.optString("ref", "");
             c.library.add(a);
         }
         c.hijriUrl = o.optString("hijriUrl", "");

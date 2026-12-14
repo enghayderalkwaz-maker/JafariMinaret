@@ -30,6 +30,7 @@ public class SyncJob extends JobService {
         new Thread(() -> {
             try {
                 Net.syncHijri(getApplicationContext());
+                Net.syncCatalog(getApplicationContext());
             } finally {
                 jobFinished(params, false);
             }

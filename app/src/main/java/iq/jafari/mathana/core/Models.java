@@ -20,6 +20,8 @@ public final class Models {
         public int category = 0;
         public String file = "";      // مسار الملف داخل ذاكرة التطبيق
         public long durationMs = 0;
+        /** ربط بمحتوى: "D:<id>" دعاء/زيارة، "Q:<رقم السورة>" سورة، "M:<id>" مؤذن من الفهرس */
+        public String ref = "";
     }
 
     // ------------------------------------------------------------------ مناسبة
@@ -69,6 +71,15 @@ public final class Models {
         public double lat = 31.9961, lng = 44.3146;
         public int method = 0;
         public double fajrAngle = 16, ishaAngle = 14, maghribAngle = 4;
+        public int ishaMinutes = 0;            // مخصص: العشاء بعد المغرب بدقائق (0 = بالزاوية)
+        public boolean maghribByAngle = true;  // مخصص: المغرب بالزاوية أو بعد الغروب بدقائق
+        public int maghribMinutes = 0;
+        public boolean jafariMidnight = true;  // مخصص
+        public int asrFactor = 1;              // 1 = ظل المثل، 2 = الحنفي
+
+        public CalcMethod calcMethod() {
+            return CalcMethod.resolve(method, fajrAngle, ishaAngle, ishaMinutes, maghribByAngle, maghribAngle, maghribMinutes, jafariMidnight);
+        }
         public int[] offsets = new int[PrayerCalc.COUNT];
         public boolean[] adhanOn = new boolean[PrayerCalc.COUNT];
         public String[] adhanAudio = new String[PrayerCalc.COUNT];

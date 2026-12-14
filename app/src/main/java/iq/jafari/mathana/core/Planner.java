@@ -53,13 +53,7 @@ public final class Planner {
         int[] cached = timesCache.get(d);
         if (cached != null) return cached;
         double tz = zone.getRules().getOffset(d.atStartOfDay(zone).toInstant().plusSeconds(12 * 3600)).getTotalSeconds() / 3600.0;
-        double fa = c.fajrAngle, ia = c.ishaAngle, ma = c.maghribAngle;
-        if (c.method >= 0 && c.method < PrayerCalc.METHOD_ANGLES.length) {
-            fa = PrayerCalc.METHOD_ANGLES[c.method][0];
-            ia = PrayerCalc.METHOD_ANGLES[c.method][1];
-            ma = PrayerCalc.METHOD_ANGLES[c.method][2];
-        }
-        double[] raw = PrayerCalc.compute(d, c.lat, c.lng, tz, fa, ia, ma);
+        double[] raw = PrayerCalc.compute(d, c.lat, c.lng, tz, c.calcMethod(), c.asrFactor == 2 ? 2 : 1);
         int[] r = new int[PrayerCalc.COUNT];
         for (int k = 0; k < r.length; k++) {
             int v = k == PrayerCalc.SUNRISE ? (int) Math.floor(raw[k]) : (int) Math.ceil(raw[k] - 1e-9);

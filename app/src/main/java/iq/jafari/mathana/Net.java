@@ -89,13 +89,13 @@ public final class Net {
         Config c = Store.get(ctx);
         Planner pl = Store.planner(ctx);
         LocalDate d = LocalDate.now();
-        double fa = c.fajrAngle, ia = c.ishaAngle, ma = c.maghribAngle;
-        if (c.method < PrayerCalc.METHOD_ANGLES.length) {
-            fa = PrayerCalc.METHOD_ANGLES[c.method][0]; ia = PrayerCalc.METHOD_ANGLES[c.method][1]; ma = PrayerCalc.METHOD_ANGLES[c.method][2];
-        }
+        iq.jafari.mathana.core.CalcMethod m = c.calcMethod();
+        String mg = m.maghribByAngle ? num(m.maghribAngle) : m.maghribMinutes + "%20min";
+        String is = m.ishaMinutes > 0 ? m.ishaMinutes + "%20min" : num(m.ishaAngle);
         String url = String.format(Locale.US,
-                "https://api.aladhan.com/v1/timings/%02d-%02d-%d?latitude=%.5f&longitude=%.5f&method=99&methodSettings=%s,%s,%s&midnightMode=1&school=0",
-                d.getDayOfMonth(), d.getMonthValue(), d.getYear(), c.lat, c.lng, num(fa), num(ma), num(ia));
+                "https://api.aladhan.com/v1/timings/%02d-%02d-%d?latitude=%.5f&longitude=%.5f&method=99&methodSettings=%s,%s,%s&midnightMode=%d&school=%d",
+                d.getDayOfMonth(), d.getMonthValue(), d.getYear(), c.lat, c.lng, num(m.fajrAngle), mg, is,
+                m.jafariMidnight ? 1 : 0, c.asrFactor == 2 ? 1 : 0);
         JSONObject data = new JSONObject(get(url)).getJSONObject("data");
         JSONObject t = data.getJSONObject("timings");
         String[] names = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Sunset", "Maghrib", "Isha", "Midnight"};
@@ -105,9 +105,9 @@ public final class Net {
             r.ours[k] = ours[k] - c.offsets[k]; // المقارنة بالحساب الخام قبل الاحتياط اليدوي
             String s = t.optString(names[k], "");
             if (s.length() >= 5) {
-                int m = Integer.parseInt(s.substring(0, 2)) * 60 + Integer.parseInt(s.substring(3, 5));
-                if (k == PrayerCalc.MIDNIGHT && m < 12 * 60) m += 1440;
-                r.theirs[k] = m;
+                int mins = Integer.parseInt(s.substring(0, 2)) * 60 + Integer.parseInt(s.substring(3, 5));
+                if (k == PrayerCalc.MIDNIGHT && mins < 12 * 60) mins += 1440;
+                r.theirs[k] = mins;
                 r.has[k] = true;
             }
         }
@@ -129,6 +129,26 @@ public final class Net {
     }
 
     // ---------------------------------------------------------------- مزامنة بدايات الأشهر
+    /** فهرس الأصوات (catalog.json) من نفس مستودع ملف التقويم */
+    public static String catalogUrl(Config c) {
+        String h = hijriUrl(c);
+        if (h == null || h.isEmpty()) return "";
+        int i = h.lastIndexOf('/');
+        return i > 0 ? h.substring(0, i + 1) + "catalog.json" : "";
+    }
+
+    public static String syncCatalog(Context ctx) {
+        String url = catalogUrl(Store.get(ctx));
+        if (url.isEmpty()) return "لا يوجد رابط للفهرس";
+        try {
+            String json = get(url + "?t=" + System.currentTimeMillis() / 60000);
+            Content.saveCatalog(ctx.getApplicationContext(), json);
+            return "تم تحديث فهرس الأصوات";
+        } catch (Exception e) {
+            return "تعذّر تحديث فهرس الأصوات: " + e.getMessage();
+        }
+    }
+
     public static String hijriUrl(Config c) {
         if (c.hijriUrl != null && !c.hijriUrl.trim().isEmpty()) return c.hijriUrl.trim();
         return BuildConfig.HIJRI_URL;

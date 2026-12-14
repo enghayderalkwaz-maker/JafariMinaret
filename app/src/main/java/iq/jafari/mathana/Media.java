@@ -1,0 +1,201 @@
+package iq.jafari.mathana;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import iq.jafari.mathana.core.Models.AudioItem;
+
+/** التنزيل إلى مكتبة الهاتف، وقائمة قرّاء القرآن من mp3quran.net */
+public final class Media {
+    private Media() {}
+
+    // ================================================================ التنزيل
+    /** تنزيل ملف صوتي وحفظه في المكتبة (يُستدعى من خيط الواجهة) */
+    public static void download(Activity a, String link, String title, int cat, String ref, Consumer<AudioItem> done) {
+        TextView msg = Ui.text(a, "جاري التنزيل…", 15, false, android.graphics.Color.BLACK);
+        int p = Ui.dp(a, 20);
+        msg.setPadding(p, p, p, p);
+        final boolean[] cancelled = {false};
+        AlertDialog dlg = new AlertDialog.Builder(a).setTitle(title).setView(msg)
+                .setNegativeButton("إلغاء", (d, w) -> cancelled[0] = true).setCancelable(false).show();
+        new Thread(() -> {
+            File out = null;
+            try {
+                HttpURLConnection con = open(link);
+                long total = con.getContentLengthLong();
+                String path = con.getURL().getPath();
+                String ext = path.contains(".") ? path.substring(path.lastIndexOf('.')) : ".mp3";
+                if (ext.length() > 6 || ext.contains("/")) ext = ".mp3";
+                AudioItem it = new AudioItem();
+                it.category = cat;
+                it.ref = ref == null ? "" : ref;
+                String fname = path.substring(path.lastIndexOf('/') + 1);
+                it.title = (title == null || title.isEmpty()) ? Uri.decode(fname).replaceAll("\\.[^.]*$", "") : title;
+                File dir = new File(a.getFilesDir(), "audio");
+                dir.mkdirs();
+                out = new File(dir, it.id + ext);
+                long got = 0, lastUi = 0;
+                try (InputStream in = con.getInputStream(); OutputStream o = new FileOutputStream(out)) {
+                    byte[] b = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(b)) > 0) {
+                        if (cancelled[0]) throw new Exception("أُلغي التنزيل");
+                        o.write(b, 0, n);
+                        got += n;
+                        long now = System.currentTimeMillis();
+                        if (now - lastUi > 400) {
+                            lastUi = now;
+                            final long g = got;
+                            a.runOnUiThread(() -> msg.setText(total > 0
+                                    ? String.format(Locale.US, "جاري التنزيل… %d%%  (%.1f من %.1f م.ب)", g * 100 / total, g / 1e6, total / 1e6)
+                                    : String.format(Locale.US, "جاري التنزيل… %.1f م.ب", g / 1e6)));
+                        }
+                    }
+                } finally {
+                    con.disconnect();
+                }
+                it.file = out.getAbsolutePath();
+                it.durationMs = probe(out);
+                if (it.durationMs <= 0) { out.delete(); throw new Exception("الملف ليس صوتاً صالحاً"); }
+                a.runOnUiThread(() -> {
+                    try { dlg.dismiss(); } catch (Exception ignored) { }
+                    Store.get(a).library.add(it);
+                    Store.save(a);
+                    android.widget.Toast.makeText(a, "تم حفظ «" + it.title + "» في الهاتف", android.widget.Toast.LENGTH_LONG).show();
+                    if (done != null) done.accept(it);
+                });
+            } catch (Exception e) {
+                if (out != null) out.delete();
+                a.runOnUiThread(() -> {
+                    try { dlg.dismiss(); } catch (Exception ignored) { }
+                    if (!cancelled[0]) Ui.info(a, "تعذّر التنزيل", String.valueOf(e.getMessage()));
+                });
+            }
+        }).start();
+    }
+
+    static HttpURLConnection open(String link) throws Exception {
+        URL u = new URL(link);
+        for (int i = 0; i < 6; i++) {
+            HttpURLConnection con = (HttpURLConnection) u.openConnection();
+            con.setInstanceFollowRedirects(false);
+            con.setConnectTimeout(20000);
+            con.setReadTimeout(60000);
+            con.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) JafariMinaret");
+            int code = con.getResponseCode();
+            if (code >= 300 && code < 400) {
+                u = new URL(u, con.getHeaderField("Location"));
+                con.disconnect();
+                continue;
+            }
+            if (code != 200) { con.disconnect(); throw new Exception("الخادم ردّ بالرمز " + code); }
+            return con;
+        }
+        throw new Exception("تحويلات كثيرة");
+    }
+
+    public static long probe(File f) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(f.getAbsolutePath());
+            String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if (d != null) return Long.parseLong(d);
+        } catch (Exception ignored) {
+        } finally {
+            try { r.release(); } catch (Exception ignored) { }
+        }
+        MediaPlayer mp = new MediaPlayer();
+        try {
+            mp.setDataSource(f.getAbsolutePath());
+            mp.prepare();
+            return mp.getDuration();
+        } catch (Exception e) {
+            return 0;
+        } finally {
+            mp.release();
+        }
+    }
+
+    /** ملفات المكتبة المرتبطة بمحتوى معيّن */
+    public static List<AudioItem> linked(Context c, String ref) {
+        List<AudioItem> l = new ArrayList<>();
+        for (AudioItem a : Store.get(c).library) if (ref.equals(a.ref)) l.add(a);
+        return l;
+    }
+
+    // ================================================================ قرّاء القرآن (mp3quran.net)
+    public static final class Reciter {
+        public String key, name, moshaf, server;
+        public Set<Integer> surahs = new HashSet<>();
+        public String label() { return name + " — " + moshaf; }
+        public String url(int n) { return server + String.format(Locale.US, "%03d.mp3", n); }
+    }
+
+    private static final String RECITERS_API = "https://www.mp3quran.net/api/v3/reciters?language=ar";
+
+    /** قائمة القرّاء (من النسخة المحفوظة، أو من الإنترنت إذا لم توجد أو مضى أسبوع). يُستدعى من خيط خلفي. */
+    public static List<Reciter> reciters(Context c, boolean forceRefresh) throws Exception {
+        File f = new File(c.getFilesDir(), "mp3quran_reciters.json");
+        long age = System.currentTimeMillis() - f.lastModified();
+        String json = null;
+        if (forceRefresh || !f.exists() || age > 7L * 86_400_000L) {
+            try {
+                json = Net.get(RECITERS_API);
+                Content.writeFile(f, json);
+            } catch (Exception e) {
+                if (!f.exists()) throw new Exception("تحتاج اتصالاً بالإنترنت لجلب قائمة القرّاء أول مرة.");
+            }
+        }
+        if (json == null) json = Content.readFile(f);
+        JSONArray rs = new JSONObject(json).getJSONArray("reciters");
+        List<Reciter> l = new ArrayList<>();
+        for (int i = 0; i < rs.length(); i++) {
+            JSONObject r = rs.getJSONObject(i);
+            JSONArray ms = r.optJSONArray("moshaf");
+            if (ms == null) continue;
+            for (int k = 0; k < ms.length(); k++) {
+                JSONObject m = ms.getJSONObject(k);
+                String server = m.optString("server", "");
+                if (!server.startsWith("http")) continue;
+                if (!server.endsWith("/")) server += "/";
+                Reciter x = new Reciter();
+                x.key = r.optInt("id") + ":" + m.optInt("id");
+                x.name = r.optString("name");
+                x.moshaf = m.optString("name");
+                x.server = server;
+                for (String s : m.optString("surah_list", "").split(",")) {
+                    try { x.surahs.add(Integer.parseInt(s.trim())); } catch (Exception ignored) { }
+                }
+                l.add(x);
+            }
+        }
+        // رواية حفص أولاً، ثم أبجدياً
+        l.sort((a, b) -> {
+            boolean ha = a.moshaf.contains("حفص"), hb = b.moshaf.contains("حفص");
+            if (ha != hb) return ha ? -1 : 1;
+            return a.name.compareTo(b.name);
+        });
+        return l;
+    }
+}

@@ -14,13 +14,6 @@ public final class PrayerCalc {
     /** الأوقات التي يمكن أن يُرفع فيها الأذان */
     public static final int[] ADHAN_PRAYERS = {FAJR, DHUHR, ASR, MAGHRIB, ISHA};
 
-    /** المناهج: {اسم، زاوية الفجر، زاوية العشاء، زاوية المغرب} */
-    public static final String[] METHOD_NAMES = {
-            "جعفري — مؤسسة ليفا/قم (فجر 16°، مغرب 4°، عشاء 14°)",
-            "جعفري — معهد الجيوفيزياء/طهران (فجر 17.7°، مغرب 4.5°، عشاء 14°)",
-            "مخصص (أدخل الزوايا يدوياً)"};
-    public static final double[][] METHOD_ANGLES = {{16, 14, 4}, {17.7, 14, 4.5}};
-
     private PrayerCalc() {}
 
     /**
@@ -28,6 +21,16 @@ public final class PrayerCalc {
      */
     public static double[] compute(LocalDate date, double lat, double lng, double tzHours,
                                    double fajrAngle, double ishaAngle, double maghribAngle) {
+        return compute(date, lat, lng, tzHours,
+                CalcMethod.resolve(CalcMethod.CUSTOM, fajrAngle, ishaAngle, 0, true, maghribAngle, 0, true), 1);
+    }
+
+    /**
+     * @param asrFactor 1 = الجمهور والجعفري (ظل المثل)، 2 = الحنفي (ظل المثلين)
+     */
+    public static double[] compute(LocalDate date, double lat, double lng, double tzHours, CalcMethod m, int asrFactor) {
+        double fajrAngle = m.fajrAngle, ishaAngle = m.ishaMinutes > 0 ? 18 : m.ishaAngle;
+        double maghribAngle = m.maghribByAngle ? m.maghribAngle : 0.833;
         double jd = julian(date.getYear(), date.getMonthValue(), date.getDayOfMonth()) - lng / (15.0 * 24.0);
         double[] t = {5, 6, 12, 13, 18, 18, 18};
         for (int it = 0; it < 2; it++) {
@@ -37,7 +40,7 @@ public final class PrayerCalc {
                     sunAngleTime(jd, lat, fajrAngle, p[0], true),
                     sunAngleTime(jd, lat, 0.833, p[1], true),
                     midDay(jd, p[2]),
-                    asrTime(jd, lat, 1, p[3]),
+                    asrTime(jd, lat, asrFactor, p[3]),
                     sunAngleTime(jd, lat, 0.833, p[4], false),
                     sunAngleTime(jd, lat, maghribAngle, p[5], false),
                     sunAngleTime(jd, lat, ishaAngle, p[6], false)};
@@ -50,15 +53,18 @@ public final class PrayerCalc {
         if (Double.isNaN(t[6]) || fixHour(t[6] - t[4]) > ip) t[6] = t[4] + ip;
         double mp = maghribAngle / 60.0 * night;
         if (Double.isNaN(t[5]) || fixHour(t[5] - t[4]) > mp) t[5] = t[4] + mp;
+        if (!m.maghribByAngle) t[5] = t[4] + m.maghribMinutes / 60.0;
+        if (m.ishaMinutes > 0) t[6] = t[5] + m.ishaMinutes / 60.0;
 
         double adj = tzHours - lng / 15.0;
         double[] out = new double[COUNT];
         for (int k = 0; k < 7; k++) {
             out[k] = (t[k] + adj) * 60.0; // نفس ترتيب الثوابت FAJR..ISHA
         }
-        // منتصف الليل الشرعي (جعفري): منتصف ما بين الغروب وطلوع الفجر
-        double sunset = out[SUNSET] / 60.0, fajr = out[FAJR] / 60.0;
-        out[MIDNIGHT] = (sunset + fixHour(fajr - sunset) / 2.0) * 60.0;
+        // منتصف الليل: الجعفري بين الغروب والفجر، والفلكي بين الغروب والشروق
+        double sunset = out[SUNSET] / 60.0;
+        double end = (m.jafariMidnight ? out[FAJR] : out[SUNRISE]) / 60.0;
+        out[MIDNIGHT] = (sunset + fixHour(end - sunset) / 2.0) * 60.0;
         return out;
     }
 

@@ -400,8 +400,28 @@ public class MainActivity extends Activity {
     }
 
     // =================================================================== المكتبة
+    private static final String[][] SECTIONS = {
+            {SectionActivity.QURAN, "📖 القرآن الكريم"}, {"dua", "🤲 الأدعية"}, {"ziyarat", "🕌 الزيارات"},
+            {"munajat", "💬 المناجاة"}, {"sahifa", "📜 الصحيفة السجادية"}, {"aamal", "🗓️ الأعمال والمناسبات"},
+            {"taqibat", "📿 التعقيبات"}, {"salat", "🧎 الصلوات"}, {"baqiyat", "✨ الباقيات الصالحات"},
+            {SectionActivity.MUEZZINS, "📢 المؤذنون"}};
+
     private void library(LinearLayout box) {
         Config c = cfg();
+        LinearLayout hub = Ui.card(this);
+        hub.addView(Ui.title(this, "مكتبة المحتوى"));
+        hub.addView(Ui.text(this, "نصوص مكتوبة تعمل بدون إنترنت، مع تنزيل الأصوات وحفظها في الهاتف لاستخدامها في البرامج والأذان.", 13, false, Ui.MUTED));
+        LinearLayout rowL = null;
+        for (int i = 0; i < SECTIONS.length; i++) {
+            if (i % 2 == 0) { rowL = Ui.hbox(this); hub.addView(rowL); }
+            final String[] sec = SECTIONS[i];
+            android.widget.Button bt = Ui.button(this, sec[1], v -> startActivity(new Intent(this, SectionActivity.class)
+                    .putExtra("cat", sec[0]).putExtra("title", sec[1].substring(sec[1].indexOf(' ') + 1))));
+            rowL.addView(bt, Ui.weight(1));
+        }
+        box.addView(hub);
+        syncCatalogIfStale();
+        box.addView(Ui.title(this, "ملفاتي الصوتية"));
         LinearLayout b1 = Ui.hbox(this);
         b1.addView(Ui.primary(this, "استيراد من الهاتف", v ->
                 Ui.choose(this, "فئة الملفات المستوردة", AudioItem.CATEGORIES, pendingCat, w -> {
@@ -443,6 +463,13 @@ public class MainActivity extends Activity {
         if (n == 0) box.addView(Ui.text(this, "\nلا توجد ملفات. استورد أصوات المؤذنين والقرّاء والأدعية والزيارات من ذاكرة الهاتف، أو نزّلها برابط مباشر.", 14, false, Ui.MUTED));
     }
 
+    private void syncCatalogIfStale() {
+        long last = Store.state(this).getLong("catalogSync", 0);
+        if (System.currentTimeMillis() - last < 12 * 3600_000L) return;
+        Store.state(this).edit().putLong("catalogSync", System.currentTimeMillis()).apply();
+        new Thread(() -> Net.syncCatalog(this)).start();
+    }
+
     private void editAudio(AudioItem a) {
         Ui.choose(this, a.title, new String[]{"تغيير الاسم", "تغيير الفئة"}, -1, w -> {
             if (w == 0) Ui.input(this, "الاسم", a.title, false, s -> { if (!s.isEmpty()) { a.title = s; save(); } });
@@ -472,84 +499,17 @@ public class MainActivity extends Activity {
     }
 
     private void download(String link, String title, int cat) {
-        Toast.makeText(this, "جاري التنزيل…", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            try {
-                URL u = new URL(link);
-                HttpURLConnection con = null;
-                for (int i = 0; i < 6; i++) {
-                    con = (HttpURLConnection) u.openConnection();
-                    con.setInstanceFollowRedirects(false);
-                    con.setConnectTimeout(20000);
-                    con.setReadTimeout(60000);
-                    con.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) JafariMinaret");
-                    int code = con.getResponseCode();
-                    if (code >= 300 && code < 400) {
-                        u = new URL(u, con.getHeaderField("Location"));
-                        con.disconnect();
-                        continue;
-                    }
-                    if (code != 200) throw new Exception("HTTP " + code);
-                    break;
-                }
-                String path = u.getPath();
-                String ext = path.contains(".") ? path.substring(path.lastIndexOf('.')) : ".mp3";
-                if (ext.length() > 6 || ext.contains("/")) ext = ".mp3";
-                AudioItem a = new AudioItem();
-                a.category = cat;
-                String fname = path.substring(path.lastIndexOf('/') + 1);
-                a.title = title.isEmpty() ? Uri.decode(fname).replaceAll("\\.[^.]*$", "") : title;
-                File dir = new File(getFilesDir(), "audio");
-                dir.mkdirs();
-                File out = new File(dir, a.id + ext);
-                try (InputStream in = con.getInputStream(); OutputStream o = new FileOutputStream(out)) {
-                    copy(in, o);
-                }
-                a.file = out.getAbsolutePath();
-                a.durationMs = probe(out);
-                if (a.durationMs <= 0) { out.delete(); throw new Exception("الملف ليس صوتاً صالحاً"); }
-                runOnUiThread(() -> {
-                    cfg().library.add(a);
-                    save();
-                    Toast.makeText(this, "تم تنزيل «" + a.title + "»", Toast.LENGTH_LONG).show();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> Ui.info(this, "تعذّر التنزيل", String.valueOf(e.getMessage())));
-            }
-        }).start();
+        Media.download(this, link, title, cat, "", it -> render());
     }
 
-    private static void copy(InputStream in, OutputStream o) throws java.io.IOException {
-        byte[] b = new byte[64 * 1024];
-        int n;
-        while ((n = in.read(b)) > 0) o.write(b, 0, n);
-    }
+    static long probe(File f) { return Media.probe(f); }
 
-    static long probe(File f) {
-        MediaMetadataRetriever r = new MediaMetadataRetriever();
-        try {
-            r.setDataSource(f.getAbsolutePath());
-            String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-            if (d != null) return Long.parseLong(d);
-        } catch (Exception ignored) {
-        } finally {
-            try { r.release(); } catch (Exception ignored) { }
-        }
-        MediaPlayer mp = new MediaPlayer();
-        try {
-            mp.setDataSource(f.getAbsolutePath());
-            mp.prepare();
-            return mp.getDuration();
-        } catch (Exception e) {
-            return 0;
-        } finally {
-            mp.release();
-        }
-    }
+    private AudioItem importUri(Uri uri, int cat) throws Exception { return importUriStatic(this, uri, cat); }
 
-    private AudioItem importUri(Uri uri, int cat) throws Exception {
+    /** نسخ ملف صوتي من الهاتف إلى مكتبة التطبيق (يُستدعى من خيط خلفي) */
+    static AudioItem importUriStatic(android.content.Context ctx, Uri uri, int cat) throws Exception {
         String name = "ملف صوتي";
-        try (Cursor cur = getContentResolver().query(uri, null, null, null, null)) {
+        try (Cursor cur = ctx.getContentResolver().query(uri, null, null, null, null)) {
             if (cur != null && cur.moveToFirst()) {
                 int i = cur.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                 if (i >= 0 && cur.getString(i) != null) name = cur.getString(i);
@@ -559,15 +519,17 @@ public class MainActivity extends Activity {
         AudioItem a = new AudioItem();
         a.category = cat;
         a.title = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
-        File dir = new File(getFilesDir(), "audio");
+        File dir = new File(ctx.getFilesDir(), "audio");
         dir.mkdirs();
         File out = new File(dir, a.id + ext);
-        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream o = new FileOutputStream(out)) {
+        try (InputStream in = ctx.getContentResolver().openInputStream(uri); OutputStream o = new FileOutputStream(out)) {
             if (in == null) throw new Exception("تعذّر فتح الملف");
-            copy(in, o);
+            byte[] b = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
         }
         a.file = out.getAbsolutePath();
-        a.durationMs = probe(out);
+        a.durationMs = Media.probe(out);
         return a;
     }
 
@@ -736,17 +698,36 @@ public class MainActivity extends Activity {
 
         LinearLayout calc = Ui.card(this);
         calc.addView(Ui.title(this, "طريقة الحساب"));
-        calc.addView(Ui.row(this, "المنهج", c.method < 2 ? (c.method == 0 ? "جعفري — قم" : "جعفري — طهران") : "مخصص", v ->
-                Ui.choose(this, "منهج الحساب", PrayerCalc.METHOD_NAMES, c.method, w -> {
-                    c.method = w;
-                    if (w < 2) { c.fajrAngle = PrayerCalc.METHOD_ANGLES[w][0]; c.ishaAngle = PrayerCalc.METHOD_ANGLES[w][1]; c.maghribAngle = PrayerCalc.METHOD_ANGLES[w][2]; }
-                    save();
-                })));
-        if (c.method == 2) {
+        String[] mnames = new String[iq.jafari.mathana.core.CalcMethod.count()];
+        for (int i = 0; i < mnames.length; i++) mnames[i] = iq.jafari.mathana.core.CalcMethod.nameOf(i);
+        calc.addView(Ui.row(this, "المنهج", mnames[Math.max(0, Math.min(c.method, mnames.length - 1))], v ->
+                Ui.choose(this, "منهج الحساب (الثلاثة الأولى جعفرية)", mnames, c.method, w -> { c.method = w; save(); })));
+        if (c.method == iq.jafari.mathana.core.CalcMethod.CUSTOM) {
             calc.addView(angleRow("زاوية الفجر", c.fajrAngle, x -> c.fajrAngle = x));
-            calc.addView(angleRow("زاوية المغرب (ذهاب الحمرة)", c.maghribAngle, x -> c.maghribAngle = x));
-            calc.addView(angleRow("زاوية العشاء", c.ishaAngle, x -> c.ishaAngle = x));
+            calc.addView(Ui.row(this, "المغرب", c.maghribByAngle ? "بالزاوية (ذهاب الحمرة)" : "بعد الغروب بدقائق", v ->
+                    Ui.choose(this, "طريقة المغرب", new String[]{"بزاوية انخفاض الشمس (ذهاب الحمرة المشرقية)", "بعد الغروب بعدد دقائق"},
+                            c.maghribByAngle ? 0 : 1, w -> { c.maghribByAngle = w == 0; save(); })));
+            if (c.maghribByAngle) calc.addView(angleRow("زاوية المغرب", c.maghribAngle, x -> c.maghribAngle = x));
+            else calc.addView(Ui.row(this, "المغرب بعد الغروب بـ", c.maghribMinutes + " د", v ->
+                    Ui.input(this, "دقائق بعد الغروب", String.valueOf(c.maghribMinutes), true, s2 -> {
+                        try { c.maghribMinutes = Math.max(0, Integer.parseInt(s2)); save(); } catch (Exception ignored) { }
+                    })));
+            calc.addView(Ui.row(this, "العشاء", c.ishaMinutes > 0 ? "بعد المغرب بـ " + c.ishaMinutes + " د" : "بالزاوية", v ->
+                    Ui.choose(this, "طريقة العشاء", new String[]{"بزاوية انخفاض الشمس", "بعد المغرب بعدد دقائق"},
+                            c.ishaMinutes > 0 ? 1 : 0, w -> {
+                                if (w == 0) { c.ishaMinutes = 0; save(); }
+                                else Ui.input(this, "دقائق بعد المغرب", "90", true, s2 -> {
+                                    try { c.ishaMinutes = Math.max(1, Integer.parseInt(s2)); save(); } catch (Exception ignored) { }
+                                });
+                            })));
+            if (c.ishaMinutes == 0) calc.addView(angleRow("زاوية العشاء", c.ishaAngle, x -> c.ishaAngle = x));
+            calc.addView(Ui.row(this, "منتصف الليل", c.jafariMidnight ? "شرعي (الغروب ← الفجر)" : "فلكي (الغروب ← الشروق)", v ->
+                    Ui.choose(this, "منتصف الليل", new String[]{"شرعي جعفري: منتصف ما بين الغروب والفجر", "فلكي: منتصف ما بين الغروب والشروق"},
+                            c.jafariMidnight ? 0 : 1, w -> { c.jafariMidnight = w == 0; save(); })));
         }
+        calc.addView(Ui.row(this, "العصر", c.asrFactor == 2 ? "ظل المثلين (الحنفي)" : "ظل المثل (الجعفري والجمهور)", v ->
+                Ui.choose(this, "حساب العصر", new String[]{"ظل المثل — الجعفري والجمهور", "ظل المثلين — الحنفي"},
+                        c.asrFactor == 2 ? 1 : 0, w -> { c.asrFactor = w == 1 ? 2 : 1; save(); })));
         calc.addView(Ui.text(this, "تعديل احتياطي بالدقائق لكل وقت (للمطابقة مع تقويم المرجع المعتمد في مدينتك):", 13, false, Ui.MUTED));
         for (int k = 0; k < PrayerCalc.COUNT; k++) {
             if (k == PrayerCalc.SUNSET) continue;
@@ -834,6 +815,13 @@ public class MainActivity extends Activity {
                 + "• في هواتف شاومي وأوبو وهواوي وسامسونج: فعّل «التشغيل التلقائي» واجعل البطارية «غير مقيّدة» للتطبيق من إعدادات الهاتف.\n"
                 + "• لا تغلق التطبيق من قائمة التطبيقات الأخيرة على بعض الهواتف.\n"
                 + "• يُعاد ضبط الجدول تلقائياً بعد إعادة تشغيل الهاتف أو تغيير الوقت.", 13, false, Color.BLACK));
+        ab.addView(Ui.button(this, "مصادر المحتوى والتراخيص", v -> Ui.info(this, "مصادر المحتوى",
+                "• نص القرآن الكريم: مشروع تنزيل (Tanzil.net)، النص العثماني، منسوخ حرفياً بلا تعديل وفق شروطه:\n"
+                + Content.tanzilNotice(this)
+                + "\n\n• الأدعية والزيارات والأعمال: مكتبة تطبيق Shia Companion المفتوحة المصدر (رخصة MIT، © 2020 Saeed Jassani)، "
+                + "ومصدرها مفاتيح الجنان والمصادر الكلاسيكية. وُحّد الإملاء إلى الرسم العربي القياسي (الياء والتاء المربوطة والهمزات) دون تغيير الكلمات.\n\n"
+                + "• تلاوات القرآن: تُنزَّل مباشرة من mp3quran.net عبر واجهته البرمجية العامة.\n\n"
+                + "• الأصوات الأخرى: من فهرس catalog.json الذي يديره مسؤول التطبيق، أو مما يضيفه المستخدم.")));
         ab.addView(Ui.button(this, "فتح إعدادات التطبيق في الهاتف", v ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
         String ver = "";
