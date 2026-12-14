@@ -197,7 +197,7 @@ public final class Content {
             JSONObject j = a.optJSONObject(i);
             if (j == null) continue;
             String url = j.optString("url", "");
-            if (!url.startsWith("http")) continue;
+            if (!url.startsWith("http") && !url.startsWith("ia:")) continue;
             CatalogEntry e = new CatalogEntry();
             e.kind = kind; e.url = url;
             e.id = j.optString("id", Integer.toString(url.hashCode()));

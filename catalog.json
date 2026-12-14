@@ -1,78 +1,373 @@
 {
-  "v": 2,
+  "v": 3,
   "updated": "2026-12-14",
-  "about": "فهرس أصوات المأذنة الجعفرية. muezzins = المؤذنون، audio = أصوات الأدعية والزيارات (ref = رقم النص مثل D:E31 لدعاء كميل). روابط المؤذنين الحالية من مجموعتين منشورتين للعامة على أرشيف الإنترنت (azan_shia و adhan-collection-aldirajix) دون رخصة مذكورة؛ احذف أي رابط يعترض عليه صاحبه.",
+  "about": "فهرس أصوات المأذنة الجعفرية. muezzins = المؤذنون، audio = أصوات الأدعية والزيارات (ref = رقم النص في المكتبة، مثل D:E31 لدعاء كميل). الرابط إما http مباشر، أو ia:المعرّف/اسم الملف من أرشيف الإنترنت، ويبحث التطبيق عن الاسم الدقيق في فهرس المجموعة عند التنزيل. المصادر: azan_shia وadhan-collection-aldirajix وshia_islam_audio_collection_aldirajix، وهي منشورة للعامة دون رخصة مذكورة؛ احذف أي رابط يعترض عليه صاحبه.",
   "muezzins": [
     {
       "id": "halawaji",
       "name": "أذان بصوت أباذر الحلواجي",
-      "url": "https://archive.org/download/azan_shia/Azan/azan_halawaji.mp3"
+      "url": "ia:azan_shia/Azan/azan_halawaji.mp3"
     },
     {
       "id": "moazzenzadeh",
       "name": "أذان بصوت رحيم مؤذن زاده الأردبيلي",
-      "url": "https://archive.org/download/azan_shia/Azan/azan_moazenzadeh.mp3"
+      "url": "ia:azan_shia/Azan/azan_moazenzadeh.mp3"
     },
     {
       "id": "sobhdel",
       "name": "أذان بصوت محمد صبحدل",
-      "url": "https://archive.org/download/azan_shia/Azan/azan_sobhdel.mp3"
+      "url": "ia:azan_shia/Azan/azan_sobhdel.mp3"
     },
     {
       "id": "hussaini",
       "name": "أذان بصوت الحسيني",
-      "url": "https://archive.org/download/azan_shia/Azan/azan_Hussaini.mp3"
+      "url": "ia:azan_shia/Azan/azan_Hussaini.mp3"
     },
     {
       "id": "mansouri",
       "name": "أذان بصوت المنصوري",
-      "url": "https://archive.org/download/azan_shia/Azan/azan_mansouri.mp3"
+      "url": "ia:azan_shia/Azan/azan_mansouri.mp3"
     },
     {
       "id": "qatari",
       "name": "أذان بصوت نزار القطري",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D9%86%D8%B2%D8%A7%D8%B1%20%D8%A7%D9%84%D9%82%D8%B7%D8%B1%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت نزار القطري.opus"
     },
     {
       "id": "hilo",
       "name": "أذان بصوت السيد حسنين الحلو",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%A7%D9%84%D8%B3%D9%8A%D8%AF%20%D8%AD%D8%B3%D9%8A%D9%86%D9%8A%D9%86%20%D8%A7%D9%84%D8%AD%D9%84%D9%88.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت السيد حسينين الحلو.opus"
     },
     {
       "id": "kadhimi",
       "name": "أذان بصوت الشيخ عامر الكاظمي",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%A7%D9%84%D8%B4%D9%8A%D8%AE%20%D8%B9%D8%A7%D9%85%D8%B1%20%D8%A7%D9%84%D9%83%D8%A7%D8%B8%D9%85%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت الشيخ عامر الكاظمي.opus"
     },
     {
       "id": "daraji",
       "name": "أذان بصوت باسم الدراجي",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%A8%D8%A7%D8%B3%D9%85%20%D8%A7%D9%84%D8%AF%D8%B1%D8%A7%D8%AC%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت باسم الدراجي.opus"
     },
     {
       "id": "kinani",
       "name": "أذان بصوت عمار الكناني",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%B9%D9%85%D8%A7%D8%B1%20%D8%A7%D9%84%D9%83%D9%86%D8%A7%D9%86%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت عمار الكناني.opus"
     },
     {
       "id": "ghalwash",
       "name": "أذان بصوت راغب مصطفى غلوش",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%B1%D8%A7%D8%BA%D8%A8%20%D9%85%D8%B5%D8%B7%D9%81%D9%89%20%D8%BA%D9%84%D9%88%D8%B4.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت راغب مصطفى غلوش.opus"
     },
     {
       "id": "kazemzadeh",
       "name": "أذان بصوت كاظم زاده",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D9%83%D8%A7%D8%B8%D9%85%20%D8%B2%D8%A7%D8%AF%D8%A9.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت كاظم زادة.opus"
     },
     {
       "id": "bordighahi",
       "name": "أذان بصوت السيد طالب بورديغاهي",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%B3%D9%8A%D8%AF%20%D8%B7%D8%A7%D9%84%D8%A8%20%D8%A8%D9%88%D8%B1%D8%AF%DB%8C%D8%BA%D8%A7%D9%87%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت سيد طالب بوردیغاهي.opus"
     },
     {
       "id": "yarrahi",
       "name": "أذان بصوت مهدي يراحي",
-      "url": "https://archive.org/download/adhan-collection-aldirajix/%D8%A2%D8%B0%D8%A7%D9%86%20%D8%A8%D8%B5%D9%88%D8%AA%20%D9%85%D9%87%D8%AF%D9%8A%20%D9%8A%D8%B1%D8%A7%D8%AD%D9%8A.opus"
+      "url": "ia:adhan-collection-aldirajix/آذان بصوت مهدي يراحي.opus"
     }
   ],
-  "audio": []
+  "audio": [
+    {
+      "id": "E31",
+      "name": "دعاء كميل",
+      "ref": "D:E31",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء كميل.opus"
+    },
+    {
+      "id": "E24",
+      "name": "دعاء التوسل",
+      "ref": "D:E24",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء التوسل.opus"
+    },
+    {
+      "id": "AA10",
+      "name": "دعاء الافتتاح",
+      "ref": "D:AA10",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الافتتاح.opus"
+    },
+    {
+      "id": "E34",
+      "name": "دعاء الندبة",
+      "ref": "D:E34",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الندبة.opus"
+    },
+    {
+      "id": "E18",
+      "name": "دعاء العهد",
+      "ref": "D:E18",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء العهد.opus"
+    },
+    {
+      "id": "E35",
+      "name": "دعاء الصباح لأمير المؤمنين (ع)",
+      "ref": "D:E35",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الصباح لأمير المؤمنين (ع).opus"
+    },
+    {
+      "id": "E26",
+      "name": "دعاء السمات",
+      "ref": "D:E26",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء السمات.opus"
+    },
+    {
+      "id": "E29",
+      "name": "دعاء الجوشن الكبير",
+      "ref": "D:E29",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الجوشن الكبير.opus"
+    },
+    {
+      "id": "E30",
+      "name": "دعاء الجوشن الصغير",
+      "ref": "D:E30",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الجوشن الصغير.opus"
+    },
+    {
+      "id": "AA12",
+      "name": "دعاء أبي حمزة الثمالي",
+      "ref": "D:AA12",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء أبي حمزة الثمالي.opus"
+    },
+    {
+      "id": "AC12",
+      "name": "دعاء الإمام الحسين (ع) في يوم عرفة",
+      "ref": "D:AC12",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الإمام الحسين (ع) في يوم عرفة.opus"
+    },
+    {
+      "id": "AS20",
+      "name": "دعاء مكارم الأخلاق",
+      "ref": "D:AS20",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء مكارم الأخلاق.opus"
+    },
+    {
+      "id": "E8",
+      "name": "دعاء علقمة",
+      "ref": "D:E8",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء علقمة.opus"
+    },
+    {
+      "id": "E28",
+      "name": "دعاء المجير",
+      "ref": "D:E28",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء المجير.opus"
+    },
+    {
+      "id": "E27",
+      "name": "دعاء المشلول",
+      "ref": "D:E27",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء المشلول.opus"
+    },
+    {
+      "id": "E4",
+      "name": "دعاء العديلة",
+      "ref": "D:E4",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء العديلة.opus"
+    },
+    {
+      "id": "E11",
+      "name": "دعاء يستشير",
+      "ref": "D:E11",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يستشير.opus"
+    },
+    {
+      "id": "AA11",
+      "name": "دعاء البهاء",
+      "ref": "D:AA11",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء البهاء.opus"
+    },
+    {
+      "id": "AA14",
+      "name": "دعاء يا مفزعي",
+      "ref": "D:AA14",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يا مفزعي.opus"
+    },
+    {
+      "id": "E17",
+      "name": "دعاء زمن الغيبة",
+      "ref": "D:E17",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء زمن الغيبة.opus"
+    },
+    {
+      "id": "E1",
+      "name": "دعاء الاستغاثة",
+      "ref": "D:E1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء الاستغاثة.opus"
+    },
+    {
+      "id": "E107",
+      "name": "دعاء جبرائيل",
+      "ref": "D:E107",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء جبرائيل.opus"
+    },
+    {
+      "id": "K1",
+      "name": "دعاء يوم السبت",
+      "ref": "D:K1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم السبت.opus"
+    },
+    {
+      "id": "L1",
+      "name": "دعاء يوم الأحد",
+      "ref": "D:L1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الأحد.opus"
+    },
+    {
+      "id": "M1",
+      "name": "دعاء يوم الاثنين",
+      "ref": "D:M1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الاثنين.opus"
+    },
+    {
+      "id": "N1",
+      "name": "دعاء يوم الثلاثاء",
+      "ref": "D:N1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الثلاثاء.opus"
+    },
+    {
+      "id": "O1",
+      "name": "دعاء يوم الأربعاء",
+      "ref": "D:O1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الأربعاء.opus"
+    },
+    {
+      "id": "Q1",
+      "name": "دعاء يوم الخميس",
+      "ref": "D:Q1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الخميس.opus"
+    },
+    {
+      "id": "J4",
+      "name": "دعاء يوم الجمعة",
+      "ref": "D:J4",
+      "url": "ia:shia_islam_audio_collection_aldirajix/دعاء يوم الجمعة.opus"
+    },
+    {
+      "id": "G4",
+      "name": "زيارة عاشوراء",
+      "ref": "D:G4",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة عاشوراء.opus"
+    },
+    {
+      "id": "G2",
+      "name": "زيارة أمين الله",
+      "ref": "D:G2",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة أمين الله.opus"
+    },
+    {
+      "id": "G6",
+      "name": "زيارة وارث",
+      "ref": "D:G6",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة وارث.opus"
+    },
+    {
+      "id": "G1",
+      "name": "زيارة آل ياسين",
+      "ref": "D:G1",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة آل ياسين.opus"
+    },
+    {
+      "id": "G11",
+      "name": "زيارة الناحية المقدسة",
+      "ref": "D:G11",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة الناحية المقدسة.opus"
+    },
+    {
+      "id": "G7",
+      "name": "زيارة أبي الفضل العباس (ع)",
+      "ref": "D:G7",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة أبي الفضل العباس (ع).opus"
+    },
+    {
+      "id": "G54",
+      "name": "زيارة الإمام الحسين (ع)",
+      "ref": "D:G54",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة الإمام الحسين (ع).opus"
+    },
+    {
+      "id": "G51",
+      "name": "زيارة أمير المؤمنين الإمام علي (ع)",
+      "ref": "D:G51",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة أمير المؤمنين الإمام علي (ع).opus"
+    },
+    {
+      "id": "G52",
+      "name": "زيارة السيدة فاطمة الزهراء (ع)",
+      "ref": "D:G52",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة السيدة فاطمة الزهراء (ع).opus"
+    },
+    {
+      "id": "G73",
+      "name": "زيارة السيدة زينب (ع)",
+      "ref": "D:G73",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة السيدة زينب (ع).opus"
+    },
+    {
+      "id": "G60",
+      "name": "زيارة مسلم بن عقيل (ع)",
+      "ref": "D:G60",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة مسلم بن عقيل (ع).opus"
+    },
+    {
+      "id": "G68",
+      "name": "زيارة الإمام الرضا (ع)",
+      "ref": "D:G68",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة الإمام الرضا (ع).opus"
+    },
+    {
+      "id": "G67",
+      "name": "زيارة الإمام الكاظم (ع)",
+      "ref": "D:G67",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة الإمام الكاظم (ع).opus"
+    },
+    {
+      "id": "K3",
+      "name": "زيارة يوم السبت",
+      "ref": "D:K3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم السبت"
+    },
+    {
+      "id": "L3",
+      "name": "زيارة يوم الأحد",
+      "ref": "D:L3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الأحد"
+    },
+    {
+      "id": "M3",
+      "name": "زيارة يوم الاثنين",
+      "ref": "D:M3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الاثنين"
+    },
+    {
+      "id": "N3",
+      "name": "زيارة يوم الثلاثاء",
+      "ref": "D:N3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الثلاثاء"
+    },
+    {
+      "id": "O3",
+      "name": "زيارة يوم الأربعاء",
+      "ref": "D:O3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الأربعاء"
+    },
+    {
+      "id": "Q3",
+      "name": "زيارة يوم الخميس",
+      "ref": "D:Q3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الخميس"
+    },
+    {
+      "id": "J3",
+      "name": "زيارة يوم الجمعة",
+      "ref": "D:J3",
+      "url": "ia:shia_islam_audio_collection_aldirajix/زيارة يوم الجمعة"
+    }
+  ]
 }

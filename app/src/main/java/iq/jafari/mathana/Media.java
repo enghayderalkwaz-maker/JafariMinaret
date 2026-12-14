@@ -42,7 +42,7 @@ public final class Media {
         new Thread(() -> {
             File out = null;
             try {
-                HttpURLConnection con = open(link);
+                HttpURLConnection con = open(resolve(a, link));
                 long total = con.getContentLengthLong();
                 String path = con.getURL().getPath();
                 String ext = path.contains(".") ? path.substring(path.lastIndexOf('.')) : ".mp3";
@@ -93,6 +93,81 @@ public final class Media {
                 });
             }
         }).start();
+    }
+
+    // ================================================================ روابط أرشيف الإنترنت
+    /**
+     * رابط بصيغة ia:المعرّف/اسم الملف يُحوَّل إلى رابط تنزيل حقيقي بعد البحث عن الاسم الدقيق
+     * في فهرس المجموعة على archive.org (يتحمّل اختلاف الهمزات والمسافات والتاء المربوطة).
+     */
+    static String resolve(Context c, String link) throws Exception {
+        if (link == null || !link.startsWith("ia:")) return link;
+        String rest = link.substring(3);
+        int sl = rest.indexOf('/');
+        if (sl <= 0) throw new Exception("رابط غير صالح");
+        String id = rest.substring(0, sl), want = rest.substring(sl + 1);
+        org.json.JSONArray files = iaFiles(c, id, false);
+        String hit = pick(files, want);
+        if (hit == null) { files = iaFiles(c, id, true); hit = pick(files, want); }
+        if (hit == null) throw new Exception("الملف «" + want + "» غير موجود حالياً في المصدر.");
+        StringBuilder enc = new StringBuilder();
+        for (String part : hit.split("/")) { if (enc.length() > 0) enc.append('/'); enc.append(Uri.encode(part)); }
+        return "https://archive.org/download/" + id + "/" + enc;
+    }
+
+    private static org.json.JSONArray iaFiles(Context c, String id, boolean force) throws Exception {
+        File f = new File(c.getFilesDir(), "ia_" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".json");
+        if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000) {
+            try { return new org.json.JSONObject(Content.readFile(f)).getJSONArray("files"); } catch (Exception ignored) { }
+        }
+        String js = Net.get("https://archive.org/metadata/" + id + "/files");
+        org.json.JSONObject o = new org.json.JSONObject(js);
+        org.json.JSONArray arr = o.optJSONArray("result");
+        if (arr == null) arr = o.optJSONArray("files");
+        if (arr == null) throw new Exception("تعذّر قراءة فهرس المصدر");
+        org.json.JSONObject keep = new org.json.JSONObject().put("files", arr);
+        Content.writeFile(f, keep.toString());
+        return arr;
+    }
+
+    private static String pick(org.json.JSONArray files, String want) {
+        String w = norm(want);
+        String contains = null;
+        for (int i = 0; i < files.length(); i++) {
+            org.json.JSONObject j = files.optJSONObject(i);
+            if (j == null) continue;
+            String n = j.optString("name", "");
+            if (!isAudio(n)) continue;
+            if (n.equals(want)) return n;
+            String nn = norm(n.replaceAll("\\.[^./]*$", ""));
+            if (nn.equals(w)) return n;
+            if (contains == null && nn.contains(w)) contains = n;
+        }
+        return contains;
+    }
+
+    private static boolean isAudio(String n) {
+        String l = n.toLowerCase(Locale.US);
+        return l.endsWith(".mp3") || l.endsWith(".opus") || l.endsWith(".ogg") || l.endsWith(".m4a") || l.endsWith(".aac") || l.endsWith(".wav");
+    }
+
+    /** توحيد الكتابة للمقارنة: بلا تشكيل ولا مسافات ولا أقواس، وتوحيد الألف والياء والتاء المربوطة */
+    static String norm(String s) {
+        StringBuilder b = new StringBuilder();
+        String t = s.replaceAll("\\.(mp3|opus|ogg|m4a|aac|wav)$", "");
+        for (char ch : t.toCharArray()) {
+            if (ch >= '\u064B' && ch <= '\u065F' || ch == '\u0670' || ch == '\u0640') continue;
+            if (Character.isWhitespace(ch) || "()[]-_—–.,،".indexOf(ch) >= 0) continue;
+            switch (ch) {
+                case 'أ': case 'إ': case 'آ': case 'ٱ': ch = 'ا'; break;
+                case 'ة': ch = 'ه'; break;
+                case 'ى': case 'ی': case 'ئ': ch = 'ي'; break;
+                case 'ؤ': ch = 'و'; break;
+                case 'ک': ch = 'ك'; break;
+            }
+            b.append(Character.toLowerCase(ch));
+        }
+        return b.toString();
     }
 
     static HttpURLConnection open(String link) throws Exception {
