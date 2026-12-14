@@ -182,8 +182,16 @@ public final class Content {
         String s = null;
         File f = new File(c.getFilesDir(), "catalog.json");
         try {
-            if (f.exists()) s = readFile(f);
-            else try (InputStream in = c.getAssets().open("catalog.json")) { s = Store.readAll(in); }
+            // نأخذ الأحدث (أكبر v) بين النسخة المحمّلة من الإنترنت والنسخة المدمجة في التطبيق،
+            // حتى لا تغطي نسخة قديمة محفوظة على فهرس أحدث جاء مع تحديث التطبيق.
+            String asset;
+            try (InputStream in = c.getAssets().open("catalog.json")) { asset = Store.readAll(in); }
+            s = asset;
+            if (f.exists()) {
+                String local = readFile(f);
+                try { if (new JSONObject(local).optInt("v", 0) >= new JSONObject(asset).optInt("v", 0)) s = local; }
+                catch (Exception ignored) { }
+            }
             JSONObject o = new JSONObject(s);
             add(l, o.optJSONArray("muezzins"), "muezzin");
             add(l, o.optJSONArray("audio"), "audio");

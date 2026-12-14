@@ -827,14 +827,40 @@ public class MainActivity extends Activity {
                 + "\n\n• الأدعية والزيارات والأعمال: مكتبة تطبيق Shia Companion المفتوحة المصدر (رخصة MIT، © 2020 Saeed Jassani)، "
                 + "ومصدرها مفاتيح الجنان والمصادر الكلاسيكية. وُحّد الإملاء إلى الرسم العربي القياسي (الياء والتاء المربوطة والهمزات) دون تغيير الكلمات.\n\n"
                 + "• تلاوات القرآن: تُنزَّل مباشرة من mp3quran.net عبر واجهته البرمجية العامة.\n\n"
-                + "• الأصوات الأخرى: من فهرس catalog.json الذي يديره مسؤول التطبيق، أو مما يضيفه المستخدم.")));
+                + "• أصوات المؤذنين والأدعية والزيارات: روابط لتسجيلات منشورة للعامة على أرشيف الإنترنت (archive.org)، عبر فهرس catalog.json الذي يديره مسؤول التطبيق، أو مما يضيفه المستخدم.")));
         ab.addView(Ui.button(this, "فتح إعدادات التطبيق في الهاتف", v ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
+        box.addView(ab);
+
+        // ------------------------------------------------ عن التطبيق والتواصل مع المصمم
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
-        ab.addView(Ui.text(this, "المأذنة الجعفرية — الإصدار " + ver + " — تطبيق مجاني", 12, false, Ui.MUTED));
-        box.addView(ab);
+        LinearLayout about = Ui.card(this);
+        about.addView(Ui.title(this, "عن التطبيق"));
+        about.addView(Ui.text(this, "المأذنة الجعفرية — الإصدار " + ver, 15, true, Ui.GREEN));
+        about.addView(Ui.text(this, "تطبيق مجاني بلا إعلانات، صدقة جارية لخدمة المساجد والحسينيات.", 13, false, Ui.MUTED));
+        about.addView(Ui.text(this, "تصميم وبرمجة: " + DESIGNER, 15, true, Color.BLACK));
+        about.addView(Ui.text(this, "للملاحظات والاقتراحات والإبلاغ عن الأخطاء تواصل معنا:", 13, false, Ui.MUTED));
+        final String verF = ver;
+        LinearLayout cr = Ui.hbox(this);
+        cr.addView(Ui.button(this, "✉ البريد", v -> {
+            Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + CONTACT_EMAIL))
+                    .putExtra(Intent.EXTRA_SUBJECT, "المأذنة الجعفرية " + verF);
+            try { startActivity(i); } catch (Exception e) { Ui.info(this, "البريد", CONTACT_EMAIL); }
+        }), Ui.weight(1));
+        cr.addView(Ui.button(this, "واتساب", v -> {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + CONTACT_WHATSAPP
+                    + "?text=" + Uri.encode("السلام عليكم، بخصوص تطبيق المأذنة الجعفرية " + verF + ": ")));
+            try { startActivity(i); } catch (Exception e) { Ui.info(this, "واتساب", "+" + CONTACT_WHATSAPP); }
+        }), Ui.weight(1));
+        about.addView(cr);
+        about.addView(Ui.text(this, CONTACT_EMAIL + "\nواتساب: +" + CONTACT_WHATSAPP, 12, false, Ui.MUTED));
+        box.addView(about);
     }
+
+    static final String DESIGNER = "المهندس الاستشاري حيدر صاحب الكواز";
+    static final String CONTACT_EMAIL = "hayderalkwaz12122002@gmail.com";
+    static final String CONTACT_WHATSAPP = "9647706010761";
 
     private interface DoubleSetter { void set(double v); }
 
