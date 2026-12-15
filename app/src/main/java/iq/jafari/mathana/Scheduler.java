@@ -17,6 +17,7 @@ public final class Scheduler {
     private Scheduler() {}
 
     public static void scheduleNext(Context c) {
+        try { Notify.scheduleAll(c); } catch (Exception ignored) { }
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);

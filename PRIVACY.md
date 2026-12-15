@@ -1,5 +1,5 @@
 # سياسة الخصوصية — تطبيق «المأذنة الجعفرية»
-آخر تحديث: 15 كانون الأول 2026
+آخر تحديث: 15 كانون الأول 2026 (الإصدار 2.4.0)
 
 «المأذنة الجعفرية» تطبيق مجاني لتشغيل الأذان والبرامج الدينية في الجوامع. لا يحتوي على إعلانات، ولا يتطلب إنشاء حساب، ولا يجمع أي بيانات لأغراض التسويق أو التحليل.
 
@@ -7,6 +7,11 @@
 - **الموقع الجغرافي**: يُستخدم لحساب مواقيت الصلاة فقط، ويُحفظ داخل الهاتف. يُطلب إذن الموقع فقط عندما تضغط على «تحديد الموقع» أو أثناء الإعداد الأول، ولا يُستخدم التطبيق الموقع في الخلفية.
 - **الملفات الصوتية**: الملفات التي تستوردها أو تنزّلها تُحفظ داخل ذاكرة التطبيق على هاتفك فقط.
 - **الإعدادات والبرامج**: تُحفظ داخل الهاتف فقط.
+- **التسجيل الصوتي للنعي**: إذا سجّلت نعياً بصوتك يُحفظ التسجيل داخل ذاكرة التطبيق على هاتفك فقط ليُذاع من مكبّر الجامع، ولا يُرفع إلى أي خادم.
+- **الحساسات (البوصلة وحساس القرب)**: تُستعمل داخل الهاتف فقط، لتحديد اتجاه القبلة ولعدّ السجدات في «عدّاد الركعات».
+- **سجلات العبادة الشخصية** (فرائضي، عدّاد القضاء، أذكاري، المسبحة، ذكرى الأحباب): تُحفظ في الهاتف فقط ولا تُرسل لأي جهة.
+- **الموقع في «رفيق المشّاية»**: يُستعمل أثناء فتح الشاشة فقط لتقدير موضعك على الطريق، ولا يُرسل إلا إذا اخترت أنت إرسال موقعك عبر واتساب.
+- **التقرير اليومي ونص الختمة**: يُنشآن داخل الهاتف، ولا يُرسلان إلا إذا اخترت أنت مشاركتهما عبر واتساب أو غيره.
 
 ## الاتصال بالإنترنت (اختياري)
 يعمل التطبيق بدون إنترنت. عند توفر الاتصال قد يتصل بالخدمات التالية، وكل الاتصالات مشفّرة (HTTPS):
@@ -26,6 +31,7 @@
 - المنبّهات والتذكيرات: لرفع الأذان في وقته بالضبط.
 - الإشعارات وخدمة التشغيل في المقدمة: لإظهار زر الإيقاف أثناء تشغيل الصوت.
 - الإنترنت: للمزامنة الاختيارية وتنزيل الصوتيات.
+- الميكروفون: لتسجيل النعي بصوتك فقط عندما تضغط «تسجيل».
 
 ## حذف البيانات
 كل البيانات محفوظة على هاتفك. حذف التطبيق أو مسح بياناته من إعدادات الهاتف يحذفها نهائياً.
@@ -36,13 +42,18 @@
 ---
 
 # Privacy Policy — "Jafari Minaret" (المأذنة الجعفرية)
-Last updated: December 13, 2026
+Last updated: December 15, 2026 (version 2.4.0)
 
 Jafari Minaret is a free app that plays the adhan (call to prayer) and religious audio programs in mosques. It contains no ads, requires no account, and collects no data for marketing or analytics.
 
 **Data used**
 - **Location**: used only to calculate prayer times and stored on the device. Requested only when you tap "locate" or during first-time setup. Not used in the background.
 - **Audio files, settings and programs**: stored only on your device.
+- **Microphone**: used only when you tap "record" to record an obituary announcement in your own voice; the recording stays on your device and is never uploaded.
+- **Sensors (compass, proximity)**: used on the device only, for the qibla direction and the prostration counter.
+- **Personal worship records** (prayer log, missed-prayer counter, dhikr, loved ones' anniversaries): stored only on your device.
+- **Location in the Arbaeen walk companion**: used only while that screen is open; shared only if you choose to send it via WhatsApp.
+- **Daily report and khatma list**: created on the device and sent only if you choose to share them (e.g. via WhatsApp).
 
 **Optional internet use** (the app works fully offline; all connections use HTTPS):
 - AlAdhan (api.aladhan.com): receives coordinates and date to verify prayer times, only on request or during setup.

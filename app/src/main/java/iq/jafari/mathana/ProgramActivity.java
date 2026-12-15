@@ -31,6 +31,7 @@ public class ProgramActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         Config c = Store.get(this);
         String id = getIntent().getStringExtra("id");

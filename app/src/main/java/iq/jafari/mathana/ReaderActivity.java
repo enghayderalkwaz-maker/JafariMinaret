@@ -64,9 +64,10 @@ public class ReaderActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         size = prefs().getFloat("size", 22f);
-        night = prefs().getBoolean("night", false);
+        night = prefs().getBoolean("night", Ui.night);
         surah = getIntent().getIntExtra("surah", 0);
         String id = getIntent().getStringExtra("id");
         ref = surah > 0 ? "Q:" + surah : "D:" + id;
@@ -254,6 +255,19 @@ public class ReaderActivity extends Activity {
                 }
         }
         return t;
+    }
+
+    /** حفظ موضع القراءة في القرآن لبطاقة «متابعة القراءة» */
+    @Override protected void onPause() {
+        super.onPause();
+        if (surah <= 0 || list == null || blocks.isEmpty()) return;
+        int pos = list.getFirstVisiblePosition();
+        for (int i = Math.max(0, pos); i < blocks.size(); i++) {
+            if (blocks.get(i).ayah > 0) {
+                prefs().edit().putInt("lastS", surah).putInt("lastA", blocks.get(i).ayah).apply();
+                return;
+            }
+        }
     }
 
     private int flashAyah;

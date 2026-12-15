@@ -36,6 +36,7 @@ public class SectionActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         cat = getIntent().getStringExtra("cat");
         String title = getIntent().getStringExtra("title");

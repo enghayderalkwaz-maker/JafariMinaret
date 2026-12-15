@@ -33,6 +33,10 @@ public final class Media {
     // ================================================================ التنزيل
     /** تنزيل ملف صوتي وحفظه في المكتبة (يُستدعى من خيط الواجهة) */
     public static void download(Activity a, String link, String title, int cat, String ref, Consumer<AudioItem> done) {
+        if (wifiOnly(a) && !onWifi(a)) {
+            Ui.info(a, "التنزيل عبر Wi-Fi فقط", "أنت غير متصل بشبكة Wi-Fi. اتصل بها أو أطفئ خيار «التنزيل عبر Wi-Fi فقط» من «إدارة التنزيلات».");
+            return;
+        }
         TextView msg = Ui.text(a, "جاري التنزيل…", 15, false, android.graphics.Color.BLACK);
         int p = Ui.dp(a, 20);
         msg.setPadding(p, p, p, p);
@@ -100,6 +104,19 @@ public final class Media {
      * رابط بصيغة ia:المعرّف/اسم الملف يُحوَّل إلى رابط تنزيل حقيقي بعد البحث عن الاسم الدقيق
      * في فهرس المجموعة على archive.org (يتحمّل اختلاف الهمزات والمسافات والتاء المربوطة).
      */
+    static boolean wifiOnly(Context c) { return Store.state(c).getBoolean("wifiOnly", false); }
+
+    /** هل الاتصال الحالي غير محدود (Wi-Fi أو كيبل) */
+    @SuppressWarnings("deprecation")
+    static boolean onWifi(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                    || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET));
+        } catch (Exception e) { return true; }
+    }
+
     static String resolve(Context c, String link) throws Exception {
         if (link == null || !link.startsWith("ia:")) return link;
         String rest = link.substring(3);

@@ -156,6 +156,7 @@ public class PlayerService extends Service {
         }
         if (stop > 0) h.postDelayed(stopTimer, stop - now);
         prepareOutput(c);
+        applySlotVolume(c);
         idx = 0;
         playFile();
     }
@@ -219,6 +220,23 @@ public class PlayerService extends Service {
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs).build();
         try { am.requestAudioFocus(focus); } catch (Exception ignored) { }
     }
+
+    /** الصوت الذكي: مستوى خاص لكل أذان (مثلاً الفجر أخفض)، وإلا المستوى العام */
+    private void applySlotVolume(Config c) {
+        if (!c.setVolume || savedVol < 0 || cur == null) return;
+        int v = c.volume;
+        if (cur.kind == Planner.ADHAN && cur.prayer >= 0) {
+            int pv = prayerVolume(this, cur.prayer);
+            if (pv > 0) v = pv;
+        }
+        try {
+            int max = am.getStreamMaxVolume(stream);
+            am.setStreamVolume(stream, Math.max(1, Math.round(max * v / 100f)), 0);
+        } catch (Exception ignored) { }
+    }
+
+    /** مستوى صوت أذان صلاة معيّنة (0 = المستوى العام) */
+    static int prayerVolume(Context ctx, int prayer) { return Store.state(ctx).getInt("vol" + prayer, 0); }
 
     private void stopCurrent() {
         h.removeCallbacks(stopTimer);

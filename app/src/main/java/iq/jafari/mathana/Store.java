@@ -219,6 +219,8 @@ public final class Store {
         JSONArray hd = new JSONArray(); for (Integer x : p.hijriDays) hd.put(x); j.put("hdays", hd);
         j.put("hMonth", p.hMonth); j.put("hDay", p.hDay); j.put("eventType", p.eventType);
         j.put("months", p.monthsMask); j.put("night", p.nightOf); j.put("conflict", p.conflict); j.put("maxMin", p.maxMin);
+        if (p.fromDay != 0) j.put("from", p.fromDay);
+        if (p.untilDay != 0) j.put("until", p.untilDay);
         return j;
     }
 
@@ -235,6 +237,7 @@ public final class Store {
         p.hMonth = j.optInt("hMonth", 1); p.hDay = j.optInt("hDay", 1); p.eventType = j.optInt("eventType", 0);
         p.monthsMask = j.optInt("months", 0); p.nightOf = j.optBoolean("night", false);
         p.conflict = j.optInt("conflict", 0); p.maxMin = j.optInt("maxMin", 0);
+        p.fromDay = j.optLong("from", 0); p.untilDay = j.optLong("until", 0);
         return p;
     }
 }

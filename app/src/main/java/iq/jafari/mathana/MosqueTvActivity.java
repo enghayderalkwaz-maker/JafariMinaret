@@ -41,12 +41,14 @@ public class MosqueTvActivity extends Activity {
     static final int[] COLS = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
     /** مدة عرض «الصلاة قائمة» بعد الإقامة */
     static final long PRAYING_MS = 10 * 60_000L;
+    static final String AYAH = "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا﴾", AYAH_REF = "سورة النساء · ١٠٣";
 
     private static final int GOLD = Color.parseColor("#E9C46A"), GOLD_L = Color.parseColor("#F3DC9A"), CREAM = Color.parseColor("#F4EBD3");
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private float s = 1f; // معامل التكبير حسب عرض الشاشة (التصميم على عرض 1280)
-    private TextView name, place, hijri, greg, clock, ampm, cdLabel, cdValue, cdSub, ticker;
+    private TextView name, place, hijri, greg, clock, ampm, cdLabel, cdValue, cdSub, ticker, ayahTv, refTv;
+    private long lastRot = -1;
     private View tickerBar;
     private final TextView[] colName = new TextView[6], colTime = new TextView[6], colIq = new TextView[6];
     private final LinearLayout[] col = new LinearLayout[6];
@@ -154,11 +156,11 @@ public class MosqueTvActivity extends Activity {
         clockRow.addView(clock);
         clockRow.addView(ampm);
         clockBox.addView(clockRow);
-        TextView ayah = tv("﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا﴾", 30, false, GOLD_L, true);
-        clockBox.addView(ayah);
-        TextView ref = tv("سورة النساء · ١٠٣", 15, false, CREAM, false);
-        ref.setAlpha(.75f);
-        clockBox.addView(ref);
+        ayahTv = tv(AYAH, 30, false, GOLD_L, true);
+        clockBox.addView(ayahTv);
+        refTv = tv(AYAH_REF, 15, false, CREAM, false);
+        refTv.setAlpha(.75f);
+        clockBox.addView(refTv);
         mid.addView(clockBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
         View gap = new View(this);
         mid.addView(gap, new LinearLayout.LayoutParams(px(36), 1));
@@ -266,6 +268,27 @@ public class MosqueTvActivity extends Activity {
             }
         }
 
+        // كل عشر ثوانٍ: النعي (بالتناوب مع الآية) ونسبة الختمة
+        long slot = now / 10_000L;
+        if (slot != lastRot) {
+            lastRot = slot;
+            java.util.List<Naei> ns = Naei.forTv(this, today);
+            int phase = (int) (slot % (ns.size() + 1));
+            if (ns.isEmpty() || phase == ns.size()) {
+                ayahTv.setText(AYAH);
+                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * s);
+                refTv.setText(AYAH_REF);
+            } else {
+                Naei n = ns.get(phase);
+                ayahTv.setText("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾\n" + ar(n.tvText()));
+                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * s);
+                refTv.setText("رحم الله من قرأ سورة الفاتحة");
+            }
+            KhatmaActivity.K k = KhatmaActivity.load(this);
+            place.setText(c.city + " · بالمواقيت الجعفرية" + (k.done() + k.taken() > 0
+                    ? " · ختمة الجامع: " + ar(String.valueOf(k.done())) + " من ٣٠" : ""));
+        }
+
         LocalTime lt = LocalTime.now();
         String hm = Ui.hm(lt.getHour() * 60 + lt.getMinute(), c.use24h);
         if (c.use24h) { clock.setText(ar(hm)); ampm.setText(""); }
@@ -347,7 +370,7 @@ public class MosqueTvActivity extends Activity {
     private void menu() {
         new AlertDialog.Builder(this).setTitle("شاشة الجامع")
                 .setItems(new String[]{"الإعدادات (الاسم، الإعلان، الإقامة)", "خروج من شاشة الجامع"}, (d, w) -> {
-                    if (w == 0) settings(this, () -> { rendered = null; update(); });
+                    if (w == 0) settings(this, () -> { rendered = null; lastRot = -1; update(); });
                     else finish();
                 }).setNegativeButton("رجوع", null).show();
     }
@@ -370,6 +393,6 @@ public class MosqueTvActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
 
-    @Override protected void onResume() { super.onResume(); rendered = null; h.post(tick); }
+    @Override protected void onResume() { super.onResume(); rendered = null; lastRot = -1; h.post(tick); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
 }

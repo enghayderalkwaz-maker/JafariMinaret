@@ -13,11 +13,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- تسجيل النعي بصوت مسؤول الجامع (يبقى في الهاتف) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -63,6 +67,67 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <activity
+            android:name=".NaeiActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".KhatmaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".TasbihActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AdhkarActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".FaraidActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AhibbaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ImsakiyaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".DownloadsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".TawafActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".RakaActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".MashaActivity"
+            android:exported="false" />
+
+        <receiver
+            android:name=".Notify"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PrayerWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_info" />
+        </receiver>
 
         <service
             android:name=".PlayerService"

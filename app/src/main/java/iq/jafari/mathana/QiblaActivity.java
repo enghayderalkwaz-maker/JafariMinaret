@@ -49,6 +49,7 @@ public class QiblaActivity extends Activity implements SensorEventListener {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         Config c = Store.get(this);
         lat = c.lat; lng = c.lng;

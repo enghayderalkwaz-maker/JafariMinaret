@@ -100,6 +100,9 @@ public final class Planner {
     }
 
     public boolean matches(Program p, LocalDate d) {
+        long ed = d.toEpochDay();
+        if (p.fromDay != 0 && ed < p.fromDay) return false;
+        if (p.untilDay != 0 && ed > p.untilDay) return false;
         Hijri.HDate h = hijri.of(p.nightOf ? d.plusDays(1) : d);
         if (p.monthsMask != 0 && (p.monthsMask & (1 << (h.m - 1))) == 0) return false;
         switch (p.repeat) {

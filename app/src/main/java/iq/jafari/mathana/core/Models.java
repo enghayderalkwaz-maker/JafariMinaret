@@ -63,6 +63,8 @@ public final class Models {
         public boolean nightOf = false;      // برامج الليالي: يُعتمد التاريخ الهجري لليوم التالي
         public int conflict = TRIM;
         public int maxMin = 0;               // 0 = كامل المدة
+        /** مدة صلاحية البرنامج بأيام epoch (0 = بلا حد) — تُستعمل لبرامج النعي المؤقتة */
+        public long fromDay = 0, untilDay = 0;
     }
 
     // ------------------------------------------------------------------ الإعدادات الكاملة

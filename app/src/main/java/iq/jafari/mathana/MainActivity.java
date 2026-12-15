@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
@@ -96,7 +97,7 @@ public class MainActivity extends Activity {
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         tabBar = Ui.hbox(this);
-        tabBar.setBackgroundColor(Color.WHITE);
+        tabBar.setBackgroundColor(Ui.CARD);
         root.addView(tabBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         Ui.fitSystemBars(root, top, tabBar);
@@ -184,6 +185,9 @@ public class MainActivity extends Activity {
         super.onResume();
         Scheduler.scheduleNext(this);
         SyncJob.schedule(this);
+        Notify.scheduleAll(this);
+        Notify.refreshOngoing(this);
+        PrayerWidget.updateAll(this);
         render();
         h.removeCallbacks(tick);
         h.post(tick);
@@ -258,8 +262,44 @@ public class MainActivity extends Activity {
         View qgap = new View(this);
         quick.addView(qgap, new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
         quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
-        quick.setPadding(0, 0, 0, Ui.dp(this, 10));
+        quick.setPadding(0, 0, 0, Ui.dp(this, 6));
         box.addView(quick);
+        LinearLayout quick2 = Ui.hbox(this);
+        quick2.addView(Ui.button(this, "🕊 نعي وفاتحة", v -> startActivity(new Intent(this, NaeiActivity.class))), Ui.weight(1));
+        quick2.addView(Ui.button(this, "📖 ختمة الجامع", v -> startActivity(new Intent(this, KhatmaActivity.class))), Ui.weight(1));
+        quick2.addView(Ui.button(this, "📋 تقرير اليوم", v -> showReport()), Ui.weight(1));
+        quick2.setPadding(0, 0, 0, Ui.dp(this, 10));
+        box.addView(quick2);
+
+        // متابعة القراءة
+        android.content.SharedPreferences rp = getSharedPreferences("reader", MODE_PRIVATE);
+        int ls = rp.getInt("lastS", 0), la = rp.getInt("lastA", 0);
+        if (ls > 0) {
+            LinearLayout cont = Ui.card(this);
+            String sname = "";
+            try { sname = Content.surahs(this).get(ls - 1).name; } catch (Exception ignored) { }
+            cont.addView(Ui.text(this, "📖 متابعة القراءة", 15, true, Ui.GREEN));
+            cont.addView(Ui.text(this, "سورة " + sname + "، الآية " + la + " · الجزء " + juzOf(ls, la), 14, false, Ui.MUTED));
+            cont.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", ls).putExtra("ayah", la)));
+            box.addView(cont);
+        }
+
+        // الأدوات
+        LinearLayout tools = Ui.card(this);
+        tools.addView(Ui.title(this, "الأدوات"));
+        Object[][] tl = {
+                {"📿 المسبحة", TasbihActivity.class}, {"🧎 عدّاد الركعات", RakaActivity.class}, {"✅ فرائضي والقضاء", FaraidActivity.class},
+                {"💬 أذكاري", AdhkarActivity.class}, {"🕊 ذكرى الأحباب", AhibbaActivity.class}, {"🚶 رفيق المشّاية", MashaActivity.class},
+                {"🕋 الطواف والسعي", TawafActivity.class}, {"🌙 إمساكية رمضان", ImsakiyaActivity.class}, {"🧭 القبلة", QiblaActivity.class}};
+        for (int r = 0; r < tl.length; r += 3) {
+            LinearLayout row = Ui.hbox(this);
+            for (int k = r; k < Math.min(r + 3, tl.length); k++) {
+                final Class<?> cls = (Class<?>) tl[k][1];
+                row.addView(Ui.button(this, (String) tl[k][0], v -> startActivity(new Intent(this, cls))), Ui.weight(1));
+            }
+            tools.addView(row);
+        }
+        box.addView(tools);
 
         warnings(box, c);
 
@@ -317,6 +357,49 @@ public class MainActivity extends Activity {
         box.addView(btns);
         String np = PlayerService.nowPlaying;
         if (np != null) box.addView(Ui.text(this, "يعمل الآن: " + np, 14, true, Ui.GOLD));
+    }
+
+    /** رقم الجزء لآية معيّنة */
+    static int juzOf(int surah, int ayah) {
+        int j = 1;
+        for (int i = 0; i < KhatmaActivity.JUZ.length; i++) {
+            int[] st = KhatmaActivity.JUZ[i];
+            if (surah > st[0] || (surah == st[0] && ayah >= st[1])) j = i + 1;
+        }
+        return j;
+    }
+
+    /** تقرير اليوم: معاينة ثم إرسال على واتساب */
+    private void showReport() {
+        String r = MosqueReport.build(this);
+        new android.app.AlertDialog.Builder(this).setTitle("تقرير اليوم").setMessage(r)
+                .setPositiveButton("إرسال واتساب", (d, w) -> MosqueReport.sendWhatsApp(this, r))
+                .setNeutralButton("نسخ", (d, w) -> QuranTools.copy(this, r))
+                .setNegativeButton("إغلاق", null).show();
+    }
+
+    /** الصوت الذكي: مستوى خاص لكل أذان (0 = المستوى العام) */
+    private void prayerVolumes() {
+        Config c = cfg();
+        int[] ps = MosqueTvActivity.PRAYERS;
+        String[] items = new String[ps.length];
+        for (int i = 0; i < ps.length; i++) {
+            int v = PlayerService.prayerVolume(this, ps[i]);
+            items[i] = "أذان " + PrayerCalc.NAMES[ps[i]] + ": " + (v > 0 ? v + "٪" : "المستوى العام (" + c.volume + "٪)");
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("الصوت الذكي — مستوى كل أذان")
+                .setItems(items, (d, w) -> Ui.input(this, "مستوى أذان " + PrayerCalc.NAMES[ps[w]] + " بالنسبة المئوية (0 = المستوى العام)",
+                        String.valueOf(PlayerService.prayerVolume(this, ps[w])), true, s -> {
+                            try {
+                                int v = Math.max(0, Math.min(100, (int) Math.round(Double.parseDouble(s))));
+                                Store.state(this).edit().putInt("vol" + ps[w], v).apply();
+                            } catch (Exception ignored) { }
+                            prayerVolumes();
+                        }))
+                .setPositiveButton("تم", null)
+                .setNegativeButton("الفجر أخفض (٥٥٪)", (d, w) -> { Store.state(this).edit().putInt("vol" + PrayerCalc.FAJR, 55).apply(); prayerVolumes(); })
+                .show();
+        if (!c.setVolume) Toast.makeText(this, "فعّل «ضبط مستوى الصوت تلقائياً عند التشغيل» في الإعدادات ليعمل الصوت الذكي", Toast.LENGTH_LONG).show();
     }
 
     private static LocalDate dayOf(long ms) {
@@ -380,6 +463,7 @@ public class MainActivity extends Activity {
     private void programs(LinearLayout box) {
         Config c = cfg();
         box.addView(Ui.primary(this, "＋ إضافة برنامج", v -> startActivity(new Intent(this, ProgramActivity.class))));
+        box.addView(Ui.button(this, "✦ قوالب جاهزة (ليلة الجمعة، محرم، رمضان…)", v -> Templates.show(this)));
         TextView hint = Ui.text(this, "البرامج تُحسب يومياً حسب المواقيت والتقويم الهجري، ولا تتداخل مع الأذان: "
                 + "أي برنامج يقترب من وقت الأذان يُقصّ أو يُقدَّم أو يُؤخَّر حسب اختيارك، والأذان يوقف أي صوت جارٍ.", 13, false, Ui.MUTED);
         hint.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
@@ -542,6 +626,51 @@ public class MainActivity extends Activity {
     }
 
     // =================================================================== التقويم
+    /** شبكة الشهر الهجري: السبت أولاً، ونقطة ملوّنة للمناسبات (أخضر ولادة، أحمر وفاة، ذهبي مناسبة) */
+    private View monthGrid(Planner pl, LocalDate first, int len) {
+        LinearLayout card = Ui.card(this);
+        String[] wd = {"س", "ح", "ن", "ث", "ر", "خ", "ج"};
+        LinearLayout hr = Ui.hbox(this);
+        for (String w : wd) { TextView t = Ui.text(this, w, 13, true, Ui.MUTED); t.setGravity(Gravity.CENTER); hr.addView(t, Ui.weight(1)); }
+        card.addView(hr);
+        int offset = (first.getDayOfWeek().getValue() % 7 + 1) % 7;
+        LocalDate today = LocalDate.now();
+        int cells = offset + len;
+        LinearLayout row = null;
+        for (int i = 0; i < ((cells + 6) / 7) * 7; i++) {
+            if (i % 7 == 0) { row = Ui.hbox(this); card.addView(row); }
+            int day = i - offset + 1;
+            if (day < 1 || day > len) { View e = new View(this); row.addView(e, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1)); continue; }
+            LocalDate g = first.plusDays(day - 1);
+            List<HEvent> evs = pl.eventsOn(g);
+            int dot = 0;
+            for (HEvent e : evs) dot = e.type == 2 ? Ui.RED : (dot == 0 ? (e.type == 1 ? Ui.GREEN : Ui.GOLD) : dot);
+            LinearLayout cell = Ui.vbox(this);
+            cell.setGravity(Gravity.CENTER);
+            if (g.equals(today)) {
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setColor(Color.parseColor("#0F5132"));
+                bg.setCornerRadius(Ui.dp(this, 12));
+                cell.setBackground(bg);
+            }
+            boolean on = g.equals(today);
+            TextView n = Ui.text(this, ReaderActivity.toArabicDigits(day), 16, true, on ? Color.WHITE : (dot != 0 ? dot : Ui.INK));
+            n.setGravity(Gravity.CENTER);
+            TextView gd = Ui.text(this, (dot != 0 ? "● " : "") + g.getDayOfMonth(), 10, false, on ? Color.parseColor("#F3DC9A") : (dot != 0 ? dot : Ui.MUTED));
+            gd.setGravity(Gravity.CENTER);
+            cell.addView(n); cell.addView(gd);
+            cell.setOnClickListener(v -> {
+                StringBuilder b = new StringBuilder(Ui.gdate(g));
+                if (evs.isEmpty()) b.append("\n\nلا توجد مناسبة في هذا اليوم.");
+                for (HEvent e : evs) b.append("\n\n◆ ").append(e.title);
+                Ui.info(this, pl.hijri().of(g).toString(), b.toString());
+            });
+            row.addView(cell, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        }
+        card.addView(Ui.text(this, "● أخضر: ولادة   ● أحمر: وفاة/شهادة   ● ذهبي: مناسبة — اضغط على اليوم للتفاصيل", 11, false, Ui.MUTED));
+        return card;
+    }
+
     private void calendar(LinearLayout box) {
         Config c = cfg();
         Planner pl = Store.planner(this);
@@ -558,6 +687,8 @@ public class MainActivity extends Activity {
 
         LocalDate first = hj.firstDay(viewY, viewM);
         int len = hj.length(viewY, viewM);
+
+        box.addView(monthGrid(pl, first, len));
 
         LinearLayout ctl = Ui.card(this);
         ctl.addView(Ui.text(this, "بداية الشهر: " + Ui.gdate(first) + " · عدد الأيام: " + len, 14, true, Color.BLACK));
@@ -689,7 +820,7 @@ public class MainActivity extends Activity {
         loc.addView(Ui.row(this, "المدينة", c.city, v -> {
             String[] names = new String[CITIES.length];
             for (int i = 0; i < names.length; i++) names[i] = CITIES[i][0];
-            Ui.choose(this, "اختر المدينة", names, -1, w -> {
+            Ui.search(this, "اختر المدينة", names, w -> {
                 c.city = CITIES[w][0]; c.lat = Double.parseDouble(CITIES[w][1]); c.lng = Double.parseDouble(CITIES[w][2]); save();
             });
         }));
@@ -704,6 +835,37 @@ public class MainActivity extends Activity {
         loc.addView(Ui.button(this, "تحديد الموقع تلقائياً (GPS)", v -> locate()));
         box.addView(loc);
 
+        LinearLayout look = Ui.card(this);
+        look.addView(Ui.title(this, "المظهر والخط"));
+        look.addView(Ui.row(this, "مظهر التطبيق", Ui.THEMES[Ui.themePref(this)], v -> Ui.choose(this, "مظهر التطبيق", Ui.THEMES, Ui.themePref(this), w -> {
+            Store.state(this).edit().putInt("theme", w).apply();
+            Ui.applyNightMode(this);
+            recreate();
+        })));
+        look.addView(Ui.row(this, "حجم الخط", Ui.SCALE_NAMES[Ui.fontPref(this)], v -> Ui.choose(this, "حجم الخط", Ui.SCALE_NAMES, Ui.fontPref(this), w -> {
+            Store.state(this).edit().putInt("font", w).apply();
+            recreate();
+        })));
+        look.addView(Ui.row(this, "إدارة التنزيلات", "المساحة والحذف", v -> startActivity(new Intent(this, DownloadsActivity.class))));
+        box.addView(look);
+
+        LinearLayout nt = Ui.card(this);
+        nt.addView(Ui.title(this, "الإشعارات"));
+        nt.addView(Ui.toggle(this, "دعاء اليوم (دعاء يوم الأسبوع)", Notify.on(this, "n_dua"), on -> { Store.state(this).edit().putBoolean("n_dua", on).apply(); Notify.scheduleAll(this); }));
+        nt.addView(Ui.toggle(this, "آية من القرآن الكريم كل يوم", Notify.on(this, "n_ayah"), on -> { Store.state(this).edit().putBoolean("n_ayah", on).apply(); Notify.scheduleAll(this); }));
+        nt.addView(Ui.row(this, "وقت إشعار الدعاء والآية", Ui.hm(Notify.dailyMin(this), c.use24h), v -> {
+            int m = Notify.dailyMin(this);
+            new android.app.TimePickerDialog(this, (tp, hh, mm) -> {
+                Store.state(this).edit().putInt("n_time", hh * 60 + mm).putString("n_dailyDone", "").apply();
+                Notify.scheduleAll(this); render();
+            }, m / 60, m % 60, c.use24h).show();
+        }));
+        nt.addView(Ui.toggle(this, "تنبيه وقت الإمساك في رمضان", Notify.on(this, "n_imsak"), on -> { Store.state(this).edit().putBoolean("n_imsak", on).apply(); Notify.scheduleAll(this); }));
+        nt.addView(Ui.toggle(this, "تذكير ذكرى الأحباب وليلة الجمعة", Notify.on(this, "n_ahibba"), on -> { Store.state(this).edit().putBoolean("n_ahibba", on).apply(); Notify.scheduleAll(this); }));
+        nt.addView(Ui.toggle(this, "إشعار ثابت بالصلاة القادمة (عدّ تنازلي)", Notify.on(this, "n_ongoing"), on -> { Store.state(this).edit().putBoolean("n_ongoing", on).apply(); Notify.refreshOngoing(this); Notify.scheduleAll(this); }));
+        nt.addView(Ui.text(this, "ودجت الشاشة الرئيسية: اضغط مطولاً على شاشة الهاتف ← الأدوات (Widgets) ← المأذنة الجعفرية.", 12, false, Ui.MUTED));
+        box.addView(nt);
+
         LinearLayout tv = Ui.card(this);
         tv.addView(Ui.title(this, "شاشة الجامع والإقامة"));
         String mn = MosqueTvActivity.mosqueName(this);
@@ -716,6 +878,7 @@ public class MainActivity extends Activity {
         }
         tv.addView(Ui.text(this, "الإقامة بعد الأذان: " + iqs, 13, false, Ui.MUTED));
         LinearLayout tvb = Ui.hbox(this);
+        tv.addView(Ui.row(this, "الصوت الذكي", "مستوى لكل أذان", v -> prayerVolumes()));
         tvb.addView(Ui.button(this, "الإعداد", v -> MosqueTvActivity.settings(this, this::render)), Ui.weight(1));
         tvb.addView(Ui.button(this, "📺 تشغيل الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
         tv.addView(tvb);
@@ -883,6 +1046,18 @@ public class MainActivity extends Activity {
             try { startActivity(i); } catch (Exception e) { Ui.info(this, "واتساب", "+" + CONTACT_WHATSAPP); }
         }), Ui.weight(1));
         about.addView(cr);
+        LinearLayout sr = Ui.hbox(this);
+        sr.addView(Ui.button(this, "↗ مشاركة التطبيق", v -> {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
+                    "تطبيق «المأذنة الجعفرية» — الأذان والمواقيت الجعفرية والأدعية والزيارات، مجاني بلا إعلانات:\n"
+                            + "https://play.google.com/store/apps/details?id=" + getPackageName());
+            startActivity(Intent.createChooser(i, "مشاركة التطبيق"));
+        }), Ui.weight(1));
+        sr.addView(Ui.button(this, "★ تقييم التطبيق", v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName()))); }
+            catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()))); }
+        }), Ui.weight(1));
+        about.addView(sr);
         about.addView(Ui.text(this, CONTACT_EMAIL + "\nواتساب: +" + CONTACT_WHATSAPP, 12, false, Ui.MUTED));
         box.addView(about);
     }

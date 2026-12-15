@@ -32,11 +32,64 @@ import iq.jafari.mathana.core.Models.Config;
 
 /** أدوات بناء الواجهة برمجياً (بدون مكتبات خارجية) */
 final class Ui {
-    static final int GREEN = Color.parseColor("#0F5132");
-    static final int GOLD = Color.parseColor("#B8860B");
-    static final int BG = Color.parseColor("#F4F1EA");
-    static final int MUTED = Color.parseColor("#6B6B6B");
-    static final int RED = Color.parseColor("#B02A37");
+    // الألوان تتغير حسب المظهر (فاتح/مظلم) — تُضبط في بداية كل شاشة عبر theme()
+    static int GREEN = Color.parseColor("#0F5132");
+    static int GOLD = Color.parseColor("#B8860B");
+    static int BG = Color.parseColor("#F4F1EA");
+    static int MUTED = Color.parseColor("#6B6B6B");
+    static int RED = Color.parseColor("#B02A37");
+    static int CARD = Color.WHITE, INK = Color.BLACK, LINE = Color.parseColor("#E2DCCB");
+    static boolean night = false;
+    private static final int BROWN = Color.parseColor("#5C4410"), DARK_INK = Color.parseColor("#1B1B1B");
+    /** معامل حجم الخط العام: صغير، افتراضي، كبير، كبير جداً */
+    static final float[] SCALES = {0.88f, 1f, 1.15f, 1.32f};
+    static final String[] SCALE_NAMES = {"صغير", "افتراضي", "كبير", "كبير جداً"};
+    static final String[] THEMES = {"تلقائي (حسب الهاتف)", "فاتح", "مظلم"};
+    static float scale = 1f;
+
+    static int themePref(Context c) { return Store.state(c).getInt("theme", 0); }
+    static int fontPref(Context c) { return Store.state(c).getInt("font", 1); }
+
+    /** يُستدعى في بداية كل شاشة: يحدد المظهر وحجم الخط */
+    static void theme(Activity a) {
+        int tp = themePref(a);
+        boolean sys = (a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        night = tp == 2 || (tp == 0 && sys);
+        int fp = fontPref(a);
+        scale = SCALES[Math.max(0, Math.min(3, fp))];
+        if (night) {
+            GREEN = Color.parseColor("#5FBF8A"); GOLD = Color.parseColor("#E0B84F"); BG = Color.parseColor("#101613");
+            MUTED = Color.parseColor("#9AA49E"); RED = Color.parseColor("#E06C75");
+            CARD = Color.parseColor("#1A2420"); INK = Color.parseColor("#ECE6D6"); LINE = Color.parseColor("#2C3A33");
+        } else {
+            GREEN = Color.parseColor("#0F5132"); GOLD = Color.parseColor("#B8860B"); BG = Color.parseColor("#F4F1EA");
+            MUTED = Color.parseColor("#6B6B6B"); RED = Color.parseColor("#B02A37");
+            CARD = Color.WHITE; INK = Color.BLACK; LINE = Color.parseColor("#E2DCCB");
+        }
+        try { a.getWindow().getDecorView().setBackgroundColor(BG); } catch (Exception ignored) { }
+    }
+
+    /** تطبيق اختيار المظهر على مستوى النظام (أندرويد 12 فما فوق) */
+    static void applyNightMode(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return;
+        try {
+            android.app.UiModeManager um = (android.app.UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
+            int tp = themePref(c);
+            um.setApplicationNightMode(tp == 1 ? android.app.UiModeManager.MODE_NIGHT_NO
+                    : tp == 2 ? android.app.UiModeManager.MODE_NIGHT_YES : android.app.UiModeManager.MODE_NIGHT_AUTO);
+        } catch (Exception ignored) { }
+    }
+
+    /** يحوّل الألوان الثابتة المكتوبة في الشاشات إلى ما يناسب المظهر المظلم */
+    static int fix(int color) {
+        if (!night) return color;
+        if (color == Color.BLACK) return INK;
+        if (color == Color.WHITE) return CARD;
+        if (color == BROWN) return Color.parseColor("#E9D9A8");
+        if (color == DARK_INK) return INK;
+        return color;
+    }
     static final String[] WEEKDAYS = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
     static final String[] GMONTHS = {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب",
             "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"};
@@ -48,8 +101,8 @@ final class Ui {
     static TextView text(Context c, String s, float sp, boolean bold, int color) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
+        t.setTextSize(sp * scale);
+        t.setTextColor(fix(color));
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         return t;
@@ -79,9 +132,9 @@ final class Ui {
     static LinearLayout card(Context c) {
         LinearLayout l = vbox(c);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(Color.WHITE);
+        g.setColor(CARD);
         g.setCornerRadius(dp(c, 12));
-        g.setStroke(dp(c, 1), Color.parseColor("#E2DCCB"));
+        g.setStroke(dp(c, 1), LINE);
         l.setBackground(g);
         int p = dp(c, 12);
         l.setPadding(p, p, p, p);
@@ -95,6 +148,7 @@ final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
+        b.setTextSize(14 * scale);
         b.setOnClickListener(l);
         return b;
     }
@@ -118,8 +172,8 @@ final class Ui {
         LinearLayout r = hbox(c);
         int p = dp(c, 8);
         r.setPadding(0, p, 0, p);
-        TextView a = text(c, label, 15, false, Color.BLACK);
-        TextView b = text(c, value, 15, true, l != null ? GREEN : Color.BLACK);
+        TextView a = text(c, label, 15, false, INK);
+        TextView b = text(c, value, 15, true, l != null ? GREEN : INK);
         b.setGravity(Gravity.END);
         r.addView(a, weight(1));
         r.addView(b, weight(1));
@@ -133,7 +187,8 @@ final class Ui {
     static Switch toggle(Context c, String label, boolean on, Consumer<Boolean> cb) {
         Switch s = new Switch(c);
         s.setText(label);
-        s.setTextSize(15);
+        s.setTextSize(15 * scale);
+        s.setTextColor(INK);
         s.setChecked(on);
         s.setPadding(0, dp(c, 6), 0, dp(c, 6));
         s.setOnCheckedChangeListener((v, b) -> cb.accept(b));
@@ -142,7 +197,7 @@ final class Ui {
 
     static View divider(Context c) {
         View v = new View(c);
-        v.setBackgroundColor(Color.parseColor("#EEE8D8"));
+        v.setBackgroundColor(night ? LINE : Color.parseColor("#EEE8D8"));
         v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1)));
         return v;
     }
@@ -190,6 +245,43 @@ final class Ui {
         new AlertDialog.Builder(c).setTitle(title)
                 .setSingleChoiceItems(items, checked, (d, w) -> { d.dismiss(); cb.accept(w); })
                 .setNegativeButton("إلغاء", null).show();
+    }
+
+    /** قائمة اختيار مع مربع بحث (للمدن والقوائم الطويلة) */
+    static void search(Context c, String title, String[] items, IntConsumer cb) {
+        LinearLayout box = vbox(c);
+        int p = dp(c, 16);
+        box.setPadding(p, dp(c, 8), p, 0);
+        EditText e = new EditText(c);
+        e.setHint("ابحث هنا…");
+        e.setSingleLine(true);
+        box.addView(e);
+        android.widget.ListView lv = new android.widget.ListView(c);
+        java.util.List<Integer> shown = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<>(c, android.R.layout.simple_list_item_1, labels);
+        lv.setAdapter(ad);
+        Runnable filter = () -> {
+            String q = norm(e.getText().toString());
+            shown.clear(); labels.clear();
+            for (int i = 0; i < items.length; i++) if (q.isEmpty() || norm(items[i]).contains(q)) { shown.add(i); labels.add(items[i]); }
+            ad.notifyDataSetChanged();
+        };
+        filter.run();
+        box.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 360)));
+        AlertDialog d = new AlertDialog.Builder(c).setTitle(title).setView(box).setNegativeButton("إلغاء", null).create();
+        lv.setOnItemClickListener((pa, v, pos, id) -> { d.dismiss(); cb.accept(shown.get(pos)); });
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int x) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int x) { filter.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
+        d.show();
+    }
+
+    /** تطبيع عربي بسيط للبحث (الهمزات والتاء المربوطة والياء) */
+    static String norm(String s) {
+        return s.trim().replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي').replaceAll("[\\u064B-\\u0652]", "");
     }
 
     static void chooseMulti(Context c, String title, String[] items, boolean[] checked, Consumer<boolean[]> cb) {
