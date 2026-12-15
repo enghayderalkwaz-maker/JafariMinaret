@@ -162,6 +162,46 @@ public class ReaderActivity extends Activity {
         return t;
     }
 
+    // ================================================================ البحث في المكتبة الصوتية
+    /** يبحث عن اسم النص في مجموعات أرشيف الإنترنت المعرّفة ويعرض المطابقات للتنزيل */
+    private void searchArchive() {
+        AlertDialog pd = new AlertDialog.Builder(this).setMessage("جاري البحث عن «" + title + "»…").setCancelable(true).show();
+        new Thread(() -> {
+            List<String[]> hits = new ArrayList<>();   // {المعرّف, اسم الملف}
+            String err = null;
+            try {
+                String key = Media.titleKey(title);
+                for (String id : Media.AUDIO_SOURCES) {
+                    org.json.JSONArray files;
+                    try { files = Media.iaFiles(this, id, false); } catch (Exception e) { err = e.getMessage(); continue; }
+                    for (int i = 0; i < files.length(); i++) {
+                        org.json.JSONObject j = files.optJSONObject(i);
+                        if (j == null) continue;
+                        String n = j.optString("name", "");
+                        if (!Media.isAudio(n) || !"original".equals(j.optString("source", "original"))) continue;
+                        String nn = Media.norm(n);
+                        if (key.length() >= 4 && (nn.contains(key) || (nn.length() >= 6 && key.contains(nn)))) hits.add(new String[]{id, n});
+                    }
+                }
+            } catch (Exception e) { err = e.getMessage(); }
+            final String ferr = err;
+            runOnUiThread(() -> {
+                try { pd.dismiss(); } catch (Exception ignored) { }
+                if (hits.isEmpty()) {
+                    Ui.info(this, "لا يوجد تسجيل", (ferr != null ? "تعذّر الاتصال بالمكتبة الصوتية: " + ferr + "\n\n" : "لم يُعثر على تسجيل باسم «" + title + "».\n\n")
+                            + "يمكنك إضافة صوت من ملفات الهاتف أو من رابط مباشر.");
+                    return;
+                }
+                String[] names = new String[hits.size()];
+                for (int i = 0; i < names.length; i++) names[i] = hits.get(i)[1].replaceAll("\\.[^.]*$", "");
+                new AlertDialog.Builder(this).setTitle("تسجيلات «" + title + "»")
+                        .setItems(names, (d, w) -> Media.download(this, "ia:" + hits.get(w)[0] + "/" + hits.get(w)[1],
+                                names[w], audioCat, ref, it -> audioPanel()))
+                        .setNegativeButton("إغلاق", null).show();
+            });
+        }).start();
+    }
+
     // ================================================================ لوحة الصوت
     private void audioPanel() {
         Config c = Store.get(this);
@@ -186,6 +226,8 @@ public class ReaderActivity extends Activity {
                 labels.add("⬇ تنزيل: " + e.name);
                 actions.add(() -> Media.download(this, e.url, e.name, audioCat, ref, it -> audioPanel()));
             }
+            labels.add("🔎 البحث عن تسجيل صوتي لهذا النص");
+            actions.add(this::searchArchive);
         }
         labels.add("📁 إضافة صوت من ملفات الهاتف");
         actions.add(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_IMPORT));

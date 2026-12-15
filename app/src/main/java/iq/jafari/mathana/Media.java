@@ -115,7 +115,10 @@ public final class Media {
         return "https://archive.org/download/" + id + "/" + enc;
     }
 
-    private static org.json.JSONArray iaFiles(Context c, String id, boolean force) throws Exception {
+    /** مجموعات أرشيف الإنترنت التي يُبحث فيها عن أصوات الأدعية والزيارات */
+    static final String[] AUDIO_SOURCES = {"shia_islam_audio_collection_aldirajix"};
+
+    static org.json.JSONArray iaFiles(Context c, String id, boolean force) throws Exception {
         File f = new File(c.getFilesDir(), "ia_" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".json");
         if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000) {
             try { return new org.json.JSONObject(Content.readFile(f)).getJSONArray("files"); } catch (Exception ignored) { }
@@ -146,9 +149,17 @@ public final class Media {
         return contains;
     }
 
-    private static boolean isAudio(String n) {
+    static boolean isAudio(String n) {
         String l = n.toLowerCase(Locale.US);
         return l.endsWith(".mp3") || l.endsWith(".opus") || l.endsWith(".ogg") || l.endsWith(".m4a") || l.endsWith(".aac") || l.endsWith(".wav");
+    }
+
+    /** مفتاح البحث من عنوان النص: الجزء قبل «:» أو «—» أو « - »، بلا (ع) و(ص) و(عج) */
+    static String titleKey(String t) {
+        String s = t;
+        for (String sep : new String[]{":", "—", " - ", "–"}) { int i = s.indexOf(sep); if (i > 0) s = s.substring(0, i); }
+        s = s.replaceAll("\\((ع|ص|عج|عليه السلام|عليها السلام)\\)", " ");
+        return norm(s);
     }
 
     /** توحيد الكتابة للمقارنة: بلا تشكيل ولا مسافات ولا أقواس، وتوحيد الألف والياء والتاء المربوطة */
