@@ -107,44 +107,89 @@ public final class Media {
         if (sl <= 0) throw new Exception("رابط غير صالح");
         String id = rest.substring(0, sl), want = rest.substring(sl + 1);
         org.json.JSONArray files = iaFiles(c, id, false);
-        String hit = pick(files, want);
+        org.json.JSONObject hit = pick(files, want);
         if (hit == null) { files = iaFiles(c, id, true); hit = pick(files, want); }
         if (hit == null) throw new Exception("الملف «" + want + "» غير موجود حالياً في المصدر.");
+        String direct = hit.optString("url", "");
+        if (!direct.isEmpty()) return direct;
         StringBuilder enc = new StringBuilder();
-        for (String part : hit.split("/")) { if (enc.length() > 0) enc.append('/'); enc.append(Uri.encode(part)); }
+        for (String part : hit.optString("name").split("/")) { if (enc.length() > 0) enc.append('/'); enc.append(Uri.encode(part)); }
         return "https://archive.org/download/" + id + "/" + enc;
     }
 
     /** مجموعات أرشيف الإنترنت التي يُبحث فيها عن أصوات الأدعية والزيارات */
     static final String[] AUDIO_SOURCES = {"shia_islam_audio_collection_aldirajix"};
 
+    /**
+     * قائمة ملفات المجموعة: من النسخة المرفوعة على GitHub أولاً (لأن archive.org محجوب في بعض البلدان)،
+     * وإلا من فهرس archive.org نفسه. كل عنصر فيه name، وقد يحوي url مباشراً للنسخة على GitHub.
+     */
     static org.json.JSONArray iaFiles(Context c, String id, boolean force) throws Exception {
+        try {
+            org.json.JSONObject idx = mirrorIndex(c, force);
+            if (idx != null) {
+                String base = idx.optString("base", "");
+                org.json.JSONArray all = idx.optJSONArray("files");
+                org.json.JSONArray out = new org.json.JSONArray();
+                if (all != null) for (int i = 0; i < all.length(); i++) {
+                    org.json.JSONObject f = all.optJSONObject(i);
+                    if (f == null || !id.equals(f.optString("src"))) continue;
+                    out.put(new org.json.JSONObject().put("name", f.optString("name"))
+                            .put("url", base + Uri.encode(f.optString("asset"))));
+                }
+                if (out.length() > 0) return out;
+            }
+        } catch (Exception ignored) { }
+        return archiveFiles(c, id, force);
+    }
+
+    /** فهرس النسخة المرفوعة على GitHub (audio-index.json)، يُحفظ يوماً واحداً */
+    static org.json.JSONObject mirrorIndex(Context c, boolean force) {
+        String url = BuildConfig.AUDIO_INDEX_URL;
+        if (url == null || url.isEmpty()) return null;
+        File f = new File(c.getFilesDir(), "audio_index.json");
+        if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < 24L * 3600 * 1000) {
+            try { return new org.json.JSONObject(Content.readFile(f)); } catch (Exception ignored) { }
+        }
+        try {
+            String js = Net.get(url);
+            org.json.JSONObject o = new org.json.JSONObject(js);
+            Content.writeFile(f, js);
+            return o;
+        } catch (Exception e) {
+            try { if (f.exists()) return new org.json.JSONObject(Content.readFile(f)); } catch (Exception ignored) { }
+            return null;
+        }
+    }
+
+    private static org.json.JSONArray archiveFiles(Context c, String id, boolean force) throws Exception {
         File f = new File(c.getFilesDir(), "ia_" + id.replaceAll("[^A-Za-z0-9_.-]", "_") + ".json");
         if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000) {
             try { return new org.json.JSONObject(Content.readFile(f)).getJSONArray("files"); } catch (Exception ignored) { }
         }
-        String js = Net.get("https://archive.org/metadata/" + id + "/files");
+        String js;
+        try { js = Net.get("https://archive.org/metadata/" + id + "/files"); }
+        catch (Exception e) { throw new Exception("تعذّر الوصول إلى المكتبة الصوتية. تأكد من الإنترنت، وإن استمر فالمصدر قد يكون محجوباً لدى مزود الخدمة."); }
         org.json.JSONObject o = new org.json.JSONObject(js);
         org.json.JSONArray arr = o.optJSONArray("result");
         if (arr == null) arr = o.optJSONArray("files");
         if (arr == null) throw new Exception("تعذّر قراءة فهرس المصدر");
-        org.json.JSONObject keep = new org.json.JSONObject().put("files", arr);
-        Content.writeFile(f, keep.toString());
+        Content.writeFile(f, new org.json.JSONObject().put("files", arr).toString());
         return arr;
     }
 
-    private static String pick(org.json.JSONArray files, String want) {
+    private static org.json.JSONObject pick(org.json.JSONArray files, String want) {
         String w = norm(want);
-        String contains = null;
+        org.json.JSONObject contains = null;
         for (int i = 0; i < files.length(); i++) {
             org.json.JSONObject j = files.optJSONObject(i);
             if (j == null) continue;
             String n = j.optString("name", "");
             if (!isAudio(n)) continue;
-            if (n.equals(want)) return n;
+            if (n.equals(want)) return j;
             String nn = norm(n.replaceAll("\\.[^./]*$", ""));
-            if (nn.equals(w)) return n;
-            if (contains == null && nn.contains(w)) contains = n;
+            if (nn.equals(w)) return j;
+            if (contains == null && nn.contains(w)) contains = j;
         }
         return contains;
     }

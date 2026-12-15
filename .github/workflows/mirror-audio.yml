@@ -1,0 +1,19 @@
+name: Mirror audio
+
+# تشغيل يدوي من صفحة Actions ← Mirror audio ← Run workflow
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Copy audio from archive.org to the "audio" release
+        run: python3 tools/mirror_audio.py
