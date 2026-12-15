@@ -1,0 +1,35 @@
+[
+  {
+    "id": "t_mizan",
+    "file": "mizan.xlsx",
+    "name": "تفسير الميزان",
+    "author": "السيد محمد حسين الطباطبائي",
+    "source": "",
+    "license": "",
+    "note": "احتياطي: الميزان يأتي جاهزاً من مشروع Furqan Apps، ويُستعمل هذا الجدول فقط إن أردت نسخة أخرى."
+  },
+  {
+    "id": "t_amthal",
+    "file": "amthal.xlsx",
+    "name": "تفسير الأمثل",
+    "author": "الشيخ ناصر مكارم الشيرازي",
+    "source": "",
+    "license": ""
+  },
+  {
+    "id": "t_noor",
+    "file": "noor.xlsx",
+    "name": "تفسير النور",
+    "author": "الشيخ محسن قرائتي",
+    "source": "",
+    "license": ""
+  },
+  {
+    "id": "t_shubbar",
+    "file": "shubbar.xlsx",
+    "name": "تفسير شبّر",
+    "author": "السيد عبد الله شبّر",
+    "source": "",
+    "license": ""
+  }
+]

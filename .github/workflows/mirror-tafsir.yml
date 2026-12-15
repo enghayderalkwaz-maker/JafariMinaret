@@ -1,0 +1,24 @@
+name: Mirror tafsir
+
+# تشغيل يدوي من صفحة Actions ← Mirror tafsir ← Run workflow
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tafsir-tables/**"
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install openpyxl
+        run: pip install openpyxl
+      - name: Copy Shia tafsir databases and tables to the "tafsir" release
+        run: python3 tools/mirror_tafsir.py

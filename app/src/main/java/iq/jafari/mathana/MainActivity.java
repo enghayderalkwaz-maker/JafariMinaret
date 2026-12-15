@@ -253,6 +253,14 @@ public class MainActivity extends Activity {
         }
         box.addView(head);
 
+        LinearLayout quick = Ui.hbox(this);
+        quick.addView(Ui.primary(this, "🧭 القبلة", v -> startActivity(new Intent(this, QiblaActivity.class))), Ui.weight(1));
+        View qgap = new View(this);
+        quick.addView(qgap, new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
+        quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
+        quick.setPadding(0, 0, 0, Ui.dp(this, 10));
+        box.addView(quick);
+
         warnings(box, c);
 
         LinearLayout times = Ui.card(this);
@@ -696,6 +704,25 @@ public class MainActivity extends Activity {
         loc.addView(Ui.button(this, "تحديد الموقع تلقائياً (GPS)", v -> locate()));
         box.addView(loc);
 
+        LinearLayout tv = Ui.card(this);
+        tv.addView(Ui.title(this, "شاشة الجامع والإقامة"));
+        String mn = MosqueTvActivity.mosqueName(this);
+        tv.addView(Ui.row(this, "اسم الجامع", mn.isEmpty() ? "لم يُحدَّد" : mn, v -> MosqueTvActivity.settings(this, this::render)));
+        StringBuilder iqs = new StringBuilder();
+        for (int k : MosqueTvActivity.PRAYERS) {
+            int m = MosqueTvActivity.iqama(this, k);
+            if (iqs.length() > 0) iqs.append(" · ");
+            iqs.append(PrayerCalc.NAMES[k]).append(" ").append(m > 0 ? m + " د" : "جمعاً");
+        }
+        tv.addView(Ui.text(this, "الإقامة بعد الأذان: " + iqs, 13, false, Ui.MUTED));
+        LinearLayout tvb = Ui.hbox(this);
+        tvb.addView(Ui.button(this, "الإعداد", v -> MosqueTvActivity.settings(this, this::render)), Ui.weight(1));
+        tvb.addView(Ui.button(this, "📺 تشغيل الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
+        tv.addView(tvb);
+        tv.addView(Ui.text(this, "صِل الهاتف أو جهاز أندرويد بالتلفاز (كيبل HDMI أو بوكس أو Android TV)، وشغّل الشاشة؛ تبقى مضاءة وتتحدّث وحدها. "
+                + "للإعداد من الشاشة نفسها: المس الشاشة أو اضغط زر الوسط في جهاز التحكم.", 12, false, Ui.MUTED));
+        box.addView(tv);
+
         LinearLayout calc = Ui.card(this);
         calc.addView(Ui.title(this, "طريقة الحساب"));
         final int[] morder = iq.jafari.mathana.core.CalcMethod.ORDER;
@@ -827,6 +854,8 @@ public class MainActivity extends Activity {
                 + "\n\n• الأدعية والزيارات والأعمال: مكتبة تطبيق Shia Companion المفتوحة المصدر (رخصة MIT، © 2020 Saeed Jassani)، "
                 + "ومصدرها مفاتيح الجنان والمصادر الكلاسيكية. وُحّد الإملاء إلى الرسم العربي القياسي (الياء والتاء المربوطة والهمزات) دون تغيير الكلمات.\n\n"
                 + "• تلاوات القرآن: تُنزَّل مباشرة من mp3quran.net عبر واجهته البرمجية العامة.\n\n"
+                + "• التفاسير (الميزان، الصافي): من مشروع Furqan Apps ‏(github.com/app-furqan/quran-app-data) برخصة CC BY-ND 4.0، تُنزَّل كما هي دون تعديل.\n\n"
+                + "• الاستماع آية بآية: من everyayah.com.\n\n"
                 + "• أصوات المؤذنين والأدعية والزيارات: روابط لتسجيلات منشورة للعامة على أرشيف الإنترنت (archive.org)، عبر فهرس catalog.json الذي يديره مسؤول التطبيق، أو مما يضيفه المستخدم.")));
         ab.addView(Ui.button(this, "فتح إعدادات التطبيق في الهاتف", v ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));

@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -15,12 +18,14 @@ import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.Locale;
 
 import iq.jafari.mathana.core.Models.AudioItem;
@@ -38,6 +43,21 @@ public class ReaderActivity extends Activity {
     private String ref, title;
     private int surah;
     private int audioCat = 2;
+    private String surahName = "";
+    private int targetAyah;
+    /** نص كل آية بلا رقم (للنسخ والمشاركة) — الفهرس = رقم الآية − 1 */
+    private final List<String> ayat = new ArrayList<>();
+    // التحديد المتعدد
+    private boolean selecting;
+    private final TreeSet<Integer> selected = new TreeSet<>();
+    private LinearLayout selBar;
+    private TextView selCount;
+    // الاستماع آية بآية
+    private MediaPlayer ayahPlayer;
+    private int playingAyah;
+    private LinearLayout playBar;
+    private TextView playInfo;
+    private boolean playContinuous = true;
 
     private SharedPreferences prefs() { return getSharedPreferences("reader", MODE_PRIVATE); }
 
@@ -62,6 +82,31 @@ public class ReaderActivity extends Activity {
         bar.addView(Ui.button(this, "أ+", v -> setSize(size + 2)), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "🌙", v -> { night = !night; prefs().edit().putBoolean("night", night).apply(); applyTheme(); }), Ui.weight(0.7f));
         root.addView(bar);
+
+        // شريط التحديد المتعدد (مخفي)
+        selBar = Ui.hbox(this);
+        selBar.setBackgroundColor(Color.parseColor("#FFF4D6"));
+        selCount = Ui.text(this, "", 14, true, Color.BLACK);
+        selCount.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
+        selBar.addView(selCount, Ui.weight(1.2f));
+        selBar.addView(Ui.button(this, "نسخ", v -> selectionAction(0)), Ui.weight(0.8f));
+        selBar.addView(Ui.button(this, "مشاركة", v -> selectionAction(1)), Ui.weight(1f));
+        selBar.addView(Ui.button(this, "صورة", v -> selectionAction(2)), Ui.weight(0.8f));
+        selBar.addView(Ui.button(this, "✕", v -> endSelection()), Ui.weight(0.5f));
+        selBar.setVisibility(View.GONE);
+        root.addView(selBar);
+
+        // شريط الاستماع (مخفي)
+        playBar = Ui.hbox(this);
+        playBar.setBackgroundColor(Color.parseColor("#E7F1EC"));
+        playInfo = Ui.text(this, "", 13, true, Ui.GREEN);
+        playInfo.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
+        playBar.addView(playInfo, Ui.weight(1.6f));
+        playBar.addView(Ui.button(this, "القارئ", v -> chooseReciter(playingAyah)), Ui.weight(0.8f));
+        playBar.addView(Ui.button(this, "⏹ إيقاف", v -> stopAyah()), Ui.weight(0.9f));
+        playBar.setVisibility(View.GONE);
+        root.addView(playBar);
+
         list = new ListView(this);
         list.setDivider(null);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -76,19 +121,49 @@ public class ReaderActivity extends Activity {
         };
         list.setAdapter(adapter);
         applyTheme();
+        targetAyah = getIntent().getIntExtra("ayah", 0);
+        list.setOnItemClickListener((parent, view, pos, id2) -> {
+            Content.Block bl = blocks.get(pos);
+            if (bl.ayah <= 0) return;
+            if (selecting) toggleSelect(bl.ayah); else ayahSheet(bl.ayah);
+        });
+        list.setOnItemLongClickListener((parent, view, pos, id2) -> {
+            Content.Block bl = blocks.get(pos);
+            if (bl.ayah <= 0) return false;
+            if (!selecting) { selecting = true; selected.clear(); }
+            toggleSelect(bl.ayah);
+            return true;
+        });
 
         TextView titleView = (TextView) top.getChildAt(top.getChildCount() - 1);
         new Thread(() -> {
             List<Content.Block> l = new ArrayList<>();
+            List<String> plain = new ArrayList<>();
+            String[] sn = {""};
             String t = "";
             String err = null;
             try {
                 if (surah > 0) {
                     Content.Surah s = Content.surahs(this).get(surah - 1);
                     t = "سورة " + s.name;
-                    String[] ayat = Content.surahAyat(this, surah);
-                    for (int i = 0; i < ayat.length; i++)
-                        l.add(new Content.Block('a', ayat[i] + " ﴿" + toArabicDigits(i + 1) + "﴾"));
+                    sn[0] = s.name;
+                    String[] arr = Content.surahAyat(this, surah);
+                    l.add(new Content.Block('S', "سورة " + s.name));
+                    for (int i = 0; i < arr.length; i++) {
+                        String a = arr[i];
+                        // البسملة مدمجة في بداية الآية الأولى في نص تنزيل: تُعرض منفصلة (عدا الفاتحة والتوبة)
+                        if (i == 0 && surah != 1 && surah != 9) {
+                            String[] w = a.split(" ", 5);
+                            if (w.length == 5 && w[0].contains("سْمِ")) {
+                                l.add(new Content.Block('B', w[0] + " " + w[1] + " " + w[2] + " " + w[3]));
+                                a = w[4];
+                            }
+                        }
+                        plain.add(a);
+                        Content.Block bl = new Content.Block('a', a + " ﴿" + toArabicDigits(i + 1) + "﴾");
+                        bl.ayah = i + 1;
+                        l.add(bl);
+                    }
                     l.add(new Content.Block('e', "نص المصحف: مشروع تنزيل Tanzil.net — بلا تعديل"));
                     audioCat = 1;
                 } else {
@@ -104,10 +179,14 @@ public class ReaderActivity extends Activity {
             final String ft = t, fe = err;
             runOnUiThread(() -> {
                 title = ft;
+                surahName = sn[0];
                 titleView.setText(ft);
                 blocks.clear();
                 blocks.addAll(l);
+                ayat.clear();
+                ayat.addAll(plain);
                 adapter.notifyDataSetChanged();
+                if (targetAyah > 0) scrollToAyah(targetAyah, true);
                 if (fe != null) Ui.info(this, "خطأ", fe);
             });
         }).start();
@@ -132,6 +211,7 @@ public class ReaderActivity extends Activity {
     }
 
     private View row(Content.Block b) {
+        if (b.type == 'S') return surahFrame(b.text);
         TextView t = new TextView(this);
         t.setText(b.text);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -152,14 +232,314 @@ public class ReaderActivity extends Activity {
                 t.setGravity(Gravity.CENTER);
                 t.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 6));
                 break;
+            case 'B':
+                t.setTextSize(size * 1.05f);
+                t.setTextColor(night ? Color.parseColor("#EDE6D6") : Color.parseColor("#1B1B1B"));
+                t.setGravity(Gravity.CENTER);
+                t.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, 12));
+                break;
             default:
                 t.setTextSize(size);
                 t.setTextColor(fg);
                 t.setGravity(Gravity.CENTER);
                 t.setLineSpacing(0, 1.35f);
                 t.setPadding(p, Ui.dp(this, 7), p, Ui.dp(this, 7));
+                if (b.ayah > 0) {
+                    if (selecting && selected.contains(b.ayah))
+                        t.setBackgroundColor(night ? Color.parseColor("#3A3320") : Color.parseColor("#FFF0C2"));
+                    else if (playBar != null && playBar.getVisibility() == View.VISIBLE && b.ayah == playingAyah)
+                        t.setBackgroundColor(night ? Color.parseColor("#1F3A2C") : Color.parseColor("#DDEFE4"));
+                    else if (b.ayah == flashAyah)
+                        t.setBackgroundColor(night ? Color.parseColor("#2A2A2A") : Color.parseColor("#F1ECDD"));
+                }
         }
         return t;
+    }
+
+    private int flashAyah;
+
+    /** إطار اسم السورة: إطار أخضر خارجي وذهبي داخلي */
+    private View surahFrame(String name) {
+        int green = night ? Color.parseColor("#2E7D57") : Ui.GREEN;
+        int gold = Color.parseColor("#B8962E");
+        LinearLayout outer = new LinearLayout(this);
+        int m = Ui.dp(this, 14);
+        outer.setPadding(m, Ui.dp(this, 16), m, Ui.dp(this, 6));
+        LinearLayout frame = new LinearLayout(this);
+        GradientDrawable g1 = new GradientDrawable();
+        g1.setCornerRadius(Ui.dp(this, 14));
+        g1.setStroke(Ui.dp(this, 2), green);
+        g1.setColor(night ? Color.parseColor("#1A2420") : Color.parseColor("#EEF6F1"));
+        frame.setBackground(g1);
+        int q = Ui.dp(this, 4);
+        frame.setPadding(q, q, q, q);
+        TextView t = new TextView(this);
+        GradientDrawable g2 = new GradientDrawable();
+        g2.setCornerRadius(Ui.dp(this, 10));
+        g2.setStroke(Ui.dp(this, 1), gold);
+        t.setBackground(g2);
+        t.setText("❁  " + name + "  ❁");
+        t.setTextSize(size * 0.85f);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(green);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(q, Ui.dp(this, 10), q, Ui.dp(this, 10));
+        frame.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return outer;
+    }
+
+    private int blockIndex(int ayah) {
+        for (int i = 0; i < blocks.size(); i++) if (blocks.get(i).ayah == ayah) return i;
+        return -1;
+    }
+
+    private void scrollToAyah(int ayah, boolean flash) {
+        int i = blockIndex(ayah);
+        if (i < 0) return;
+        if (flash) { flashAyah = ayah; adapter.notifyDataSetChanged(); }
+        list.post(() -> list.setSelectionFromTop(i, Ui.dp(this, 60)));
+    }
+
+    private String ayahText(int n) { return n >= 1 && n <= ayat.size() ? ayat.get(n - 1) : ""; }
+
+    // ================================================================ قائمة الآية
+    private void ayahSheet(int n) {
+        String text = ayahText(n);
+        LinearLayout box = Ui.vbox(this);
+        int p = Ui.dp(this, 16);
+        box.setPadding(p, p, p, Ui.dp(this, 6));
+        LinearLayout card = Ui.vbox(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(Ui.dp(this, 12));
+        bg.setColor(Color.parseColor("#F4F4F1"));
+        card.setBackground(bg);
+        card.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 12));
+        card.addView(Ui.text(this, surahName + "، الآية " + toArabicDigits(n), 14, false, Ui.MUTED));
+        TextView at = Ui.text(this, text + " ﴿" + toArabicDigits(n) + "﴾", Math.min(22, size), false, Color.BLACK);
+        at.setLineSpacing(0, 1.3f);
+        at.setMaxLines(6);
+        at.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(at);
+        box.addView(card);
+        boolean marked = QuranTools.isBookmarked(this, surah, n);
+        String[] labels = {
+                "⧉   نسخ الآية",
+                "↗   مشاركة الآية",
+                "🖼   مشاركة كصورة",
+                "☑   تحديد الآيات",
+                marked ? "🔖   إزالة العلامة المرجعية" : "🔖   إضافة علامة مرجعية",
+                "📖   عرض التفسير",
+                "▷   الاستماع إلى الآية",
+        };
+        final AlertDialog[] dlg = new AlertDialog[1];
+        for (int i = 0; i < labels.length; i++) {
+            final int w = i;
+            TextView item = Ui.text(this, labels[i], 17, false, Color.BLACK);
+            item.setPadding(Ui.dp(this, 6), Ui.dp(this, 13), Ui.dp(this, 6), Ui.dp(this, 13));
+            item.setOnClickListener(v -> { dlg[0].dismiss(); ayahAction(w, n); });
+            box.addView(item);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        dlg[0] = new AlertDialog.Builder(this).setView(sv).show();
+    }
+
+    private void ayahAction(int w, int n) {
+        String text = ayahText(n);
+        String full = text + " ﴿" + toArabicDigits(n) + "﴾\n" + QuranTools.reference(surahName, n, n);
+        switch (w) {
+            case 0: QuranTools.copy(this, full); break;
+            case 1: QuranTools.shareText(this, full); break;
+            case 2: QuranTools.shareImage(this, "سورة " + surahName + " — الآية " + toArabicDigits(n), text + " ﴿" + toArabicDigits(n) + "﴾"); break;
+            case 3: selecting = true; selected.clear(); toggleSelect(n); break;
+            case 4:
+                boolean on = QuranTools.toggleBookmark(this, surah, n, surahName);
+                Toast.makeText(this, on ? "أُضيفت العلامة المرجعية" : "أُزيلت العلامة المرجعية", Toast.LENGTH_SHORT).show();
+                break;
+            case 5: showTafsir(n, null); break;
+            case 6: playAyah(n); break;
+        }
+    }
+
+    // ================================================================ التحديد المتعدد
+    private void toggleSelect(int n) {
+        if (!selected.remove(n)) selected.add(n);
+        if (selected.isEmpty()) { endSelection(); return; }
+        selBar.setVisibility(View.VISIBLE);
+        selCount.setText("محدد: " + toArabicDigits(selected.size()));
+        adapter.notifyDataSetChanged();
+    }
+
+    private void endSelection() {
+        selecting = false;
+        selected.clear();
+        selBar.setVisibility(View.GONE);
+        adapter.notifyDataSetChanged();
+    }
+
+    private void selectionAction(int w) {
+        if (selected.isEmpty()) return;
+        StringBuilder b = new StringBuilder();
+        for (int n : selected) { if (b.length() > 0) b.append(' '); b.append(ayahText(n)).append(" ﴿").append(toArabicDigits(n)).append('﴾'); }
+        int from = selected.first(), to = selected.last();
+        String ref2 = QuranTools.reference(surahName, from, to);
+        if (w == 0) QuranTools.copy(this, b + "\n" + ref2);
+        else if (w == 1) QuranTools.shareText(this, b + "\n" + ref2);
+        else QuranTools.shareImage(this, "سورة " + surahName + " — " + (from == to ? "الآية " + toArabicDigits(from)
+                : "الآيات " + toArabicDigits(from) + "–" + toArabicDigits(to)), b.toString());
+        endSelection();
+    }
+
+    // ================================================================ الاستماع آية بآية
+    private void playAyah(int n) {
+        if (!getSharedPreferences("reader", MODE_PRIVATE).contains("reciter")) { chooseReciter(n); return; }
+        stopPlayerOnly();
+        playingAyah = n;
+        playBar.setVisibility(View.VISIBLE);
+        playInfo.setText("⏳ " + QuranTools.RECITERS[QuranTools.reciter(this)][1] + " — الآية " + toArabicDigits(n));
+        adapter.notifyDataSetChanged();
+        scrollToAyah(n, false);
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            ayahPlayer = mp;
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            mp.setDataSource(QuranTools.ayahUrl(this, surah, n));
+            mp.setOnPreparedListener(m -> {
+                if (ayahPlayer != m) return;
+                playInfo.setText("▶ " + QuranTools.RECITERS[QuranTools.reciter(this)][1] + " — الآية " + toArabicDigits(n));
+                m.start();
+            });
+            mp.setOnCompletionListener(m -> {
+                if (ayahPlayer != m) return;
+                if (playContinuous && n < ayat.size()) playAyah(n + 1); else stopAyah();
+            });
+            mp.setOnErrorListener((m, what, extra) -> {
+                if (ayahPlayer == m) {
+                    stopAyah();
+                    Ui.info(this, "تعذّر الاستماع", "تأكد من الاتصال بالإنترنت، أو جرّب قارئاً آخر.");
+                }
+                return true;
+            });
+            mp.prepareAsync();
+        } catch (Exception e) {
+            stopAyah();
+            Ui.info(this, "تعذّر الاستماع", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void chooseReciter(int thenPlay) {
+        String[] names = new String[QuranTools.RECITERS.length];
+        for (int i = 0; i < names.length; i++) names[i] = QuranTools.RECITERS[i][1];
+        Ui.choose(this, "اختر القارئ (يحتاج إنترنت)", names, QuranTools.reciter(this), w -> {
+            QuranTools.setReciter(this, w);
+            if (thenPlay > 0) playAyah(thenPlay);
+        });
+    }
+
+    private void stopPlayerOnly() {
+        MediaPlayer mp = ayahPlayer;
+        ayahPlayer = null;
+        if (mp != null) { try { mp.stop(); } catch (Exception ignored) { } mp.release(); }
+    }
+
+    private void stopAyah() {
+        stopPlayerOnly();
+        if (playBar != null) playBar.setVisibility(View.GONE);
+        if (adapter != null) adapter.notifyDataSetChanged();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopPlayerOnly();
+        super.onDestroy();
+    }
+
+    // ================================================================ التفسير
+    /** يعرض تفسير الآية من الكتاب المحفوظ آخر مرة، أو يطلب اختيار كتاب */
+    private void showTafsir(int n, String forceBook) {
+        String last = forceBook != null ? forceBook : getSharedPreferences("reader", MODE_PRIVATE).getString("tafsir", null);
+        if (last != null && Tafsir.installed(this, last)) { renderTafsir(n, last); return; }
+        chooseTafsir(n);
+    }
+
+    private void chooseTafsir(int n) {
+        AlertDialog pd = new AlertDialog.Builder(this).setMessage("جاري تحميل قائمة التفاسير…").show();
+        new Thread(() -> {
+            List<Tafsir.Book> bs = null;
+            String err = null;
+            try { bs = Tafsir.books(this, false); } catch (Exception e) { err = e.getMessage(); }
+            final List<Tafsir.Book> fb = bs;
+            final String fe = err;
+            runOnUiThread(() -> {
+                try { pd.dismiss(); } catch (Exception ignored) { }
+                if (fe != null || fb == null || fb.isEmpty()) {
+                    Ui.info(this, "التفسير", fe != null ? fe : "لا توجد تفاسير متاحة حالياً.");
+                    return;
+                }
+                String[] names = new String[fb.size()];
+                for (int i = 0; i < names.length; i++) {
+                    Tafsir.Book b = fb.get(i);
+                    boolean inst = Tafsir.installed(this, b.id);
+                    boolean old = inst && getSharedPreferences("reader", MODE_PRIVATE).getLong("tafsir_size_" + b.id, b.size) != b.size;
+                    names[i] = b.name + (b.author.isEmpty() ? "" : " — " + b.author)
+                            + (old ? "  ⟳ تحديث متوفر" : inst ? "  ✓ محفوظ" : "  ⬇ " + Math.max(1, b.size / 1048576) + " ميغابايت");
+                }
+                Ui.choose(this, "اختر التفسير", names, -1, w -> {
+                    Tafsir.Book b = fb.get(w);
+                    getSharedPreferences("reader", MODE_PRIVATE).edit().putString("tafsir", b.id)
+                            .putString("tafsir_name_" + b.id, b.name)
+                            .putString("tafsir_src_" + b.id, b.source + (b.license.isEmpty() ? "" : " — " + b.license)).apply();
+                    boolean upToDate = Tafsir.installed(this, b.id)
+                            && getSharedPreferences("reader", MODE_PRIVATE).getLong("tafsir_size_" + b.id, b.size) == b.size;
+                    if (upToDate) renderTafsir(n, b.id);
+                    else Tafsir.download(this, b, () -> {
+                        getSharedPreferences("reader", MODE_PRIVATE).edit().putLong("tafsir_size_" + b.id, b.size).apply();
+                        renderTafsir(n, b.id);
+                    });
+                });
+            });
+        }).start();
+    }
+
+    private void renderTafsir(int n, String bookId) {
+        SharedPreferences sp = getSharedPreferences("reader", MODE_PRIVATE);
+        String bookName = sp.getString("tafsir_name_" + bookId, "التفسير");
+        String src = sp.getString("tafsir_src_" + bookId, "");
+        new Thread(() -> {
+            String txt = null, err = null;
+            try { txt = Tafsir.lookup(this, bookId, surah, n); } catch (Exception e) { err = e.getMessage(); }
+            final String ft = txt, fe = err;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                TextView tv = new TextView(this);
+                int p = Ui.dp(this, 18);
+                tv.setPadding(p, Ui.dp(this, 8), p, p);
+                tv.setTextSize(Math.max(15, size * 0.7f));
+                tv.setLineSpacing(0, 1.4f);
+                tv.setTextColor(Color.BLACK);
+                tv.setTextIsSelectable(true);
+                tv.setText(fe != null ? fe : ft == null ? "لا يوجد تفسير لهذه الآية في هذا الكتاب." : ft);
+                LinearLayout box = Ui.vbox(this);
+                box.addView(tv);
+                if (!src.isEmpty()) {
+                    TextView s2 = Ui.text(this, "المصدر: " + src, 11, false, Ui.MUTED);
+                    s2.setPadding(p, 0, p, p);
+                    box.addView(s2);
+                }
+                ScrollView sv = new ScrollView(this);
+                sv.addView(box);
+                AlertDialog.Builder bld = new AlertDialog.Builder(this)
+                        .setTitle(bookName + " — " + surahName + " " + toArabicDigits(n))
+                        .setView(sv)
+                        .setPositiveButton("إغلاق", null)
+                        .setNeutralButton("تفسير آخر", (d, w) -> chooseTafsir(n));
+                if (ft != null) bld.setNegativeButton("نسخ", (d, w) ->
+                        QuranTools.copy(this, bookName + " — " + QuranTools.reference(surahName, n, n) + "\n\n" + ft));
+                bld.show();
+            });
+        }).start();
     }
 
     // ================================================================ البحث في المكتبة الصوتية

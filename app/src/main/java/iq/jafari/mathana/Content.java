@@ -37,6 +37,8 @@ public final class Content {
     public static final class Block {
         public final char type;
         public final String text;
+        /** رقم الآية لكتل القرآن (0 لغيرها) */
+        public int ayah;
         Block(char t, String x) { type = t; text = x; }
     }
 

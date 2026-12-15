@@ -25,7 +25,7 @@ public class SectionActivity extends Activity {
     public static final String QURAN = "quran", MUEZZINS = "muezzins";
 
     private static final class Row {
-        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local;
+        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local; boolean bookmarks;
     }
 
     private final List<Row> all = new ArrayList<>();
@@ -84,7 +84,7 @@ public class SectionActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (MUEZZINS.equals(cat)) load();
+        if (MUEZZINS.equals(cat) || QURAN.equals(cat)) load();
     }
 
     private void load() {
@@ -93,6 +93,14 @@ public class SectionActivity extends Activity {
             String err = null;
             try {
                 if (QURAN.equals(cat)) {
+                    int nb = QuranTools.bookmarks(this).size();
+                    if (nb > 0) {
+                        Row r = new Row();
+                        r.bookmarks = true;
+                        r.title = "🔖 العلامات المرجعية";
+                        r.sub = nb + " علامة";
+                        rows.add(r);
+                    }
                     for (Content.Surah s : Content.surahs(this)) {
                         Row r = new Row();
                         r.surah = s.n;
@@ -160,6 +168,7 @@ public class SectionActivity extends Activity {
     }
 
     private void open(Row r) {
+        if (r.bookmarks) { showBookmarks(); return; }
         if (r.surah > 0) {
             startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", r.surah));
         } else if (r.id != null) {
@@ -171,5 +180,22 @@ public class SectionActivity extends Activity {
         } else if (r.entry != null) {
             Media.download(this, r.entry.url, r.entry.name, 0, "M:" + r.entry.id, it -> load());
         }
+    }
+
+    private void showBookmarks() {
+        List<QuranTools.Bookmark> l = QuranTools.bookmarks(this);
+        if (l.isEmpty()) { load(); return; }
+        String[] names = new String[l.size()];
+        for (int i = 0; i < names.length; i++)
+            names[i] = "سورة " + l.get(i).name + " — الآية " + ReaderActivity.toArabicDigits(l.get(i).ayah);
+        new android.app.AlertDialog.Builder(this).setTitle("العلامات المرجعية")
+                .setItems(names, (d, w) -> {
+                    QuranTools.Bookmark b = l.get(w);
+                    Ui.choose(this, names[w], new String[]{"فتح", "حذف العلامة"}, -1, k -> {
+                        if (k == 0) startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", b.surah).putExtra("ayah", b.ayah));
+                        else { QuranTools.removeBookmark(this, b.surah, b.ayah); load(); }
+                    });
+                })
+                .setNegativeButton("إغلاق", null).show();
     }
 }

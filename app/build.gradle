@@ -7,6 +7,7 @@ def repo = System.getenv("GITHUB_REPOSITORY") ?: ""
 def branch = System.getenv("HIJRI_BRANCH") ?: "main"
 def hijriUrl = repo ? "https://raw.githubusercontent.com/${repo}/${branch}/hijri.json" : ""
 def audioIndexUrl = repo ? "https://github.com/${repo}/releases/download/audio/audio-index.json" : ""
+def tafsirIndexUrl = repo ? "https://github.com/${repo}/releases/download/tafsir/tafsir-index.json" : ""
 
 android {
     namespace 'iq.jafari.mathana'
@@ -16,10 +17,11 @@ android {
         applicationId "iq.jafari.mathana"
         minSdk 26
         targetSdk 36
-        versionCode 9
-        versionName "2.0.5"
+        versionCode 11
+        versionName "2.2.0"
         buildConfigField "String", "HIJRI_URL", "\"${hijriUrl}\""
         buildConfigField "String", "AUDIO_INDEX_URL", "\"${audioIndexUrl}\""
+        buildConfigField "String", "TAFSIR_INDEX_URL", "\"${tafsirIndexUrl}\""
     }
 
     buildFeatures {
