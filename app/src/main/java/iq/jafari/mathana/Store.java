@@ -221,6 +221,7 @@ public final class Store {
         j.put("months", p.monthsMask); j.put("night", p.nightOf); j.put("conflict", p.conflict); j.put("maxMin", p.maxMin);
         if (p.fromDay != 0) j.put("from", p.fromDay);
         if (p.untilDay != 0) j.put("until", p.untilDay);
+        if (!p.khatma.isEmpty()) j.put("khatma", p.khatma);
         return j;
     }
 
@@ -238,6 +239,7 @@ public final class Store {
         p.monthsMask = j.optInt("months", 0); p.nightOf = j.optBoolean("night", false);
         p.conflict = j.optInt("conflict", 0); p.maxMin = j.optInt("maxMin", 0);
         p.fromDay = j.optLong("from", 0); p.untilDay = j.optLong("until", 0);
+        p.khatma = j.optString("khatma", "");
         return p;
     }
 }

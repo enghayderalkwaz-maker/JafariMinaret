@@ -126,10 +126,32 @@ public final class Planner {
     }
 
     /** حساب موعد برنامج في يوم معيّن مع حلّ التعارض مع الأذان. null إن لم يكن البرنامج لهذا اليوم. */
+    /** رقم جزء/حزب اليوم في الختمة الدوّارة (يبدأ من 1) */
+    public static int khatmaPart(Program p, LocalDate d) {
+        int n = p.khatma.startsWith("H") ? 60 : 30;
+        long i = d.toEpochDay() - p.fromDay;
+        return (int) (((i % n) + n) % n) + 1;
+    }
+
+    /** ملف جزء اليوم إن كان منزَّلاً (وإلا null) */
+    public AudioItem khatmaAudio(Program p, LocalDate d) {
+        String r = p.khatma + ":" + khatmaPart(p, d);
+        for (AudioItem a : c.library) if (r.equals(a.ref)) return a;
+        return null;
+    }
+
     public Slot programSlot(Program p, LocalDate d) {
         if (!matches(p, d)) return null;
         int[] tm = dayTimes(d);
-        long dur = durationMs(p.audio);
+        List<String> audio = p.audio;
+        String missingNote = null;
+        if (!p.khatma.isEmpty()) {
+            AudioItem ka = khatmaAudio(p, d);
+            audio = new ArrayList<>();
+            if (ka != null) audio.add(ka.id);
+            else missingNote = (p.khatma.startsWith("H") ? "الحزب " : "الجزء ") + khatmaPart(p, d) + " غير منزَّل";
+        }
+        long dur = durationMs(audio);
         if (dur <= 0) dur = 60_000L;
         if (p.maxMin > 0) dur = Math.min(dur, p.maxMin * 60_000L);
         long s;
@@ -182,10 +204,10 @@ public final class Planner {
         Slot sl = new Slot();
         sl.kind = PROGRAM;
         sl.start = s; sl.stopAt = stop; sl.durMs = dur;
-        sl.audio.addAll(p.audio);
-        sl.title = p.title;
-        sl.note = note;
-        sl.skipped = skipped;
+        sl.audio.addAll(audio);
+        sl.title = p.khatma.isEmpty() ? p.title : p.title + " — " + (p.khatma.startsWith("H") ? "الحزب " : "الجزء ") + khatmaPart(p, d);
+        sl.note = missingNote != null ? missingNote : note;
+        sl.skipped = skipped || missingNote != null;
         sl.key = "P:" + p.id + ":" + d;
         return sl;
     }
@@ -194,7 +216,7 @@ public final class Planner {
     public List<Slot> day(LocalDate d, boolean includeSkipped) {
         List<Slot> l = new ArrayList<>(adhans(d));
         for (Program p : c.programs) {
-            if (!p.enabled || p.audio.isEmpty()) continue;
+            if (!p.enabled || (p.audio.isEmpty() && p.khatma.isEmpty())) continue;
             Slot s = programSlot(p, d);
             if (s != null && (includeSkipped || !s.skipped)) l.add(s);
         }

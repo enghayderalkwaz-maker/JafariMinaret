@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
         if (b != null) tab = b.getInt("tab", 0);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIF);
+        // المؤذن الافتراضي: الأذان المضمَّن يُسند فوراً لكل صلاة بلا صوت
+        DefaultAdhan.installBundled(this);
         if (!Store.state(this).getBoolean("setupDone", false)) h.post(this::showSetup);
     }
 
@@ -143,10 +145,14 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Store.state(this).edit().putBoolean("setupDone", true).apply();
                 render();
-                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) requestExactAlarms();
-                if (ftc != null) showTimesCheck(ftc, "\nالتقويم الهجري: " + hj);
-                else Ui.info(this, "انتهى الإعداد", "تعذّر التحقق من المواقيت (لا يوجد إنترنت؟)، والمواقيت محسوبة محلياً بدقة.\n\nالتقويم الهجري: " + hj);
+                // المؤذن الافتراضي: إن لم يكن في التطبيق أذان مضمَّن يُنزَّل أول مؤذن الآن
+                DefaultAdhan.ensure(this, () -> {
+                    render();
+                    AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) requestExactAlarms();
+                    if (ftc != null) showTimesCheck(ftc, "\nالتقويم الهجري: " + hj);
+                    else Ui.info(this, "انتهى الإعداد", "تعذّر التحقق من المواقيت (لا يوجد إنترنت؟)، والمواقيت محسوبة محلياً بدقة.\n\nالتقويم الهجري: " + hj);
+                });
             });
         }).start();
     }
@@ -190,6 +196,9 @@ public class MainActivity extends Activity {
         PrayerWidget.updateAll(this);
         render();
         autoLocate();
+        if (Store.state(this).getBoolean("setupDone", false) && DefaultAdhan.missing(cfg())) DefaultAdhan.ensure(this, this::render);
+        new Thread(() -> QuranRadioActivity.prefetch(getApplicationContext())).start();
+        Updater.check(this);   // نسخة أحدث على Google Play؟
         h.removeCallbacks(tick);
         h.post(tick);
     }
@@ -289,7 +298,8 @@ public class MainActivity extends Activity {
         Object[][] tl = {
                 {"📿", "المسبحة", TasbihActivity.class}, {"🧎", "عدّاد الركعات", RakaActivity.class}, {"✅", "فرائضي والقضاء", FaraidActivity.class},
                 {"💬", "أذكاري", AdhkarActivity.class}, {"🕊", "ذكرى الأحباب", AhibbaActivity.class}, {"🚶", "رفيق المشّاية", MashaActivity.class},
-                {"🕋", "الطواف والسعي", TawafActivity.class}, {"🌙", "إمساكية رمضان", ImsakiyaActivity.class}, {"🧭", "القبلة", QiblaActivity.class}};
+                {"🕋", "الطواف والسعي", TawafActivity.class}, {"🌙", "إمساكية رمضان", ImsakiyaActivity.class}, {"🧭", "القبلة", QiblaActivity.class},
+                {"📚", "الأجزاء والأحزاب", QuranPartsActivity.class}, {"🎧", "الختمة المسموعة", QuranRadioActivity.class}, {"📅", "محوّل التاريخ", DateConvertActivity.class}};
         for (int r = 0; r < tl.length; r += 3) {
             LinearLayout row = Ui.hbox(this);
             for (int k = r; k < Math.min(r + 3, tl.length); k++) {
@@ -538,7 +548,7 @@ public class MainActivity extends Activity {
             android.widget.Switch sw = new android.widget.Switch(this);
             sw.setChecked(p.enabled);
             sw.setOnCheckedChangeListener((v, on) -> {
-                if (on && p.audio.isEmpty()) {
+                if (on && p.audio.isEmpty() && p.khatma.isEmpty()) {
                     v.setChecked(false);
                     Ui.info(this, p.title, "اختر الملفات الصوتية للبرنامج أولاً (انقر على البرنامج لتعديله).");
                     return;
@@ -548,7 +558,8 @@ public class MainActivity extends Activity {
             top.addView(sw);
             card.addView(top);
             card.addView(Ui.text(this, ProgramActivity.describe(p, c), 13, false, Ui.MUTED));
-            card.setOnClickListener(v -> startActivity(new Intent(this, ProgramActivity.class).putExtra("id", p.id)));
+            card.setOnClickListener(v -> startActivity(p.khatma.isEmpty() ? new Intent(this, ProgramActivity.class).putExtra("id", p.id)
+                    : new Intent(this, QuranRadioActivity.class)));
             box.addView(card);
         }
     }
@@ -751,6 +762,7 @@ public class MainActivity extends Activity {
         int len = hj.length(viewY, viewM);
 
         box.addView(monthGrid(pl, first, len));
+        box.addView(Ui.button(this, "📅 محوّل التاريخ (هجري ↔ ميلادي)", v -> startActivity(new Intent(this, DateConvertActivity.class))));
 
         LinearLayout ctl = Ui.card(this);
         ctl.addView(Ui.text(this, "بداية الشهر: " + Ui.gdate(first) + " · عدد الأيام: " + len, 14, true, Color.BLACK));

@@ -212,4 +212,25 @@ final class QuranTools {
         bmp.recycle();
         return f;
     }
+
+    // ================================================================ التفسير من الإنترنت
+    static final String[] WEB_TAFSIR = {"تفسير الميزان", "تفسير الأمثل", "تفسير النور", "تفسير عبد الله شبر"};
+
+    /** يفتح بحثاً على الإنترنت عن تفسير الآية (ayah > 0) أو السورة كاملة (ayah = 0) في الكتاب المختار */
+    static void webTafsir(Activity a, String surahName, int ayah) {
+        SharedPreferences sp = a.getSharedPreferences("reader", Context.MODE_PRIVATE);
+        int def = sp.getInt("webTafsir", 0);
+        String[] items = new String[WEB_TAFSIR.length];
+        for (int i = 0; i < items.length; i++) items[i] = WEB_TAFSIR[i] + (i == def ? "  ✓ (المعتاد)" : "");
+        new android.app.AlertDialog.Builder(a)
+                .setTitle(ayah > 0 ? "تفسير سورة " + surahName + " — الآية " + ayah : "تفسير سورة " + surahName)
+                .setItems(items, (d, w) -> {
+                    sp.edit().putInt("webTafsir", w).apply();   // يُحفظ كتابك المعتاد
+                    String q = WEB_TAFSIR[w] + " سورة " + surahName + (ayah > 0 ? " الآية " + ayah : "");
+                    try {
+                        a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))));
+                    } catch (Exception e) { Toast.makeText(a, "لا يوجد متصفح في هذا الهاتف", Toast.LENGTH_LONG).show(); }
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
 }

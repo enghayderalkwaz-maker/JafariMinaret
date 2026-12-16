@@ -82,6 +82,7 @@ public class ReaderActivity extends Activity {
         bar.addView(Ui.button(this, "أ−", v -> setSize(size - 2)), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "أ+", v -> setSize(size + 2)), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "🌙", v -> { night = !night; prefs().edit().putBoolean("night", night).apply(); applyTheme(); }), Ui.weight(0.7f));
+        bar.addView(Ui.button(this, "⋯", v -> moreMenu()), Ui.weight(0.6f));
         root.addView(bar);
 
         // شريط التحديد المتعدد (مخفي)
@@ -345,6 +346,7 @@ public class ReaderActivity extends Activity {
                 marked ? "🔖   إزالة العلامة المرجعية" : "🔖   إضافة علامة مرجعية",
                 "📖   عرض التفسير",
                 "▷   الاستماع إلى الآية",
+                "🌐   التفسير من الإنترنت (الميزان، الأمثل، النور، شبر)",
         };
         final AlertDialog[] dlg = new AlertDialog[1];
         for (int i = 0; i < labels.length; i++) {
@@ -373,7 +375,32 @@ public class ReaderActivity extends Activity {
                 break;
             case 5: showTafsir(n, null); break;
             case 6: playAyah(n); break;
+            case 7: QuranTools.webTafsir(this, surahName, n); break;
         }
+    }
+
+    // ================================================================ قائمة «المزيد»
+    private void moreMenu() {
+        if (surah <= 0) {
+            Ui.choose(this, title, new String[]{"⧉ نسخ النص كاملاً"}, -1, w -> {
+                StringBuilder b = new StringBuilder(title).append("\n\n");
+                for (Content.Block bl : blocks) if (bl.text != null) b.append(bl.text).append("\n");
+                QuranTools.copy(this, b.toString().trim());
+            });
+            return;
+        }
+        String[] items = {"⧉ نسخ السورة كاملة", "↗ مشاركة السورة كاملة", "🌐 تفسير السورة من الإنترنت", "📚 الأجزاء والأحزاب", "🔎 البحث في القرآن"};
+        Ui.choose(this, "سورة " + surahName, items, -1, w -> {
+            if (w == 0 || w == 1) {
+                StringBuilder b = new StringBuilder("سورة ").append(surahName).append("\n");
+                if (surah != 1 && surah != 9) b.append("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n");
+                for (int i = 1; i <= ayat.size(); i++) b.append(ayahText(i)).append(" ﴿").append(toArabicDigits(i)).append("﴾ ");
+                String t = b.toString().trim();
+                if (w == 0) QuranTools.copy(this, t); else QuranTools.shareText(this, t);
+            } else if (w == 2) QuranTools.webTafsir(this, surahName, 0);
+            else if (w == 3) startActivity(new Intent(this, QuranPartsActivity.class));
+            else startActivity(new Intent(this, QuranSearchActivity.class));
+        });
     }
 
     // ================================================================ التحديد المتعدد

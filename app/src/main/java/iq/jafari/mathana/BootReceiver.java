@@ -11,6 +11,7 @@ public class BootReceiver extends BroadcastReceiver {
         final PendingResult r = goAsync();
         new Thread(() -> {
             try {
+                DefaultAdhan.installBundled(c);   // بعد التحديث: الأذان المضمَّن لمن لم يختر مؤذناً
                 Scheduler.scheduleNext(c);
                 SyncJob.schedule(c);
                 String a = intent.getAction();

@@ -25,7 +25,7 @@ public class SectionActivity extends Activity {
     public static final String QURAN = "quran", MUEZZINS = "muezzins";
 
     private static final class Row {
-        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local; boolean bookmarks;
+        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local; boolean bookmarks; Class<?> screen;
     }
 
     private final List<Row> all = new ArrayList<>();
@@ -94,6 +94,15 @@ public class SectionActivity extends Activity {
             String err = null;
             try {
                 if (QURAN.equals(cat)) {
+                    Object[][] tools = {
+                            {"📚 الأجزاء والأحزاب", "قراءة الجزء أو الحزب، وتنزيل صوته بالقارئ المختار", QuranPartsActivity.class},
+                            {"🔎 البحث في نص القرآن", "بكلمة أو كلمات أو باسم السورة", QuranSearchActivity.class},
+                            {"🎧 الختمة المسموعة المبرمجة", "جزء أو حزب كل يوم في وقت تحدده، من مكبّر الجامع", QuranRadioActivity.class}};
+                    for (Object[] t : tools) {
+                        Row r = new Row();
+                        r.title = (String) t[0]; r.sub = (String) t[1]; r.screen = (Class<?>) t[2];
+                        rows.add(r);
+                    }
                     int nb = QuranTools.bookmarks(this).size();
                     if (nb > 0) {
                         Row r = new Row();
@@ -170,6 +179,7 @@ public class SectionActivity extends Activity {
 
     private void open(Row r) {
         if (r.bookmarks) { showBookmarks(); return; }
+        if (r.screen != null) { startActivity(new Intent(this, r.screen)); return; }
         if (r.surah > 0) {
             startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", r.surah));
         } else if (r.id != null) {

@@ -130,6 +130,23 @@
             android:exported="false" />
 
         <activity
+            android:name=".QuranPartsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".QuranRadioActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".QuranSearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".DateConvertActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".RakaActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

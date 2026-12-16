@@ -351,8 +351,10 @@ public class MosqueTvActivity extends Activity {
                 refTv.setText("رحم الله من قرأ سورة الفاتحة");
             }
             KhatmaActivity.K k = KhatmaActivity.load(this);
+            String radio = QuranRadioActivity.tvLine(this);
             place.setText(c.city + " · بالمواقيت الجعفرية" + (k.done() + k.taken() > 0
-                    ? " · ختمة الجامع: " + ar(String.valueOf(k.done())) + " من ٣٠" : ""));
+                    ? " · ختمة الجامع: " + ar(String.valueOf(k.done())) + " من ٣٠" : "")
+                    + (radio.isEmpty() ? "" : " · " + ar(radio)));
         }
 
         LocalTime lt = LocalTime.now();

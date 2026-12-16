@@ -31,6 +31,8 @@ public class SyncJob extends JobService {
             try {
                 Net.syncHijri(getApplicationContext());
                 Net.syncCatalog(getApplicationContext());
+                QuranRadioActivity.prefetch(getApplicationContext());   // أجزاء الختمة المسموعة القادمة
+                Updater.backgroundCheck(getApplicationContext());       // إشعار إن توفرت نسخة جديدة
             } finally {
                 jobFinished(params, false);
             }

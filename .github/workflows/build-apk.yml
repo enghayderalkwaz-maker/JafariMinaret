@@ -42,6 +42,14 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      - name: Bundle default adhan
+        continue-on-error: true
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          # غيّر المعرّف لاختيار مؤذن آخر من catalog.json (فارغ = أول مؤذن)
+          DEFAULT_ADHAN_ID: ''
+        run: python3 tools/fetch_default_adhan.py
+
       - name: Build release APK and AAB
         run: gradle --no-daemon assembleRelease bundleRelease
 

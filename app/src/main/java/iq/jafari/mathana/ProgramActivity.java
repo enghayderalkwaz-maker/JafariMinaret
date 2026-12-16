@@ -264,6 +264,12 @@ public class ProgramActivity extends Activity {
                 else b.append(p.offsetMin < 0 ? "قبل " : "بعد ").append(PrayerCalc.NAMES[p.prayer]).append(" بـ ").append(Math.abs(p.offsetMin)).append(" د");
         }
         if (p.monthsMask != 0) b.append("\nفي: ").append(monthsText(p.monthsMask));
+        if (!p.khatma.isEmpty()) {
+            int part = Planner.khatmaPart(p, java.time.LocalDate.now());
+            b.append("\nختمة دوّارة: اليوم ").append(p.khatma.startsWith("H") ? "الحزب " : "الجزء ").append(part)
+                    ;
+            return b.toString();
+        }
         long dur = 0;
         for (String id : p.audio) { AudioItem a = c.audio(id); if (a != null) dur += a.durationMs; }
         b.append("\n").append(p.audio.size()).append(" ملف").append(p.audio.isEmpty() ? " — اختر الملفات" : " · " + Ui.dur(dur));
