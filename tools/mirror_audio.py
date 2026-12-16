@@ -45,7 +45,7 @@ def fetch(url, dest=None, tries=5):
 def main():
     # 1) الإصدار موجود؟ وإلا ننشئه
     if sh("gh", "release", "view", TAG, check=False).returncode != 0:
-        sh("gh", "release", "create", TAG, "--title", "أصوات المأذنة الجعفرية",
+        sh("gh", "release", "create", TAG, "--title", "أصوات المئذنة الجعفرية",
            "--notes", "نسخ من تسجيلات منشورة للعامة على أرشيف الإنترنت، لتعمل في البلدان التي يُحجب فيها archive.org. "
                       "تُحذف أي مادة يعترض عليها صاحبها.", "--latest=false")
     assets = json.loads(sh("gh", "release", "view", TAG, "--json", "assets").stdout)["assets"]

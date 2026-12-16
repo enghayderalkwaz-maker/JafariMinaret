@@ -36,7 +36,53 @@ import iq.jafari.mathana.core.PrayerCalc;
  */
 public class MosqueTvActivity extends Activity {
     // مفاتيح الإعدادات
-    static final String K_NAME = "mosqueName", K_ANNOUNCE = "announce", K_IQAMA = "iqama";
+    static final String K_NAME = "mosqueName", K_ANNOUNCE = "announce", K_IQAMA = "iqama", K_AUTO = "tvAutoStart";
+
+    // ---------------------------------------------------------------- وضع جهاز الجامع
+    static boolean autoOn(Context c) { return Store.state(c).getBoolean(K_AUTO, false); }
+
+    /** هل شاشة الجامع هي الواجهة الرئيسية للجهاز (تظهر وحدها عند التشغيل وعند زر الرئيسية) */
+    static boolean homeOn(Context c) {
+        return c.getPackageManager().getComponentEnabledSetting(new android.content.ComponentName(c, "iq.jafari.mathana.MosqueHome"))
+                == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    static void setHome(Context c, boolean on) {
+        c.getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(c, "iq.jafari.mathana.MosqueHome"),
+                on ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+    }
+
+    /** يُستدعى بعد تشغيل الجهاز: يفتح شاشة الجامع إن كان الوضع مفعّلاً والإذن ممنوحاً */
+    static void autoStart(Context c) {
+        if (!autoOn(c)) return;
+        if (android.os.Build.VERSION.SDK_INT >= 29 && !android.provider.Settings.canDrawOverlays(c)) return;
+        try {
+            c.startActivity(new android.content.Intent(c, MosqueTvActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+        } catch (Exception ignored) { }
+    }
+
+    /** تفعيل التشغيل التلقائي: يحتاج إذن «الظهور فوق التطبيقات» في أندرويد 10 فما فوق */
+    static void enableAuto(Activity a, Runnable done) {
+        Store.state(a).edit().putBoolean(K_AUTO, true).apply();
+        if (android.os.Build.VERSION.SDK_INT >= 29 && !android.provider.Settings.canDrawOverlays(a)) {
+            new AlertDialog.Builder(a).setTitle("إذن مطلوب")
+                    .setMessage("ليفتح التطبيق شاشة الجامع وحده بعد تشغيل الجهاز، يحتاج أندرويد إذن «الظهور فوق التطبيقات الأخرى».\n\n"
+                            + "في الصفحة التالية اختر «المئذنة الجعفرية» وفعّل الإذن، ثم ارجع.\n\n"
+                            + "إن لم تجد هذه الصفحة في جهاز التلفاز، فاستعمل بدلها خيار «جعل شاشة الجامع الواجهة الرئيسية».")
+                    .setPositiveButton("فتح الإعدادات", (d, w) -> {
+                        try {
+                            a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:" + a.getPackageName())));
+                        } catch (Exception e) {
+                            Ui.info(a, "تعذّر فتح الإعدادات", "هذا الجهاز لا يعرض صفحة الإذن. استعمل خيار «جعل شاشة الجامع الواجهة الرئيسية».");
+                        }
+                        if (done != null) done.run();
+                    })
+                    .setNegativeButton("لاحقاً", (d, w) -> { if (done != null) done.run(); }).show();
+        } else if (done != null) done.run();
+    }
     static final int[] PRAYERS = {PrayerCalc.FAJR, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
     static final int[] COLS = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
     /** مدة عرض «الصلاة قائمة» بعد الإقامة */
@@ -76,12 +122,15 @@ public class MosqueTvActivity extends Activity {
     static void settings(Activity a, Runnable done) {
         SharedPreferences sp = Store.state(a);
         String nm = mosqueName(a), an = announce(a);
-        String[] items = new String[2 + PRAYERS.length];
+        final int X = 4; // أول بند للإقامة
+        String[] items = new String[X + PRAYERS.length];
         items[0] = "اسم الجامع: " + (nm.isEmpty() ? "(لم يُحدَّد)" : nm);
         items[1] = "نص الإعلان: " + (an.isEmpty() ? "(لا يوجد)" : an);
+        items[2] = "فتح الشاشة تلقائياً بعد تشغيل الجهاز: " + (autoOn(a) ? "✓ مفعّل" : "معطّل");
+        items[3] = "جعل شاشة الجامع الواجهة الرئيسية للجهاز: " + (homeOn(a) ? "✓ مفعّل" : "معطّل");
         for (int i = 0; i < PRAYERS.length; i++) {
             int m = iqama(a, PRAYERS[i]);
-            items[2 + i] = "إقامة " + PrayerCalc.NAMES[PRAYERS[i]] + ": " + (m > 0 ? "بعد الأذان بـ " + m + " دقيقة" : "بلا إقامة منفصلة (جمعاً)");
+            items[X + i] = "إقامة " + PrayerCalc.NAMES[PRAYERS[i]] + ": " + (m > 0 ? "بعد الأذان بـ " + m + " دقيقة" : "بلا إقامة منفصلة (جمعاً)");
         }
         new AlertDialog.Builder(a).setTitle("إعداد شاشة الجامع والإقامة")
                 .setItems(items, (d, w) -> {
@@ -89,8 +138,25 @@ public class MosqueTvActivity extends Activity {
                     if (w == 0) Ui.input(a, "اسم الجامع أو الحسينية", nm, false, v -> { sp.edit().putString(K_NAME, v).apply(); again.run(); });
                     else if (w == 1) Ui.input(a, "نص الإعلان (يتحرك أسفل الشاشة) — اتركه فارغاً لإخفاء الشريط", an, false,
                             v -> { sp.edit().putString(K_ANNOUNCE, v).apply(); again.run(); });
-                    else {
-                        int k = PRAYERS[w - 2];
+                    else if (w == 2) {
+                        if (autoOn(a)) { sp.edit().putBoolean(K_AUTO, false).apply(); again.run(); }
+                        else enableAuto(a, again);
+                    } else if (w == 3) {
+                        if (homeOn(a)) { setHome(a, false); again.run(); }
+                        else {
+                            new AlertDialog.Builder(a).setTitle("الواجهة الرئيسية")
+                                    .setMessage("بعد التفعيل اضغط زر «الرئيسية» (Home)، واختر «شاشة الجامع» ثم «دائماً».\n\n"
+                                            + "عندها تظهر شاشة الجامع وحدها كلما شُغّل الجهاز أو ضُغط زر الرئيسية، وهذا أنسب لصناديق التلفاز وجهاز الجامع المخصص.\n\n"
+                                            + "للخروج إلى تطبيقات الجهاز: من قائمة الشاشة اختر «إعدادات الجهاز» أو أطفئ هذا الخيار.")
+                                    .setPositiveButton("تفعيل", (dd, ww) -> {
+                                        setHome(a, true);
+                                        try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)); }
+                                        catch (Exception ignored) { }
+                                    })
+                                    .setNegativeButton("إلغاء", (dd, ww) -> again.run()).show();
+                        }
+                    } else {
+                        int k = PRAYERS[w - X];
                         Ui.input(a, "دقائق الإقامة بعد أذان " + PrayerCalc.NAMES[k] + " (0 = بلا إقامة منفصلة)", String.valueOf(iqama(a, k)), true, v -> {
                             try {
                                 int m = Math.max(0, Math.min(90, (int) Math.round(Double.parseDouble(v))));
@@ -252,7 +318,7 @@ public class MosqueTvActivity extends Activity {
         if (!today.equals(rendered)) {
             rendered = today;
             String nm = mosqueName(this);
-            name.setText(nm.isEmpty() ? "المأذنة الجعفرية" : nm);
+            name.setText(nm.isEmpty() ? "المئذنة الجعفرية" : nm);
             place.setText(c.city + " · بالمواقيت الجعفرية");
             Hijri.HDate hd = pl.hijri().of(today);
             hijri.setText(ar(hd.toString()));
@@ -309,7 +375,7 @@ public class MosqueTvActivity extends Activity {
                 if (now < adhan) {
                     label = "أذان " + PrayerCalc.NAMES[k] + " بعد";
                     value = countdown(adhan - now);
-                    sub = c.adhanOn[k] ? "يُرفع الأذان تلقائياً من المأذنة" : "";
+                    sub = c.adhanOn[k] ? "يُرفع الأذان تلقائياً من المئذنة" : "";
                 } else if (m > 0 && now < iq) {
                     label = "إقامة صلاة " + PrayerCalc.NAMES[k] + " بعد";
                     value = countdown(iq - now);
@@ -369,10 +435,20 @@ public class MosqueTvActivity extends Activity {
 
     private void menu() {
         new AlertDialog.Builder(this).setTitle("شاشة الجامع")
-                .setItems(new String[]{"الإعدادات (الاسم، الإعلان، الإقامة)", "خروج من شاشة الجامع"}, (d, w) -> {
+                .setItems(new String[]{"الإعدادات (الاسم، الإعلان، الإقامة، التشغيل التلقائي)", "طرق ربط الشاشة بالتلفاز",
+                        "فتح التطبيق الكامل", "إعدادات الجهاز (الواي فاي، الصوت…)", "خروج من شاشة الجامع"}, (d, w) -> {
                     if (w == 0) settings(this, () -> { rendered = null; lastRot = -1; update(); });
+                    else if (w == 1) startActivity(new android.content.Intent(this, TvGuideActivity.class));
+                    else if (w == 2) startActivity(new android.content.Intent(this, MainActivity.class));
+                    else if (w == 3) { try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Exception ignored) { } }
+                    else if (homeOn(this)) Ui.info(this, "شاشة الجامع هي الواجهة الرئيسية", "لإيقاف ذلك: الإعدادات ← «جعل شاشة الجامع الواجهة الرئيسية للجهاز».");
                     else finish();
                 }).setNegativeButton("رجوع", null).show();
+    }
+
+    @Override public void onBackPressed() {
+        if (homeOn(this)) { menu(); return; }   // الواجهة الرئيسية لا تُغلق بزر الرجوع
+        super.onBackPressed();
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {

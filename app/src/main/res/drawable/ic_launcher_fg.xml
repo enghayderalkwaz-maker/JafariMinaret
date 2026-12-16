@@ -4,7 +4,7 @@
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
     <group android:pivotX="54" android:pivotY="48.5" android:scaleX="0.76" android:scaleY="0.76" android:translateY="5.5">
-        <!-- المأذنة -->
+        <!-- المئذنة -->
         <path android:pathData="M40,84 L68,84 L68,87 L40,87 Z M43,80.5 L65,80.5 L65,83.5 L43,83.5 Z M46,80 L47.5,57 L60.5,57 L62,80 Z M43,53.5 L65,53.5 L65,55.2 L62.5,57 L45.5,57 L43,55.2 Z M48.5,53.5 L49.2,42 L58.8,42 L59.5,53.5 Z M45.5,39 L62.5,39 L62.5,40.4 L60.5,42 L47.5,42 L45.5,40.4 Z M50,39 L50,33.5 L58,33.5 L58,39 Z M49,33.5 L59,33.5 L59,32.3 L49,32.3 Z M49.2,32.3 C47.6,28.6 50.6,26.2 54,22.8 C57.4,26.2 60.4,28.6 58.8,32.3 Z M53.5,17.5 L54.5,17.5 L54.5,23 L53.5,23 Z M54,19.6 A1,1 0 1,1 54,21.6 A1,1 0 1,1 54,19.6 Z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="40" android:startY="0" android:endX="68" android:endY="0">

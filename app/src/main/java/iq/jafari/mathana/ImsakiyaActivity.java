@@ -137,7 +137,7 @@ public class ImsakiyaActivity extends BaseScreen {
             p.setColor(Color.parseColor("#6B6B6B"));
             p.setTypeface(Typeface.DEFAULT);
             p.setTextSize(26);
-            cv.drawText("الإمساك قبل الفجر بـ " + MosqueTvActivity.ar(String.valueOf(imsakMin(this))) + " دقائق · تطبيق المأذنة الجعفرية", W / 2f, y + 50, p);
+            cv.drawText("الإمساك قبل الفجر بـ " + MosqueTvActivity.ar(String.valueOf(imsakMin(this))) + " دقائق · تطبيق المئذنة الجعفرية", W / 2f, y + 50, p);
             File dir = new File(getCacheDir(), "share");
             dir.mkdirs();
             File f = new File(dir, "imsakiya.png");

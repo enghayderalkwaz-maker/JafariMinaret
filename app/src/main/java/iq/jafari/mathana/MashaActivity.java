@@ -133,7 +133,7 @@ public class MashaActivity extends BaseScreen implements LocationListener {
         StringBuilder s = new StringBuilder("📍 موقعي على طريق المشّاية");
         if (pole > 0) s.append(" — العمود ").append(pole);
         if (last != null) s.append(String.format(Locale.US, "\nhttps://maps.google.com/?q=%.6f,%.6f", last.getLatitude(), last.getLongitude()));
-        s.append("\nأُرسلت من تطبيق المأذنة الجعفرية");
+        s.append("\nأُرسلت من تطبيق المئذنة الجعفرية");
         MosqueReport.sendWhatsApp(this, s.toString());
     }
 

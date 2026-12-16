@@ -25,7 +25,7 @@ final class MosqueReport {
         Set<String> played = Store.played(ctx);
         StringBuilder b = new StringBuilder();
         String mn = MosqueTvActivity.mosqueName(ctx);
-        b.append("🕌 تقرير ").append(mn.isEmpty() ? "المأذنة" : mn).append('\n');
+        b.append("🕌 تقرير ").append(mn.isEmpty() ? "المئذنة" : mn).append('\n');
         b.append(Ui.weekday(today.getDayOfWeek())).append(' ').append(pl.hijri().of(today)).append(" — ").append(c.city).append("\n\n");
 
         List<Planner.Slot> adhans = pl.adhans(today);
@@ -65,7 +65,7 @@ final class MosqueReport {
             for (Planner.Slot s : pl.adhans(today)) if (s.start == na) b.append("\nالأذان القادم: ").append(s.title).append(' ').append(Ui.time(na, c.use24h)).append('\n');
             for (Planner.Slot s : pl.adhans(today.plusDays(1))) if (s.start == na) b.append("\nالأذان القادم: ").append(s.title).append(" غداً ").append(Ui.time(na, c.use24h)).append('\n');
         }
-        b.append("\n— تطبيق المأذنة الجعفرية");
+        b.append("\n— تطبيق المئذنة الجعفرية");
         return b.toString();
     }
 

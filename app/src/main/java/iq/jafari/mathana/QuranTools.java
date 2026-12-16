@@ -176,7 +176,7 @@ final class QuranTools {
         TextPaint fp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         fp.setColor(Color.parseColor("#6B6B6B"));
         fp.setTextSize(30f);
-        String foot = "تطبيق المأذنة الجعفرية";
+        String foot = "تطبيق المئذنة الجعفرية";
         StaticLayout footL = StaticLayout.Builder.obtain(foot, 0, foot.length(), fp, W - 2 * pad)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).build();
 

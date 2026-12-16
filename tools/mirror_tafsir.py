@@ -51,7 +51,7 @@ def describe(path):
 
 def main():
     if sh("gh", "release", "view", TAG, check=False).returncode != 0:
-        sh("gh", "release", "create", TAG, "--title", "تفاسير المأذنة الجعفرية",
+        sh("gh", "release", "create", TAG, "--title", "تفاسير المئذنة الجعفرية",
            "--notes", f"قواعد تفاسير منقولة بلا تعديل من {SOURCE}، برخصة {LICENSE}.", "--latest=false")
     os.makedirs("out", exist_ok=True)
     index = {"v": 1, "updated": time.strftime("%Y-%m-%d"),
@@ -142,7 +142,7 @@ def build_tables(index):
         if len(data) < 500:
             name += " (جزئي)"
         index["books"].append({"id": b["id"], "name": name, "author": b.get("author", ""), "asset": asset,
-                               "size": os.path.getsize(gz), "source": b.get("source") or "جدول المأذنة الجعفرية",
+                               "size": os.path.getsize(gz), "source": b.get("source") or "جدول المئذنة الجعفرية",
                                "license": b.get("license", ""), "rows": len(data)})
         print("   ✓ رُفع", asset, flush=True)
 

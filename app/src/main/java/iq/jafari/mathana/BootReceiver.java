@@ -13,6 +13,9 @@ public class BootReceiver extends BroadcastReceiver {
             try {
                 Scheduler.scheduleNext(c);
                 SyncJob.schedule(c);
+                String a = intent.getAction();
+                boolean boot = a != null && (a.endsWith("BOOT_COMPLETED") || a.endsWith("QUICKBOOT_POWERON"));
+                if (boot) MosqueTvActivity.autoStart(c);
             } finally {
                 r.finish();
             }

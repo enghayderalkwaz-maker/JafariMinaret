@@ -76,7 +76,7 @@ public class PlayerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startFg("المأذنة الجعفرية", "جاري التحضير…");
+        startFg("المئذنة الجعفرية", "جاري التحضير…");
         wl.acquire(3 * 60 * 60 * 1000L);
         String action = intent == null ? ACTION_FIRE : intent.getAction();
         if (ACTION_STOP.equals(action)) {
@@ -140,7 +140,7 @@ public class PlayerService extends Service {
         cur = q.pollFirst();
         if (cur == null) {
             if (pending == 0) finish();
-            else updateNotif("المأذنة الجعفرية", "بانتظار الموعد…");
+            else updateNotif("المئذنة الجعفرية", "بانتظار الموعد…");
             return;
         }
         Config c = Store.get(this);

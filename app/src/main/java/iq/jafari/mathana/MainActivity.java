@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
     // =================================================================== الإعداد الأول (يحتاج إنترنت مرة واحدة)
     private void showSetup() {
         new android.app.AlertDialog.Builder(this)
-                .setTitle("أهلاً بك في المأذنة الجعفرية")
+                .setTitle("أهلاً بك في المئذنة الجعفرية")
                 .setMessage("سيُحدَّد الآن موقع الجامع بدقة، ويُتحقق من المواقيت، ويُزامَن التقويم الهجري مع إعلان الرؤية عبر الإنترنت.\n\n"
                         + "يكفي ذلك مرة واحدة، فبعدها يعمل التطبيق والأذان بدون إنترنت تماماً، ويحدّث التقويم تلقائياً كلما توفر الاتصال.")
                 .setPositiveButton("ابدأ الإعداد", (d, w) -> { setupMode = true; locate(); })
@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
 
         LinearLayout quick = Ui.hbox(this);
         quick.addView(Ui.primary(this, "🧭 القبلة", v -> startActivity(new Intent(this, QiblaActivity.class))), Ui.tileLp(this, 56));
-        quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.tileLp(this, 56));
+        quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> TvGuideActivity.openTv(this)), Ui.tileLp(this, 56));
         quick.setPadding(0, 0, 0, Ui.dp(this, 6));
         box.addView(quick);
         LinearLayout quick2 = Ui.hbox(this);
@@ -500,7 +500,7 @@ public class MainActivity extends Activity {
             any = true;
             w.addView(Ui.text(this, "⚠ التطبيق خاضع لتوفير البطارية — يُنصح باستثنائه ليعمل في الخلفية بثبات.", 14, true, Ui.RED));
             w.addView(Ui.button(this, "استثناء من توفير البطارية", v -> {
-                Ui.info(this, "توفير البطارية", "ستُفتح قائمة التطبيقات: اختر «كل التطبيقات»، ثم «المأذنة الجعفرية»، ثم «عدم التحسين» أو «غير مقيّد».");
+                Ui.info(this, "توفير البطارية", "ستُفتح قائمة التطبيقات: اختر «كل التطبيقات»، ثم «المئذنة الجعفرية»، ثم «عدم التحسين» أو «غير مقيّد».");
                 h.postDelayed(() -> {
                     try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
                     catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
@@ -934,7 +934,7 @@ public class MainActivity extends Activity {
         nt.addView(Ui.toggle(this, "تنبيه وقت الإمساك في رمضان", Notify.on(this, "n_imsak"), on -> { Store.state(this).edit().putBoolean("n_imsak", on).apply(); Notify.scheduleAll(this); }));
         nt.addView(Ui.toggle(this, "تذكير ذكرى الأحباب وليلة الجمعة", Notify.on(this, "n_ahibba"), on -> { Store.state(this).edit().putBoolean("n_ahibba", on).apply(); Notify.scheduleAll(this); }));
         nt.addView(Ui.toggle(this, "إشعار ثابت بالصلاة القادمة (عدّ تنازلي)", Notify.on(this, "n_ongoing"), on -> { Store.state(this).edit().putBoolean("n_ongoing", on).apply(); Notify.refreshOngoing(this); Notify.scheduleAll(this); }));
-        nt.addView(Ui.text(this, "ودجت الشاشة الرئيسية: اضغط مطولاً على شاشة الهاتف ← الأدوات (Widgets) ← المأذنة الجعفرية.", 12, false, Ui.MUTED));
+        nt.addView(Ui.text(this, "ودجت الشاشة الرئيسية: اضغط مطولاً على شاشة الهاتف ← الأدوات (Widgets) ← المئذنة الجعفرية.", 12, false, Ui.MUTED));
         box.addView(nt);
 
         LinearLayout tv = Ui.card(this);
@@ -953,6 +953,7 @@ public class MainActivity extends Activity {
         tvb.addView(Ui.button(this, "الإعداد", v -> MosqueTvActivity.settings(this, this::render)), Ui.weight(1));
         tvb.addView(Ui.button(this, "📺 تشغيل الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
         tv.addView(tvb);
+        tv.addView(Ui.button(this, "📖 طرق ربط الشاشة بالتلفاز", v -> startActivity(new Intent(this, TvGuideActivity.class))));
         tv.addView(Ui.text(this, "صِل الهاتف أو جهاز أندرويد بالتلفاز (كيبل HDMI أو بوكس أو Android TV)، وشغّل الشاشة؛ تبقى مضاءة وتتحدّث وحدها. "
                 + "للإعداد من الشاشة نفسها: المس الشاشة أو اضغط زر الوسط في جهاز التحكم.", 12, false, Ui.MUTED));
         box.addView(tv);
@@ -1098,26 +1099,26 @@ public class MainActivity extends Activity {
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
         LinearLayout about = Ui.card(this);
         about.addView(Ui.title(this, "عن التطبيق"));
-        about.addView(Ui.text(this, "المأذنة الجعفرية — الإصدار " + ver, 15, true, Ui.GREEN));
+        about.addView(Ui.text(this, "المئذنة الجعفرية — الإصدار " + ver, 15, true, Ui.GREEN));
         about.addView(Ui.text(this, "تطبيق مجاني بلا إعلانات، صدقة جارية لخدمة المساجد والحسينيات.", 13, false, Ui.MUTED));
         about.addView(Ui.text(this, "للملاحظات والاقتراحات والإبلاغ عن الأخطاء تواصل معنا:", 13, false, Ui.MUTED));
         final String verF = ver;
         LinearLayout cr = Ui.hbox(this);
         cr.addView(Ui.button(this, "✉ البريد", v -> {
             Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + CONTACT_EMAIL))
-                    .putExtra(Intent.EXTRA_SUBJECT, "المأذنة الجعفرية " + verF);
+                    .putExtra(Intent.EXTRA_SUBJECT, "المئذنة الجعفرية " + verF);
             try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "لا يوجد تطبيق بريد في هذا الهاتف", Toast.LENGTH_LONG).show(); }
         }), Ui.weight(1));
         cr.addView(Ui.button(this, "💬 واتساب", v -> {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + CONTACT_WHATSAPP
-                    + "?text=" + Uri.encode("السلام عليكم، بخصوص تطبيق المأذنة الجعفرية " + verF + ": ")));
+                    + "?text=" + Uri.encode("السلام عليكم، بخصوص تطبيق المئذنة الجعفرية " + verF + ": ")));
             try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "تعذّر فتح واتساب", Toast.LENGTH_LONG).show(); }
         }), Ui.weight(1));
         about.addView(cr);
         LinearLayout sr = Ui.hbox(this);
         sr.addView(Ui.button(this, "↗ مشاركة التطبيق", v -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                    "تطبيق «المأذنة الجعفرية» — الأذان والمواقيت الجعفرية والأدعية والزيارات، مجاني بلا إعلانات:\n"
+                    "تطبيق «المئذنة الجعفرية» — الأذان والمواقيت الجعفرية والأدعية والزيارات، مجاني بلا إعلانات:\n"
                             + "https://play.google.com/store/apps/details?id=" + getPackageName());
             startActivity(Intent.createChooser(i, "مشاركة التطبيق"));
         }), Ui.weight(1));
