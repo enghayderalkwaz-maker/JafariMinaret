@@ -94,7 +94,7 @@ public class MashaActivity extends BaseScreen implements LocationListener {
         boolean h24 = Store.get(this).use24h;
         int[] ks = {PrayerCalc.FAJR, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
         StringBuilder b = new StringBuilder();
-        for (int k : ks) b.append(PrayerCalc.NAMES[k]).append(' ').append(Ui.hm((int) Math.ceil(tm[k]), h24)).append("   ");
+        for (int k : ks) b.append(PrayerCalc.NAMES[k]).append(' ').append(Ui.hm((int) Math.floor(tm[k] + 1e-9), h24)).append("   ");
         pc.addView(Ui.text(this, b.toString().trim(), 15, true, Ui.INK));
         double qb = Qibla.bearing(la, ln, Qibla.KAABA_LAT, Qibla.KAABA_LNG);
         pc.addView(Ui.text(this, "القبلة من هنا " + Math.round(qb) + "° من الشمال", 13, false, Ui.MUTED));

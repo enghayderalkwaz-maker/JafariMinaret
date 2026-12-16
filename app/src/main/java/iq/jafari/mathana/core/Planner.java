@@ -48,7 +48,7 @@ public final class Planner {
 
     public Hijri hijri() { return hijri; }
 
-    /** أوقات اليوم بالدقائق بعد التقريب والاحتياط (الشروق يُقرَّب للأسفل والباقي للأعلى) */
+    /** أوقات اليوم بالدقائق: تُحذف الثواني دون إضافة دقيقة احتياط (كالتقاويم المطبوعة)، ثم يُضاف تعديل المستخدم */
     public int[] dayTimes(LocalDate d) {
         int[] cached = timesCache.get(d);
         if (cached != null) return cached;
@@ -56,7 +56,7 @@ public final class Planner {
         double[] raw = PrayerCalc.compute(d, c.lat, c.lng, tz, c.calcMethod(), c.asrFactor == 2 ? 2 : 1);
         int[] r = new int[PrayerCalc.COUNT];
         for (int k = 0; k < r.length; k++) {
-            int v = k == PrayerCalc.SUNRISE ? (int) Math.floor(raw[k]) : (int) Math.ceil(raw[k] - 1e-9);
+            int v = (int) Math.floor(raw[k] + 1e-9);
             r[k] = v + c.offsets[k];
         }
         timesCache.put(d, r);

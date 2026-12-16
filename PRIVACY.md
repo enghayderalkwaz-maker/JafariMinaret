@@ -1,10 +1,10 @@
 # سياسة الخصوصية — تطبيق «المأذنة الجعفرية»
-آخر تحديث: 15 كانون الأول 2026 (الإصدار 2.4.0)
+آخر تحديث: 15 كانون الأول 2026 (الإصدار 2.4.4)
 
 «المأذنة الجعفرية» تطبيق مجاني لتشغيل الأذان والبرامج الدينية في الجوامع. لا يحتوي على إعلانات، ولا يتطلب إنشاء حساب، ولا يجمع أي بيانات لأغراض التسويق أو التحليل.
 
 ## البيانات التي يستخدمها التطبيق
-- **الموقع الجغرافي**: يُستخدم لحساب مواقيت الصلاة فقط، ويُحفظ داخل الهاتف. يُطلب إذن الموقع فقط عندما تضغط على «تحديد الموقع» أو أثناء الإعداد الأول، ولا يُستخدم التطبيق الموقع في الخلفية.
+- **الموقع الجغرافي**: يُستخدم لحساب مواقيت الصلاة فقط، ويُحفظ داخل الهاتف. يُطلب إذن الموقع عندما تضغط على «تحديد الموقع» أو أثناء الإعداد الأول. إذا كان خيار «تحديث الموقع تلقائياً» مفعّلاً يُقرأ الموقع عند فتح التطبيق فقط لتحديث المواقيت إن انتقلت إلى مكان آخر، ولا يُستخدم الموقع في الخلفية ولا يُرسل لأي جهة.
 - **الملفات الصوتية**: الملفات التي تستوردها أو تنزّلها تُحفظ داخل ذاكرة التطبيق على هاتفك فقط.
 - **الإعدادات والبرامج**: تُحفظ داخل الهاتف فقط.
 - **التسجيل الصوتي للنعي**: إذا سجّلت نعياً بصوتك يُحفظ التسجيل داخل ذاكرة التطبيق على هاتفك فقط ليُذاع من مكبّر الجامع، ولا يُرفع إلى أي خادم.
@@ -42,12 +42,12 @@
 ---
 
 # Privacy Policy — "Jafari Minaret" (المأذنة الجعفرية)
-Last updated: December 15, 2026 (version 2.4.0)
+Last updated: December 15, 2026 (version 2.4.4)
 
 Jafari Minaret is a free app that plays the adhan (call to prayer) and religious audio programs in mosques. It contains no ads, requires no account, and collects no data for marketing or analytics.
 
 **Data used**
-- **Location**: used only to calculate prayer times and stored on the device. Requested only when you tap "locate" or during first-time setup. Not used in the background.
+- **Location**: used only to calculate prayer times and stored on the device. Requested when you tap "locate" or during first-time setup. If "update location automatically" is on, the location is read only when you open the app, to update prayer times if you have moved. Never used in the background or sent anywhere.
 - **Audio files, settings and programs**: stored only on your device.
 - **Microphone**: used only when you tap "record" to record an obituary announcement in your own voice; the recording stays on your device and is never uploaded.
 - **Sensors (compass, proximity)**: used on the device only, for the qibla direction and the prostration counter.

@@ -162,10 +162,10 @@ public class MainActivity extends Activity {
             if (Math.abs(diff[k]) >= 2) bigDiff = true;
             b.append(PrayerCalc.NAMES[k]).append(": ").append(Ui.hm(tc.ours[k], c.use24h))
                     .append("  ←→  ").append(Ui.hm(tc.theirs[k], c.use24h))
-                    .append(diff[k] == 0 ? "  ✓" : (Math.abs(diff[k]) == 1 ? "  (دقيقة احتياط)" : "  ⚠ فرق " + diff[k] + " د")).append("\n");
+                    .append(diff[k] == 0 ? "  ✓" : (Math.abs(diff[k]) == 1 ? "  (فرق دقيقة في التقريب)" : "  ⚠ فرق " + diff[k] + " د")).append("\n");
         }
         if (tc.zoneMismatch) b.append("\n⚠ المنطقة الزمنية للهاتف لا تطابق موقع الجامع (").append(tc.zone).append("). صحّح ساعة الهاتف من إعداداته.\n");
-        b.append(bigDiff ? "\nيوجد فرق ملحوظ — راجع الإحداثيات أو اعتمد الفروق كتعديل." : "\nالمواقيت مطابقة. فرق الدقيقة الواحدة هو احتياط التقريب للأعلى.");
+        b.append(bigDiff ? "\nيوجد فرق ملحوظ — راجع الإحداثيات أو اعتمد الفروق كتعديل." : "\nالمواقيت مطابقة. فرق الدقيقة الواحدة سببه اختلاف تقريب الثواني بين المصادر.");
         b.append(extra);
         android.app.AlertDialog.Builder d = new android.app.AlertDialog.Builder(this)
                 .setTitle("التحقق من المواقيت (تطبيق ←→ إنترنت)")
@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
         Notify.refreshOngoing(this);
         PrayerWidget.updateAll(this);
         render();
+        autoLocate();
         h.removeCallbacks(tick);
         h.post(tick);
     }
@@ -258,16 +259,14 @@ public class MainActivity extends Activity {
         box.addView(head);
 
         LinearLayout quick = Ui.hbox(this);
-        quick.addView(Ui.primary(this, "🧭 القبلة", v -> startActivity(new Intent(this, QiblaActivity.class))), Ui.weight(1));
-        View qgap = new View(this);
-        quick.addView(qgap, new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
-        quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
+        quick.addView(Ui.primary(this, "🧭 القبلة", v -> startActivity(new Intent(this, QiblaActivity.class))), Ui.tileLp(this, 56));
+        quick.addView(Ui.primary(this, "📺 شاشة الجامع", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.tileLp(this, 56));
         quick.setPadding(0, 0, 0, Ui.dp(this, 6));
         box.addView(quick);
         LinearLayout quick2 = Ui.hbox(this);
-        quick2.addView(Ui.button(this, "🕊 نعي وفاتحة", v -> startActivity(new Intent(this, NaeiActivity.class))), Ui.weight(1));
-        quick2.addView(Ui.button(this, "📖 ختمة الجامع", v -> startActivity(new Intent(this, KhatmaActivity.class))), Ui.weight(1));
-        quick2.addView(Ui.button(this, "📋 تقرير اليوم", v -> showReport()), Ui.weight(1));
+        quick2.addView(Ui.tile(this, "🕊", "نعي وفاتحة", v -> startActivity(new Intent(this, NaeiActivity.class))), Ui.tileLp(this, 84));
+        quick2.addView(Ui.tile(this, "📖", "ختمة الجامع", v -> startActivity(new Intent(this, KhatmaActivity.class))), Ui.tileLp(this, 84));
+        quick2.addView(Ui.tile(this, "📋", "تقرير اليوم", v -> showReport()), Ui.tileLp(this, 84));
         quick2.setPadding(0, 0, 0, Ui.dp(this, 10));
         box.addView(quick2);
 
@@ -288,14 +287,14 @@ public class MainActivity extends Activity {
         LinearLayout tools = Ui.card(this);
         tools.addView(Ui.title(this, "الأدوات"));
         Object[][] tl = {
-                {"📿 المسبحة", TasbihActivity.class}, {"🧎 عدّاد الركعات", RakaActivity.class}, {"✅ فرائضي والقضاء", FaraidActivity.class},
-                {"💬 أذكاري", AdhkarActivity.class}, {"🕊 ذكرى الأحباب", AhibbaActivity.class}, {"🚶 رفيق المشّاية", MashaActivity.class},
-                {"🕋 الطواف والسعي", TawafActivity.class}, {"🌙 إمساكية رمضان", ImsakiyaActivity.class}, {"🧭 القبلة", QiblaActivity.class}};
+                {"📿", "المسبحة", TasbihActivity.class}, {"🧎", "عدّاد الركعات", RakaActivity.class}, {"✅", "فرائضي والقضاء", FaraidActivity.class},
+                {"💬", "أذكاري", AdhkarActivity.class}, {"🕊", "ذكرى الأحباب", AhibbaActivity.class}, {"🚶", "رفيق المشّاية", MashaActivity.class},
+                {"🕋", "الطواف والسعي", TawafActivity.class}, {"🌙", "إمساكية رمضان", ImsakiyaActivity.class}, {"🧭", "القبلة", QiblaActivity.class}};
         for (int r = 0; r < tl.length; r += 3) {
             LinearLayout row = Ui.hbox(this);
             for (int k = r; k < Math.min(r + 3, tl.length); k++) {
-                final Class<?> cls = (Class<?>) tl[k][1];
-                row.addView(Ui.button(this, (String) tl[k][0], v -> startActivity(new Intent(this, cls))), Ui.weight(1));
+                final Class<?> cls = (Class<?>) tl[k][2];
+                row.addView(Ui.tile(this, (String) tl[k][0], (String) tl[k][1], v -> startActivity(new Intent(this, cls))), Ui.tileLp(this, 92));
             }
             tools.addView(row);
         }
@@ -357,6 +356,69 @@ public class MainActivity extends Activity {
         box.addView(btns);
         String np = PlayerService.nowPlaying;
         if (np != null) box.addView(Ui.text(this, "يعمل الآن: " + np, 14, true, Ui.GOLD));
+    }
+
+    // ---------------------------------------------------------------- تعديل الدقائق: الاسم — الوقت — [−] الرقم [+]
+    private static final int OFFSET_LIMIT = 60;
+    private final Runnable reschedule = () -> { Scheduler.scheduleNext(this); PrayerWidget.updateAll(this); Notify.refreshOngoing(this); };
+
+    private View offsetRow(Config c, int k, int baseMin) {
+        LinearLayout r = Ui.hbox(this);
+        r.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        TextView name = Ui.text(this, PrayerCalc.NAMES[k], 16, false, Ui.INK);
+        r.addView(name, Ui.weight(1));
+        TextView time = Ui.text(this, "", 16, true, Ui.GREEN);
+        time.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 10), 0);
+        r.addView(time);
+        TextView minus = roundButton("−");
+        TextView num = Ui.text(this, "", 16, true, Ui.INK);
+        num.setGravity(Gravity.CENTER);
+        TextView plus = roundButton("+");
+        int sz = Ui.dp(this, 40);
+        r.addView(minus, new LinearLayout.LayoutParams(sz, sz));
+        r.addView(num, new LinearLayout.LayoutParams(Ui.dp(this, 46), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(plus, new LinearLayout.LayoutParams(sz, sz));
+
+        Runnable show = () -> {
+            int o = c.offsets[k];
+            num.setText(o > 0 ? "+" + o : String.valueOf(o));
+            time.setText(Ui.hm(baseMin + o, c.use24h));
+            minus.setAlpha(o <= -OFFSET_LIMIT ? 0.35f : 1f);
+            plus.setAlpha(o >= OFFSET_LIMIT ? 0.35f : 1f);
+        };
+        java.util.function.IntConsumer setTo = v -> {
+            int nv = Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, v));
+            if (nv == c.offsets[k]) { show.run(); return; }
+            c.offsets[k] = nv;
+            Store.save(this);           // حفظ دون إعادة رسم الصفحة: لا تقفز إلى الأعلى
+            show.run();
+            h.removeCallbacks(reschedule);
+            h.postDelayed(reschedule, 800);
+        };
+        minus.setOnClickListener(v -> setTo.accept(c.offsets[k] - 1));
+        plus.setOnClickListener(v -> setTo.accept(c.offsets[k] + 1));
+        num.setOnLongClickListener(v -> {
+            Ui.input(this, "تعديل " + PrayerCalc.NAMES[k] + " بالدقائق (من −60 إلى +60، السالب يقدّم)", String.valueOf(c.offsets[k]), true, s2 -> {
+                try { setTo.accept((int) Math.round(Double.parseDouble(s2.trim().replace('−', '-')))); }
+                catch (Exception e) { Toast.makeText(this, "اكتب رقماً صحيحاً", Toast.LENGTH_SHORT).show(); }
+            });
+            return true;
+        });
+        show.run();
+        return r;
+    }
+
+    private TextView roundButton(String label) {
+        TextView b = Ui.text(this, label, 20, false, Ui.INK);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(Color.TRANSPARENT);
+        g.setStroke(Ui.dp(this, 1), Ui.night ? Color.parseColor("#3A4A42") : Color.parseColor("#C9C3B4"));
+        b.setBackground(g);
+        b.setClickable(true);
+        return b;
     }
 
     /** رقم الجزء لآية معيّنة */
@@ -833,6 +895,15 @@ public class MainActivity extends Activity {
                     } catch (Exception e) { Toast.makeText(this, "صيغة غير صحيحة", Toast.LENGTH_LONG).show(); }
                 })));
         loc.addView(Ui.button(this, "تحديد الموقع تلقائياً (GPS)", v -> locate()));
+        loc.addView(Ui.toggle(this, "تحديث الموقع تلقائياً عند فتح التطبيق", autoLocOn(this), on -> {
+            Store.state(this).edit().putBoolean("autoLoc", on).putLong("autoLocAt", 0).apply();
+            if (on) {
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) locate();
+                else autoLocate();
+            }
+        }));
+        loc.addView(Ui.text(this, "عند فتح التطبيق يتحقق من موقعك بصمت، ويحدّث المواقيت إذا انتقلت أكثر من 3 كم (مفيد في السفر). "
+                + "لجهاز الجامع الثابت يمكنك إطفاؤه ليبقى الموقع المحفوظ كما هو.", 12, false, Ui.MUTED));
         box.addView(loc);
 
         LinearLayout look = Ui.card(this);
@@ -924,14 +995,12 @@ public class MainActivity extends Activity {
         calc.addView(Ui.row(this, "العصر", c.asrFactor == 2 ? "ظل المثلين (الحنفي)" : "ظل المثل (الجعفري والجمهور)", v ->
                 Ui.choose(this, "حساب العصر", new String[]{"ظل المثل — الجعفري والجمهور", "ظل المثلين — الحنفي"},
                         c.asrFactor == 2 ? 1 : 0, w -> { c.asrFactor = w == 1 ? 2 : 1; save(); })));
-        calc.addView(Ui.text(this, "تعديل احتياطي بالدقائق لكل وقت (للمطابقة مع تقويم المرجع المعتمد في مدينتك):", 13, false, Ui.MUTED));
+        calc.addView(Ui.text(this, "تعديل أوقات الأذان بالدقائق (+ يؤخّر، − يقدّم) للمطابقة مع تقويم المرجع المعتمد في مدينتك. "
+                + "اضغط مطولاً على الرقم لكتابته مباشرة:", 13, false, Ui.MUTED));
+        int[] base = Store.planner(this).dayTimes(LocalDate.now());
         for (int k = 0; k < PrayerCalc.COUNT; k++) {
             if (k == PrayerCalc.SUNSET) continue;
-            final int kk = k;
-            calc.addView(Ui.row(this, PrayerCalc.NAMES[k], (c.offsets[k] >= 0 ? "+" : "") + c.offsets[k] + " د", v ->
-                    Ui.input(this, "تعديل " + PrayerCalc.NAMES[kk] + " بالدقائق (سالب للتقديم)", String.valueOf(c.offsets[kk]), true, s -> {
-                        try { c.offsets[kk] = Integer.parseInt(s); save(); } catch (Exception ignored) { }
-                    })));
+            calc.addView(offsetRow(c, k, base[k] - c.offsets[k]));
         }
         calc.addView(Ui.toggle(this, "نظام 24 ساعة", h24, on -> { c.use24h = on; save(); }));
         box.addView(calc);
@@ -1031,19 +1100,18 @@ public class MainActivity extends Activity {
         about.addView(Ui.title(this, "عن التطبيق"));
         about.addView(Ui.text(this, "المأذنة الجعفرية — الإصدار " + ver, 15, true, Ui.GREEN));
         about.addView(Ui.text(this, "تطبيق مجاني بلا إعلانات، صدقة جارية لخدمة المساجد والحسينيات.", 13, false, Ui.MUTED));
-        about.addView(Ui.text(this, "تصميم وبرمجة: " + DESIGNER, 15, true, Color.BLACK));
         about.addView(Ui.text(this, "للملاحظات والاقتراحات والإبلاغ عن الأخطاء تواصل معنا:", 13, false, Ui.MUTED));
         final String verF = ver;
         LinearLayout cr = Ui.hbox(this);
         cr.addView(Ui.button(this, "✉ البريد", v -> {
             Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + CONTACT_EMAIL))
                     .putExtra(Intent.EXTRA_SUBJECT, "المأذنة الجعفرية " + verF);
-            try { startActivity(i); } catch (Exception e) { Ui.info(this, "البريد", CONTACT_EMAIL); }
+            try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "لا يوجد تطبيق بريد في هذا الهاتف", Toast.LENGTH_LONG).show(); }
         }), Ui.weight(1));
-        cr.addView(Ui.button(this, "واتساب", v -> {
+        cr.addView(Ui.button(this, "💬 واتساب", v -> {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + CONTACT_WHATSAPP
                     + "?text=" + Uri.encode("السلام عليكم، بخصوص تطبيق المأذنة الجعفرية " + verF + ": ")));
-            try { startActivity(i); } catch (Exception e) { Ui.info(this, "واتساب", "+" + CONTACT_WHATSAPP); }
+            try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "تعذّر فتح واتساب", Toast.LENGTH_LONG).show(); }
         }), Ui.weight(1));
         about.addView(cr);
         LinearLayout sr = Ui.hbox(this);
@@ -1058,11 +1126,9 @@ public class MainActivity extends Activity {
             catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()))); }
         }), Ui.weight(1));
         about.addView(sr);
-        about.addView(Ui.text(this, CONTACT_EMAIL + "\nواتساب: +" + CONTACT_WHATSAPP, 12, false, Ui.MUTED));
         box.addView(about);
     }
 
-    static final String DESIGNER = "المهندس الاستشاري حيدر صاحب الكواز";
     static final String CONTACT_EMAIL = "hayderalkwaz12122002@gmail.com";
     static final String CONTACT_WHATSAPP = "9647706010761";
 
@@ -1075,6 +1141,81 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("MissingPermission")
+    // ---------------------------------------------------------------- تحديث الموقع تلقائياً
+    /** المسافة التي يُعدّ بعدها الهاتف قد انتقل إلى مكان آخر */
+    private static final double AUTO_KM = 3.0;
+
+    static boolean autoLocOn(android.content.Context c) { return Store.state(c).getBoolean("autoLoc", true); }
+
+    /**
+     * عند فتح التطبيق: يقرأ الموقع بصمت (دون طلب إذن ودون رسائل) إن كان الإذن ممنوحاً،
+     * ولا يغيّر شيئاً إلا إذا ابتعد الهاتف أكثر من 3 كم عن الموقع المحفوظ.
+     */
+    private void autoLocate() {
+        if (!autoLocOn(this) || setupMode) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        long last = Store.state(this).getLong("autoLocAt", 0);
+        if (System.currentTimeMillis() - last < 15 * 60_000L) return;
+        Store.state(this).edit().putLong("autoLocAt", System.currentTimeMillis()).apply();
+        LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (lm == null) return;
+        Location best = null;
+        try {
+            for (String p : lm.getProviders(true)) {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            }
+        } catch (SecurityException ignored) { }
+        if (best != null && System.currentTimeMillis() - best.getTime() < 30 * 60_000L) { autoApply(best); return; }
+        String prov = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER
+                : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null);
+        if (prov == null) return; // خدمة الموقع مغلقة: لا إزعاج
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                lm.getCurrentLocation(prov, null, getMainExecutor(), l -> { if (l != null) autoApply(l); });
+            } else {
+                lm.requestSingleUpdate(prov, new android.location.LocationListener() {
+                    @Override public void onLocationChanged(Location l) { autoApply(l); }
+                    @Override public void onStatusChanged(String p, int st, Bundle e) { }
+                    @Override public void onProviderEnabled(String p) { }
+                    @Override public void onProviderDisabled(String p) { }
+                }, Looper.getMainLooper());
+            }
+        } catch (SecurityException ignored) { }
+    }
+
+    private void autoApply(Location l) {
+        Config c = cfg();
+        double km = iq.jafari.mathana.core.Qibla.distanceKm(c.lat, c.lng, l.getLatitude(), l.getLongitude());
+        if (km < AUTO_KM) return;
+        if (l.hasAccuracy() && l.getAccuracy() > 5000) return; // موقع غير دقيق: لا نغيّر المواقيت به
+        final double la = l.getLatitude(), lo = l.getLongitude();
+        c.lat = la; c.lng = lo;
+        c.city = "موقعي الحالي";
+        Store.save(this);
+        Scheduler.scheduleNext(this);
+        PrayerWidget.updateAll(this);
+        Notify.refreshOngoing(this);
+        render();
+        new Thread(() -> {
+            String name = null;
+            try {
+                android.location.Geocoder g = new android.location.Geocoder(this, new Locale("ar"));
+                @SuppressWarnings("deprecation")
+                List<android.location.Address> a = g.getFromLocation(la, lo, 1);
+                if (a != null && !a.isEmpty()) {
+                    android.location.Address ad = a.get(0);
+                    name = ad.getLocality() != null ? ad.getLocality() : (ad.getSubAdminArea() != null ? ad.getSubAdminArea() : ad.getAdminArea());
+                }
+            } catch (Exception ignored) { }
+            final String n = name;
+            runOnUiThread(() -> {
+                if (n != null && !n.isEmpty() && cfg().lat == la) { cfg().city = n; Store.save(this); render(); }
+                Toast.makeText(this, "📍 تم تحديث الموقع تلقائياً إلى " + cfg().city + " — وأُعيد حساب المواقيت", Toast.LENGTH_LONG).show();
+            });
+        }).start();
+    }
+
     private void locate() {
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_PERM_LOC);

@@ -144,11 +144,58 @@ final class Ui {
         return l;
     }
 
+    /** خلفية موحّدة للأزرار والخلايا: حواف منحنية، ولون يناسب الفاتح والمظلم، وأثر لمس */
+    static android.graphics.drawable.Drawable softBg(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setColor(night ? Color.parseColor("#1F2B26") : Color.parseColor("#EEF4F0"));
+        g.setStroke(dp(c, 1), night ? Color.parseColor("#2E3D36") : Color.parseColor("#D3E3D9"));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setCornerRadius(dp(c, radiusDp));
+        mask.setColor(Color.WHITE);
+        int ripple = night ? Color.argb(50, 255, 255, 255) : Color.argb(40, 15, 81, 50);
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(ripple), g, mask);
+    }
+
+    /** خلية أداة: رمز في الأعلى واسم تحته، بارتفاع ثابت وحواف منحنية */
+    static LinearLayout tile(Context c, String icon, String label, View.OnClickListener l) {
+        LinearLayout t = vbox(c);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(softBg(c, 16));
+        int p = dp(c, 6);
+        t.setPadding(p, p, p, p);
+        TextView ic = text(c, icon, 24, false, INK);
+        ic.setGravity(Gravity.CENTER);
+        TextView lb = text(c, label, 13, true, INK);
+        lb.setGravity(Gravity.CENTER);
+        lb.setMaxLines(2);
+        lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(ic);
+        t.addView(lb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** مواصفات خلية في صف: عرض متساوٍ وارتفاع ثابت وهامش */
+    static LinearLayout.LayoutParams tileLp(Context c, float heightDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, heightDp), 1);
+        int m = dp(c, 4);
+        lp.setMargins(m, m, m, m);
+        return lp;
+    }
+
     static Button button(Context c, String s, View.OnClickListener l) {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(14 * scale);
+        b.setBackground(softBg(c, 12));
+        b.setTextColor(INK);
+        b.setStateListAnimator(null);
+        b.setMinHeight(dp(c, 44));
+        b.setPadding(dp(c, 10), dp(c, 6), dp(c, 10), dp(c, 6));
         b.setOnClickListener(l);
         return b;
     }
@@ -156,15 +203,21 @@ final class Ui {
     static Button primary(Context c, String s, View.OnClickListener l) {
         Button b = button(c, s, l);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(GREEN);
-        g.setCornerRadius(dp(c, 10));
-        b.setBackground(g);
+        g.setColor(Color.parseColor("#0F5132"));
+        g.setCornerRadius(dp(c, 12));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setCornerRadius(dp(c, 12));
+        mask.setColor(Color.WHITE);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), g, mask));
         b.setTextColor(Color.WHITE);
         return b;
     }
 
     static LinearLayout.LayoutParams weight(float w) {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w);
+        lp.setMargins(3, 3, 3, 3);
+        return lp;
     }
 
     /** صف «عنوان : قيمة» قابل للنقر */
