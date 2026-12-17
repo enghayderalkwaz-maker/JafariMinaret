@@ -50,6 +50,10 @@ jobs:
           DEFAULT_ADHAN_ID: ''
         run: python3 tools/fetch_default_adhan.py
 
+      - name: Bundle reading fonts (SIL OFL)
+        continue-on-error: true
+        run: python3 tools/fetch_fonts.py
+
       - name: Build release APK and AAB
         run: gradle --no-daemon assembleRelease bundleRelease
 

@@ -7,4 +7,11 @@
         <item name="android:windowBackground">#F4F1EA</item>
         <item name="android:statusBarColor">#0B3D26</item>
     </style>
+    <style name="Translucent" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

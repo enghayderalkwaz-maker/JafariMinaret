@@ -61,6 +61,17 @@ public class ReaderActivity extends Activity {
 
     private SharedPreferences prefs() { return getSharedPreferences("reader", MODE_PRIVATE); }
 
+    // خط القراءة المختار
+    private Typeface tf = Typeface.DEFAULT, tfBold = Typeface.DEFAULT_BOLD;
+    private float lineSp = 1.35f;
+    private String fontKind() { return surah > 0 ? "q" : "d"; }
+    private void loadFont() {
+        Fonts.F f = Fonts.current(this, fontKind());
+        tf = Fonts.typeface(this, f);
+        tfBold = Typeface.create(tf, Typeface.BOLD);
+        lineSp = f.spacing;
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -71,6 +82,7 @@ public class ReaderActivity extends Activity {
         surah = getIntent().getIntExtra("surah", 0);
         String id = getIntent().getStringExtra("id");
         ref = surah > 0 ? "Q:" + surah : "D:" + id;
+        loadFont();
         title = "";
 
         LinearLayout root = Ui.vbox(this);
@@ -78,9 +90,10 @@ public class ReaderActivity extends Activity {
         root.addView(top);
         LinearLayout bar = Ui.hbox(this);
         bar.setBackgroundColor(Color.parseColor("#E7F1EC"));
-        bar.addView(Ui.button(this, "🔊 الصوت", v -> audioPanel()), Ui.weight(1.4f));
+        bar.addView(Ui.button(this, "🔊 الصوت", v -> audioPanel()), Ui.weight(1.3f));
         bar.addView(Ui.button(this, "أ−", v -> setSize(size - 2)), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "أ+", v -> setSize(size + 2)), Ui.weight(0.7f));
+        bar.addView(Ui.button(this, "خط", v -> Fonts.choose(this, fontKind(), () -> { loadFont(); adapter.notifyDataSetChanged(); })), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "🌙", v -> { night = !night; prefs().edit().putBoolean("night", night).apply(); applyTheme(); }), Ui.weight(0.7f));
         bar.addView(Ui.button(this, "⋯", v -> moreMenu()), Ui.weight(0.6f));
         root.addView(bar);
@@ -216,13 +229,14 @@ public class ReaderActivity extends Activity {
         if (b.type == 'S') return surahFrame(b.text);
         TextView t = new TextView(this);
         t.setText(b.text);
+        t.setTypeface(tf);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         int p = Ui.dp(this, 16);
         int fg = night ? Color.parseColor("#EDE6D6") : Color.parseColor("#1B1B1B");
         switch (b.type) {
             case 'h':
                 t.setTextSize(size * 0.8f);
-                t.setTypeface(Typeface.DEFAULT_BOLD);
+                t.setTypeface(tfBold);
                 t.setTextColor(night ? Color.parseColor("#D4A72C") : Ui.GREEN);
                 t.setGravity(Gravity.CENTER);
                 t.setPadding(p, Ui.dp(this, 18), p, Ui.dp(this, 6));
@@ -244,7 +258,7 @@ public class ReaderActivity extends Activity {
                 t.setTextSize(size);
                 t.setTextColor(fg);
                 t.setGravity(Gravity.CENTER);
-                t.setLineSpacing(0, 1.35f);
+                t.setLineSpacing(0, lineSp);
                 t.setPadding(p, Ui.dp(this, 7), p, Ui.dp(this, 7));
                 if (b.ayah > 0) {
                     if (selecting && selected.contains(b.ayah))
@@ -295,7 +309,7 @@ public class ReaderActivity extends Activity {
         t.setBackground(g2);
         t.setText("❁  " + name + "  ❁");
         t.setTextSize(size * 0.85f);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(tfBold);
         t.setTextColor(green);
         t.setGravity(Gravity.CENTER);
         t.setPadding(q, Ui.dp(this, 10), q, Ui.dp(this, 10));
@@ -332,6 +346,7 @@ public class ReaderActivity extends Activity {
         card.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 12));
         card.addView(Ui.text(this, surahName + "، الآية " + toArabicDigits(n), 14, false, Ui.MUTED));
         TextView at = Ui.text(this, text + " ﴿" + toArabicDigits(n) + "﴾", Math.min(22, size), false, Color.BLACK);
+        at.setTypeface(tf);
         at.setLineSpacing(0, 1.3f);
         at.setMaxLines(6);
         at.setEllipsize(android.text.TextUtils.TruncateAt.END);

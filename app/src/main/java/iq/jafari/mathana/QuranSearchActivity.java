@@ -124,7 +124,9 @@ public class QuranSearchActivity extends BaseScreen {
                 String ay = Content.surahAyat(this, h[0])[h[1] - 1];
                 LinearLayout c = Ui.card(this);
                 c.addView(Ui.text(this, "سورة " + ss.get(h[0] - 1).name + " — الآية " + h[1], 13, true, Ui.GREEN));
-                c.addView(Ui.text(this, ay, 17, false, Ui.INK));
+                TextView at = Ui.text(this, ay, 19, false, Ui.INK);
+                at.setTypeface(Fonts.typeface(this, "q"));
+                c.addView(at);
                 c.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", h[0]).putExtra("ayah", h[1])));
                 results.addView(c);
             }

@@ -25,7 +25,7 @@ public class SectionActivity extends Activity {
     public static final String QURAN = "quran", MUEZZINS = "muezzins";
 
     private static final class Row {
-        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local; boolean bookmarks; Class<?> screen;
+        String title, sub, id; int surah; Content.CatalogEntry entry; AudioItem local; boolean bookmarks; Class<?> screen; int importCat = -1;
     }
 
     private final List<Row> all = new ArrayList<>();
@@ -120,6 +120,11 @@ public class SectionActivity extends Activity {
                         rows.add(r);
                     }
                 } else if (MUEZZINS.equals(cat)) {
+                    Row imp = new Row();
+                    imp.importCat = 0;
+                    imp.title = "📂 إضافة مؤذن من ملف في هاتفك";
+                    imp.sub = "اختر ملف الأذان (mp3 أو غيره) من ذاكرة الهاتف أو الواتساب أو التنزيلات";
+                    rows.add(imp);
                     for (AudioItem a : Store.get(this).library) {
                         if (a.category != 0) continue;
                         Row r = new Row(); r.local = a; r.title = a.title; r.sub = "✓ محفوظ في الهاتف · " + Ui.dur(a.durationMs);
@@ -133,6 +138,12 @@ public class SectionActivity extends Activity {
                         rows.add(r);
                     }
                 } else {
+                    Row imp = new Row();
+                    String ttl = getIntent().getStringExtra("title");
+                    imp.importCat = ttl != null && ttl.contains("زيار") ? 3 : 2;
+                    imp.title = "📂 إضافة ملف صوتي من هاتفك";
+                    imp.sub = "يُحفظ في المكتبة ويُستعمل في البرامج. لربط صوت بدعاء معيّن افتح الدعاء ثم «🔊 الصوت».";
+                    rows.add(imp);
                     for (Content.Item it : Content.items(this)) {
                         if (!it.cat.equals(cat)) continue;
                         Row r = new Row();
@@ -151,8 +162,8 @@ public class SectionActivity extends Activity {
                 all.addAll(rows);
                 filter("");
                 if (ferr != null) Ui.info(this, "خطأ", ferr);
-                if (MUEZZINS.equals(cat) && rows.isEmpty())
-                    Ui.info(this, "المؤذنون", "لا يوجد مؤذنون في القائمة بعد.\n\nأضف أصوات المؤذنين من «المكتبة ← ملفاتي ← استيراد» بفئة «مؤذن»، "
+                if (MUEZZINS.equals(cat) && rows.size() <= 1)
+                    Ui.info(this, "المؤذنون", "لا يوجد مؤذنون في القائمة بعد.\n\nاضغط «📂 إضافة مؤذن من ملف في هاتفك» أعلى القائمة، "
                             + "أو يضيف مسؤول التطبيق روابطها في ملف catalog.json على GitHub فتظهر هنا للتنزيل.");
             });
         }).start();
@@ -180,6 +191,7 @@ public class SectionActivity extends Activity {
     private void open(Row r) {
         if (r.bookmarks) { showBookmarks(); return; }
         if (r.screen != null) { startActivity(new Intent(this, r.screen)); return; }
+        if (r.importCat >= 0) { ImportAudioActivity.start(this, r.importCat, it -> load()); return; }
         if (r.surah > 0) {
             startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", r.surah));
         } else if (r.id != null) {

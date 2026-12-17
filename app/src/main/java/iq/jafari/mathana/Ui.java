@@ -162,25 +162,47 @@ final class Ui {
         LinearLayout t = vbox(c);
         t.setGravity(Gravity.CENTER);
         t.setBackground(softBg(c, 16));
-        int p = dp(c, 6);
-        t.setPadding(p, p, p, p);
-        TextView ic = text(c, icon, 24, false, INK);
+        int p = dp(c, 4);
+        t.setPadding(p, dp(c, 6), p, dp(c, 4));
+        TextView ic = text(c, icon, 22, false, INK);
         ic.setGravity(Gravity.CENTER);
+        ic.setIncludeFontPadding(false);
+        // الاسم: سطران كحدّ أقصى، ويصغر الخط تلقائياً ليظهر الاسم كاملاً داخل الخلية
         TextView lb = text(c, label, 13, true, INK);
         lb.setGravity(Gravity.CENTER);
         lb.setMaxLines(2);
-        lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        lb.setIncludeFontPadding(false);
+        lb.setLineSpacing(0, 0.95f);
+        int max = Math.max(10, Math.round(13 * scale));
+        lb.setAutoSizeTextTypeUniformWithConfiguration(8, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         t.addView(ic);
-        t.addView(lb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        lp.setMargins(0, dp(c, 3), 0, 0);
+        t.addView(lb, lp);
         t.setClickable(true);
         t.setFocusable(true);
         t.setOnClickListener(l);
         return t;
     }
 
+    /** زر دائري صغير (− / +) */
+    static TextView round(Context c, String label) {
+        TextView b = text(c, label, 20, false, INK);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(Color.TRANSPARENT);
+        g.setStroke(dp(c, 1), night ? Color.parseColor("#3A4A42") : Color.parseColor("#C9C3B4"));
+        b.setBackground(g);
+        b.setClickable(true);
+        return b;
+    }
+
     /** مواصفات خلية في صف: عرض متساوٍ وارتفاع ثابت وهامش */
     static LinearLayout.LayoutParams tileLp(Context c, float heightDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, heightDp), 1);
+        // يكبر ارتفاع الخلية مع حجم الخط المختار حتى لا تُقصّ الأسماء
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, heightDp * Math.max(1f, scale)), 1);
         int m = dp(c, 4);
         lp.setMargins(m, m, m, m);
         return lp;
@@ -374,17 +396,42 @@ final class Ui {
         List<AudioItem> l = new java.util.ArrayList<>();
         for (AudioItem a : cfg.library) if (a.category == preferredCat) l.add(a);
         for (AudioItem a : cfg.library) if (a.category != preferredCat) l.add(a);
-        if (l.isEmpty()) {
-            info(c, title, "المكتبة فارغة. أضف الملفات أولاً من تبويب «المكتبة».");
-            return;
-        }
-        String[] names = new String[l.size()];
-        for (int i = 0; i < names.length; i++) {
+        // أول خيارين: إضافة ملف جديد من الهاتف أو من رابط، ثم ملفات المكتبة
+        final int extra = c instanceof Activity ? 2 : 1;
+        String[] names = new String[l.size() + extra];
+        names[0] = "📂 إضافة ملف صوتي من الهاتف…";
+        if (extra == 2) names[1] = "🔗 تنزيل ملف من رابط مباشر…";
+        for (int i = 0; i < l.size(); i++) {
             AudioItem a = l.get(i);
-            names[i] = a.title + "  (" + AudioItem.CATEGORIES[a.category] + " · " + dur(a.durationMs) + ")";
+            names[i + extra] = a.title + "  (" + AudioItem.CATEGORIES[a.category] + " · " + dur(a.durationMs) + ")";
         }
         new AlertDialog.Builder(c).setTitle(title)
-                .setItems(names, (d, w) -> cb.accept(l.get(w)))
+                .setItems(names, (d, w) -> {
+                    if (w == 0) ImportAudioActivity.start(c, preferredCat, cb);
+                    else if (w == 1 && extra == 2) linkDialog((Activity) c, preferredCat, cb);
+                    else cb.accept(l.get(w - extra));
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    /** تنزيل ملف صوتي من رابط مباشر وإضافته إلى المكتبة */
+    static void linkDialog(Activity a, int cat, Consumer<AudioItem> cb) {
+        LinearLayout f = vbox(a);
+        int p = dp(a, 20);
+        f.setPadding(p, dp(a, 8), p, 0);
+        android.widget.EditText name = new android.widget.EditText(a);
+        name.setHint("الاسم (مثال: أذان — باسم الكربلائي)");
+        android.widget.EditText url = new android.widget.EditText(a);
+        url.setHint("رابط مباشر لملف mp3");
+        url.setTextDirection(View.TEXT_DIRECTION_LTR);
+        f.addView(name);
+        f.addView(url);
+        new AlertDialog.Builder(a).setTitle("تنزيل ملف صوتي").setView(f)
+                .setPositiveButton("تنزيل", (d, w) -> {
+                    String u = url.getText().toString().trim();
+                    if (!u.startsWith("http")) { android.widget.Toast.makeText(a, "الرابط غير صالح", android.widget.Toast.LENGTH_LONG).show(); return; }
+                    Media.download(a, u, name.getText().toString().trim(), Math.max(0, cat), "", cb);
+                })
                 .setNegativeButton("إلغاء", null).show();
     }
 

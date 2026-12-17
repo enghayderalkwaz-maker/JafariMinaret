@@ -71,6 +71,13 @@ public class NaeiActivity extends Activity {
         box.removeAllViews();
         Config c = Store.get(this);
 
+        // ---------------- التصاميم
+        LinearLayout ds = Ui.card(this);
+        ds.addView(Ui.title(this, "🎨 تصميم بطاقات النعي ودعوات مجالس العزاء"));
+        ds.addView(Ui.text(this, "عدة قوالب حديثة، نصوص حرّة بأحجام تختارها لكل سطر، وصور المتوفى والقرّاء والرواديد.", 13, false, Ui.MUTED));
+        ds.addView(Ui.primary(this, "فتح التصاميم (" + Poster.all(this).size() + ")", v -> startActivity(new android.content.Intent(this, PosterListActivity.class))));
+        box.addView(ds);
+
         // ---------------- النموذج
         LinearLayout f = Ui.card(this);
         f.addView(Ui.title(this, form.programs.isEmpty() && !exists(form) ? "نعي جديد" : "تعديل النعي"));
@@ -152,6 +159,12 @@ public class NaeiActivity extends Activity {
         btns.addView(gap, new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
         btns.addView(Ui.button(this, "مشاركة صورة", v -> share(form)), Ui.weight(1));
         box.addView(btns);
+        box.addView(Ui.button(this, "🎨 تصميم بطاقة لهذا النعي (قوالب وصور)", v -> {
+            if (form.name.trim().isEmpty()) { Toast.makeText(this, "اكتب اسم المتوفى أولاً", Toast.LENGTH_LONG).show(); return; }
+            Poster pst = Poster.naei(form.female, form.name, form.place, form.when, form.daysText(), MosqueTvActivity.mosqueName(this));
+            Poster.save(this, pst);
+            PosterActivity.open(this, pst.id);
+        }));
         if (exists(form)) box.addView(Ui.button(this, "نعي جديد (تفريغ النموذج)", v -> { form = new Naei(); render(); }));
 
         // ---------------- القائمة

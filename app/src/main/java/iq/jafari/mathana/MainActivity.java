@@ -418,18 +418,7 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private TextView roundButton(String label) {
-        TextView b = Ui.text(this, label, 20, false, Ui.INK);
-        b.setGravity(Gravity.CENTER);
-        b.setIncludeFontPadding(false);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(Color.TRANSPARENT);
-        g.setStroke(Ui.dp(this, 1), Ui.night ? Color.parseColor("#3A4A42") : Color.parseColor("#C9C3B4"));
-        b.setBackground(g);
-        b.setClickable(true);
-        return b;
-    }
+    private TextView roundButton(String label) { return Ui.round(this, label); }
 
     /** رقم الجزء لآية معيّنة */
     static int juzOf(int surah, int ayah) {
@@ -929,6 +918,8 @@ public class MainActivity extends Activity {
             Store.state(this).edit().putInt("font", w).apply();
             recreate();
         })));
+        look.addView(Ui.row(this, "خط القرآن الكريم", Fonts.current(this, "q").label, v -> Fonts.choose(this, "q", this::render)));
+        look.addView(Ui.row(this, "خط الأدعية والزيارات", Fonts.current(this, "d").label, v -> Fonts.choose(this, "d", this::render)));
         look.addView(Ui.row(this, "إدارة التنزيلات", "المساحة والحذف", v -> startActivity(new Intent(this, DownloadsActivity.class))));
         box.addView(look);
 
@@ -1028,6 +1019,8 @@ public class MainActivity extends Activity {
             ad.addView(Ui.row(this, "      المؤذن", a == null ? "اختر…" : a.title, v ->
                     Ui.pickAudio(this, c, "صوت أذان " + PrayerCalc.NAMES[kk], 0, it -> { c.adhanAudio[kk] = it.id; save(); })));
         }
+        ad.addView(Ui.button(this, "📂 إضافة مؤذن من ملف في هاتفي (لكل الأوقات)", v ->
+                ImportAudioActivity.start(this, 0, it -> { for (int k : PrayerCalc.ADHAN_PRAYERS) c.adhanAudio[k] = it.id; save(); })));
         ad.addView(Ui.button(this, "استخدام مؤذن واحد لكل الأوقات", v ->
                 Ui.pickAudio(this, c, "المؤذن", 0, it -> { for (int k : PrayerCalc.ADHAN_PRAYERS) c.adhanAudio[k] = it.id; save(); })));
         ad.addView(Ui.row(this, "هامش الأمان حول الأذان", c.guardMin + " دقيقة", v ->
