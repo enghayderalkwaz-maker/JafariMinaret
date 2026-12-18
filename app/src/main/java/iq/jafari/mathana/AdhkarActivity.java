@@ -69,6 +69,7 @@ public class AdhkarActivity extends BaseScreen {
             card.addView(r);
             box.addView(card);
         }
+        box.addView(Feedback.row(this, "adhkar", this::refresh));
         box.addView(Ui.text(this, "يُصفَّر العدّ تلقائياً كل يوم جديد.", 12, false, Ui.MUTED));
     }
 
@@ -85,8 +86,7 @@ public class AdhkarActivity extends BaseScreen {
         Runnable show = () -> big.setText(ar(o.optInt("n")) + "\nمن " + ar(o.optInt("g", 100)));
         big.setOnClickListener(x -> {
             try { o.put("n", o.optInt("n") + 1); } catch (Exception ignored) { }
-            big.performHapticFeedback(o.optInt("n") % 33 == 0 || o.optInt("n") == o.optInt("g", 100)
-                    ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
+            Feedback.tap(this, "adhkar", o.optInt("n") % 33 == 0 || o.optInt("n") == o.optInt("g", 100));
             save();
             show.run();
         });

@@ -296,8 +296,19 @@ public class PosterActivity extends Activity {
         tx.addView(role);
         tx.addView(name);
         c.addView(tx, Ui.weight(1));
-        c.addView(Ui.button(this, "🖼", v -> { pendingGuest = i; pickImage(REQ_GUEST); }));
-        c.addView(Ui.button(this, "✕", v -> Ui.confirm(this, "حذف «" + g.name + "»؟", () -> { Poster.deleteFile(g.photo); po.guests.remove(i); render(); })));
+        // الأزرار في سطر مستقل تحت الاسم حتى لا يضيق حقل الاسم
+        LinearLayout outer = Ui.vbox(this);
+        outer.setBackground(Ui.softBg(this, 12));
+        c.setBackground(null);
+        c.setPadding(0, 0, 0, 0);
+        outer.setPadding(p, p, p, p);
+        outer.addView(c, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout btns = Ui.hbox(this);
+        btns.setPadding(0, Ui.dp(this, 8), 0, 0);
+        btns.addView(Ui.button(this, g.photo.isEmpty() ? "🖼 إضافة صورة" : "🖼 تغيير الصورة", v -> { pendingGuest = i; pickImage(REQ_GUEST); }), Ui.weight(1));
+        btns.addView(Ui.button(this, "✕ حذف", v -> Ui.confirm(this, "حذف «" + g.name + "»؟", () -> { Poster.deleteFile(g.photo); po.guests.remove(i); render(); })), Ui.weight(1));
+        outer.addView(btns);
+        c = outer;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         c.setLayoutParams(lp);

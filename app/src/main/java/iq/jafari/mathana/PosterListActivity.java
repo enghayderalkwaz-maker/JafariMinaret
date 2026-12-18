@@ -20,8 +20,8 @@ public class PosterListActivity extends BaseScreen {
         n.addView(Ui.text(this, "اختر نوع البطاقة، ثم عدّل النصوص وأحجامها واختر القالب، وأضف صور القرّاء والرواديد، وشاركها صورةً.", 13, false, Ui.MUTED));
         LinearLayout r = Ui.hbox(this);
         String mn = MosqueTvActivity.mosqueName(this);
-        r.addView(Ui.primary(this, "🕊 بطاقة نعي", v -> create(Poster.naei(false, "", "", null, null, mn))), Ui.weight(1));
-        r.addView(Ui.primary(this, "🏴 دعوة مجلس عزاء", v -> create(Poster.majlis(mn))), Ui.weight(1));
+        r.addView(Ui.eq(this, Ui.primary(this, "🕊 بطاقة نعي", v -> create(Poster.naei(false, "", "", null, null, mn)))), Ui.eqLp(this, 56));
+        r.addView(Ui.eq(this, Ui.primary(this, "🏴 دعوة مجلس عزاء", v -> create(Poster.majlis(mn)))), Ui.eqLp(this, 56));
         n.addView(r);
         box.addView(n);
 

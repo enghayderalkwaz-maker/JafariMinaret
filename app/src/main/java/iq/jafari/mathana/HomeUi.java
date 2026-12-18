@@ -57,40 +57,99 @@ final class HomeUi {
         return t;
     }
 
-    /** مربع باب: أيقونة داخل مربع أبيض واسم تحته */
-    static LinearLayout tile(Context c, String iconName, String label, View.OnClickListener l) {
+    /** مربع باب: أيقونة داخل مربع وتحته اسم بحجم ثابت موحّد (سطران دائماً) */
+    static LinearLayout tile(Context c, String iconName, String label, View.OnClickListener l, boolean onCard) {
         LinearLayout t = Ui.vbox(c);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         FrameLayout box = new FrameLayout(c);
-        box.setBackground(rounded(c, Ui.CARD, 20));
-        box.setElevation(Ui.dp(c, 1.5f));
-        ImageView ic = icon(c, iconName, Ui.GREEN, 28);
-        box.addView(ic, new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.CENTER));
-        int sz = Ui.dp(c, 60 * Math.max(1f, Ui.scale * 0.95f));
+        box.setBackground(rounded(c, onCard ? (Ui.night ? Color.parseColor("#22302A") : Color.parseColor("#F1EEE6")) : Ui.CARD, 18));
+        if (!onCard) box.setElevation(Ui.dp(c, 1.5f));
+        box.addView(icon(c, iconName, Ui.GREEN, 26), new FrameLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26), Gravity.CENTER));
+        int sz = Ui.dp(c, 58);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(sz, sz);
         blp.setMargins(0, Ui.dp(c, 2), 0, Ui.dp(c, 6));
         t.addView(box, blp);
-        TextView lb = Ui.text(c, label, 15, false, Ui.INK);
-        lb.setGravity(Gravity.CENTER);
-        lb.setMaxLines(2);
-        lb.setIncludeFontPadding(false);
-        lb.setAutoSizeTextTypeUniformWithConfiguration(9, Math.max(11, Math.round(15 * Ui.scale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        t.addView(lb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 40 * Math.max(1f, Ui.scale))));
+        TextView lb = Ui.text(c, label, 14, false, Ui.INK);
+        lb.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        lb.setLines(2);
+        lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        lb.setLineSpacing(0, 1.0f);
+        t.addView(lb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        t.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 6));
         t.setClickable(true);
         t.setFocusable(true);
         t.setOnClickListener(l);
         return t;
     }
 
-    /** شبكة مربعات: 4 في الصف */
-    static void grid(Context c, LinearLayout parent, Object[][] items, int perRow) {
+    /** عدد المربعات في الصف: ٤، أو ٣ مع الخط الكبير */
+    static int perRow() { return Ui.scale >= 1.15f ? 3 : 4; }
+
+    /** شبكة مربعات متساوية */
+    static void grid(Context c, LinearLayout parent, Object[][] items, boolean onCard) {
+        int perRow = perRow();
         LinearLayout row = null;
         for (int i = 0; i < items.length; i++) {
-            if (i % perRow == 0) { row = Ui.hbox(c); row.setGravity(Gravity.TOP); parent.addView(row); }
-            row.addView(tile(c, (String) items[i][0], (String) items[i][1], (View.OnClickListener) items[i][2]), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (i % perRow == 0) {
+                row = Ui.hbox(c);
+                row.setGravity(Gravity.TOP);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rl.setMargins(0, i == 0 ? 0 : Ui.dp(c, 6), 0, 0);
+                parent.addView(row, rl);
+            }
+            row.addView(tile(c, (String) items[i][0], (String) items[i][1], (View.OnClickListener) items[i][2], onCard), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
-        if (row != null) for (int k = items.length % perRow; k > 0 && k < perRow; k++)
-            row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+        int rest = items.length % perRow;
+        if (row != null && rest != 0) for (int k = rest; k < perRow; k++) row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+    }
+
+    /** مجموعة أبواب: بطاقة مستقلة فيها عنوان المجموعة ثم المربعات، مع مسافة واضحة بين المجاميع */
+    static void group(Context c, LinearLayout parent, String title, Object[][] items) {
+        LinearLayout g = card(c);
+        g.setPadding(Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 10));
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) g.getLayoutParams();
+        lp.setMargins(Ui.dp(c, 2), 0, Ui.dp(c, 2), Ui.dp(c, 18));
+        TextView t = Ui.text(c, title, 18, true, Ui.GREEN);
+        t.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), Ui.dp(c, 6));
+        g.addView(t);
+        View ln = line(c);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(c, 1)));
+        ll.setMargins(Ui.dp(c, 8), 0, Ui.dp(c, 8), Ui.dp(c, 12));
+        g.addView(ln, ll);
+        grid(c, g, items, true);
+        parent.addView(g);
+    }
+
+    /** زر إجراء موحّد: أيقونة ونص في سطر واحد، بارتفاع ثابت، ليتساوى الزران المتجاوران */
+    static LinearLayout action(Context c, String iconName, String label, int color, View.OnClickListener l) {
+        LinearLayout b = Ui.hbox(c);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(c, Ui.CARD, 16));
+        b.setElevation(Ui.dp(c, 1.5f));
+        b.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
+        b.addView(icon(c, iconName, color, 22));
+        TextView t = Ui.text(c, label, 15, true, color);
+        t.setMaxLines(1);
+        t.setPadding(Ui.dp(c, 8), 0, 0, 0);
+        t.setAutoSizeTextTypeUniformWithConfiguration(10, Math.round(15 * Ui.scale), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        b.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(c, 26 * Math.max(1f, Ui.scale))));
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    static void actionRow(Context c, LinearLayout parent, View a, View b) {
+        LinearLayout r = Ui.hbox(c);
+        int h = Ui.dp(c, 54 * Math.max(1f, Ui.scale * 0.95f));
+        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(0, h, 1);
+        la.setMargins(Ui.dp(c, 3), 0, Ui.dp(c, 5), 0);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(0, h, 1);
+        lb.setMargins(Ui.dp(c, 5), 0, Ui.dp(c, 3), 0);
+        r.addView(a, la);
+        r.addView(b, lb);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rl.setMargins(0, Ui.dp(c, 4), 0, Ui.dp(c, 16));
+        parent.addView(r, rl);
     }
 
     /** سطر في بطاقة: أيقونة ملوّنة، عنوان وتحته وصف، وعنصر اختياري في الطرف */
@@ -163,10 +222,15 @@ final class HomeUi {
     }
 
     // ---------------------------------------------------------------- قوس الشمس
-    /** يرسم مسار الشمس من الشروق (يمين) إلى المغرب (يسار) مع نقاط الظهر والعصر وموضع الشمس الآن */
+    /**
+     * يرسم مسار الشمس من الشروق (يمين) إلى المغرب (يسار) مع نقاط الظهر والعصر وموضع الشمس الآن،
+     * ويرسم العدّ التنازلي داخل القوس بأحجام نسبية لنصف القطر فلا يتداخل شيء مهما كان حجم الشاشة أو الخط.
+     */
     static final class SunArc extends View {
         int sunrise, dhuhr, asr, maghrib, now;
         String lSunrise = "", lDhuhr = "", lAsr = "", lMaghrib = "";
+        String cdLabel = "", cdNum = "", cdAt = "";
+        Typeface numFace = Typeface.DEFAULT_BOLD;
         private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG),
                 txt = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -176,49 +240,80 @@ final class HomeUi {
             arc.setStrokeWidth(Ui.dp(c, 2));
             arc.setColor(Color.argb(220, 255, 255, 255));
             arc.setStrokeCap(Paint.Cap.ROUND);
+            arc.setShadowLayer(Ui.dp(c, 3), 0, 0, Color.argb(90, 0, 0, 0));
             dot.setColor(Color.WHITE);
             txt.setColor(Color.WHITE);
-            txt.setTextSize(Ui.dp(c, 13 * Math.max(1f, Ui.scale * 0.95f)));
-            txt.setTypeface(Typeface.DEFAULT_BOLD);
-            txt.setShadowLayer(Ui.dp(c, 3), 0, 0, Color.argb(160, 0, 0, 0));
-            arc.setShadowLayer(Ui.dp(c, 3), 0, 0, Color.argb(90, 0, 0, 0));
+            txt.setShadowLayer(Ui.dp(c, 4), 0, 0, Color.argb(170, 0, 0, 0));
         }
 
-        private float[] pt(float cx, float base, float r, int minute) {
+        void setCountdown(String label, String num, String at) { cdLabel = label; cdNum = num; cdAt = at; invalidate(); }
+
+        private float frac(int minute) {
             float t = (minute - sunrise) / (float) Math.max(1, maghrib - sunrise);
-            t = Math.max(0f, Math.min(1f, t));
-            double th = Math.PI * t;
-            return new float[]{(float) (cx + r * Math.cos(th)), (float) (base - r * Math.sin(th))};
+            return Math.max(0f, Math.min(1f, t));
+        }
+
+        /** يصغّر الخط حتى يتسع النص للعرض المتاح */
+        private void fit(String s, float size, float maxW) {
+            txt.setTextSize(size);
+            float w = txt.measureText(s);
+            if (w > maxW && w > 0) txt.setTextSize(size * maxW / w);
         }
 
         @Override protected void onDraw(Canvas cv) {
+            Context c = getContext();
             float w = getWidth(), h = getHeight();
-            float pad = Ui.dp(getContext(), 36);
-            float r = Math.min(w / 2f - pad, h - Ui.dp(getContext(), 46));
-            float cx = w / 2f, base = h - Ui.dp(getContext(), 40);
+            float small = Ui.dp(c, 13);
+            float r = Math.min(w / 2f - Ui.dp(c, 34), h - Ui.dp(c, 30) - small * 3.2f);
+            float cx = w / 2f, base = h - small * 2.6f;
             RectF ov = new RectF(cx - r, base - r, cx + r, base + r);
             boolean day = now >= sunrise && now <= maghrib;
-            if (!day) arc.setPathEffect(new DashPathEffect(new float[]{Ui.dp(getContext(), 4), Ui.dp(getContext(), 6)}, 0));
-            else arc.setPathEffect(null);
+            arc.setPathEffect(day ? null : new DashPathEffect(new float[]{Ui.dp(c, 4), Ui.dp(c, 6)}, 0));
             cv.drawArc(ov, 180, 180, false, arc);
-            float d = Ui.dp(getContext(), 4.5f);
-            float[] a = pt(cx, base, r, sunrise), b = pt(cx, base, r, dhuhr), c2 = pt(cx, base, r, asr), m = pt(cx, base, r, maghrib);
-            for (float[] p : new float[][]{a, b, c2, m}) cv.drawCircle(p[0], p[1], d, dot);
-            txt.setTextAlign(Paint.Align.CENTER);
-            float lh = txt.getTextSize() * 1.25f;
-            cv.drawText(lSunrise, a[0], a[1] + lh * 1.3f, txt);
-            cv.drawText(lMaghrib, m[0], m[1] + lh * 1.3f, txt);
-            cv.drawText(lDhuhr, b[0], b[1] - lh * 0.7f, txt);
-            txt.setTextAlign(Paint.Align.RIGHT);
-            cv.drawText(lAsr, c2[0] - d * 2.2f, c2[1] - d, txt);
-            txt.setTextAlign(Paint.Align.CENTER);
-            if (day) {
-                float[] s = pt(cx, base, r, now);
-                glow.setColor(Color.argb(70, 255, 214, 120));
-                cv.drawCircle(s[0], s[1], Ui.dp(getContext(), 20), glow);
-                glow.setColor(Color.parseColor("#FFD879"));
-                cv.drawCircle(s[0], s[1], Ui.dp(getContext(), 11), glow);
+            float d = Ui.dp(c, 4.5f);
+            float[] fr = {frac(sunrise), frac(dhuhr), frac(asr), frac(maghrib)};
+            float[][] p = new float[4][];
+            for (int i = 0; i < 4; i++) {
+                double th = Math.PI * fr[i];
+                p[i] = new float[]{(float) (cx + r * Math.cos(th)), (float) (base - r * Math.sin(th)), (float) th};
+                cv.drawCircle(p[i][0], p[i][1], d, dot);
             }
+            // تسميات النقاط: الشروق والمغرب تحت طرفي القوس، الظهر فوقه، والعصر خارج القوس
+            txt.setTypeface(Typeface.DEFAULT_BOLD);
+            txt.setTextAlign(Paint.Align.CENTER);
+            fit(lSunrise, small, r * 0.9f);
+            cv.drawText(lSunrise, Math.min(p[0][0], w - txt.measureText(lSunrise) / 2f - 4), p[0][1] + small * 1.9f, txt);
+            fit(lMaghrib, small, r * 0.9f);
+            cv.drawText(lMaghrib, Math.max(p[3][0], txt.measureText(lMaghrib) / 2f + 4), p[3][1] + small * 1.9f, txt);
+            fit(lDhuhr, small, r);
+            cv.drawText(lDhuhr, p[1][0], p[1][1] - small * 0.9f, txt);
+            fit(lAsr, small, r * 0.9f);
+            float aw = txt.measureText(lAsr);
+            float ox = (float) Math.cos(p[2][2]), oy = (float) -Math.sin(p[2][2]);
+            float ax = p[2][0] + ox * (d * 3f), ay = p[2][1] + oy * (d * 3f);
+            txt.setTextAlign(ox < 0 ? Paint.Align.RIGHT : Paint.Align.LEFT);
+            if (ox < 0 && ax - aw < 4) { txt.setTextAlign(Paint.Align.CENTER); ax = Math.max(aw / 2f + 4, p[2][0]); ay = p[2][1] - small * 0.9f; }
+            cv.drawText(lAsr, ax, ay + small * 0.35f, txt);
+            if (day) {
+                double th = Math.PI * frac(now);
+                float sx = (float) (cx + r * Math.cos(th)), sy = (float) (base - r * Math.sin(th));
+                glow.setColor(Color.argb(70, 255, 214, 120));
+                cv.drawCircle(sx, sy, Ui.dp(c, 20), glow);
+                glow.setColor(Color.parseColor("#FFD879"));
+                cv.drawCircle(sx, sy, Ui.dp(c, 11), glow);
+            }
+            // العدّ التنازلي داخل القوس
+            txt.setTextAlign(Paint.Align.CENTER);
+            float inner = r * 1.45f;
+            txt.setTypeface(Typeface.DEFAULT);
+            fit(cdAt, r * 0.15f, inner);
+            cv.drawText(cdAt, cx, base - r * 0.10f, txt);
+            txt.setTypeface(numFace);
+            fit(cdNum, r * 0.46f, inner);
+            cv.drawText(cdNum, cx, base - r * 0.32f, txt);
+            txt.setTypeface(Typeface.DEFAULT);
+            fit(cdLabel, r * 0.14f, r * 1.2f);
+            cv.drawText(cdLabel, cx, base - r * 0.74f, txt);
         }
     }
 

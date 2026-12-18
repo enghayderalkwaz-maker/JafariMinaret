@@ -222,6 +222,21 @@ final class Ui {
         return b;
     }
 
+    /** زر بسطر واحد يصغر خطه تلقائياً، لتتساوى الأزرار المتجاورة في الحجم */
+    static Button eq(Context c, Button b) {
+        b.setMaxLines(1);
+        b.setPadding(dp(c, 4), 0, dp(c, 4), 0);
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, Math.round(15 * scale), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        return b;
+    }
+
+    /** مواصفات زر متساوٍ: عرض متساوٍ وارتفاع ثابت */
+    static LinearLayout.LayoutParams eqLp(Context c, float hDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, hDp * Math.max(1f, scale * 0.95f)), 1);
+        lp.setMargins(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
+        return lp;
+    }
+
     static Button primary(Context c, String s, View.OnClickListener l) {
         Button b = button(c, s, l);
         GradientDrawable g = new GradientDrawable();

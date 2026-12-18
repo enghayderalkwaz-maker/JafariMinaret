@@ -243,8 +243,8 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         if (Float.isNaN(heading)) { status.setText("حرّك الهاتف قليلاً…"); status.setTextColor(Ui.MUTED); return; }
         double brg = Qibla.bearing(lat, lng, target.lat, target.lng);
         double d = Qibla.diff(brg, heading);
-        boolean now = Math.abs(d) <= 3;
-        if (now && !aligned) compass.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        boolean now = aligned ? Math.abs(d) <= 6 : Math.abs(d) <= 3;   // تخلّف بسيط حتى لا يتكرر الاهتزاز عند الحافة
+        if (now && !aligned) { compass.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); Feedback.vibrate(this, new long[]{0, 160, 100, 160}); }
         aligned = now;
         compass.setAligned(now);
         if (now) {

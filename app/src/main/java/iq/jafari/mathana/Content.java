@@ -98,7 +98,7 @@ public final class Content {
         for (int i = 0; i < arr.length(); i++) {
             JSONArray b = arr.getJSONArray(i);
             String t = b.getString(0);
-            l.add(new Block(t.isEmpty() ? 'a' : t.charAt(0), b.getString(1)));
+            l.add(new Block(t.isEmpty() ? 'a' : t.charAt(0), clean(b.getString(1))));
         }
         return l;
     }
@@ -231,5 +231,77 @@ public final class Content {
         File tmp = new File(f.getPath() + ".tmp");
         try (OutputStream o = new FileOutputStream(tmp)) { o.write(s.getBytes(StandardCharsets.UTF_8)); }
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f); }
+    }
+
+    // ---------------------------------------------------------------- روابط داخل النصوص
+    /*
+     * بعض ملاحظات الأدعية تحوي روابط بصيغة [النص](المعرّف)، مثل [سورة الفاتحة](A5).
+     * المعرّف A<n> (n ≥ 5) يعني السورة رقم n − 4، وA<n>#L<m> الآية m منها، وA4 آية الكرسي.
+     * تُعرض هذه الروابط نصاً نظيفاً قابلاً للنقر بدل الرموز.
+     */
+    private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)");
+
+    /** النص بلا رموز الروابط */
+    public static String plain(String t) {
+        if (t == null || t.indexOf("](") < 0) return t;
+        return LINK.matcher(t).replaceAll("$1");
+    }
+
+    /** النص مع روابط قابلة للنقر (تفتح السورة أو الدعاء المقصود) */
+    public static CharSequence linked(android.app.Activity a, String t, int color) {
+        if (t == null || t.indexOf("](") < 0) return t;
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        java.util.regex.Matcher m = LINK.matcher(t);
+        int last = 0;
+        while (m.find()) {
+            sb.append(t, last, m.start());
+            String label = m.group(1), id = m.group(2);
+            int st = sb.length();
+            sb.append(label);
+            android.content.Intent in = target(a, id);
+            if (in != null) {
+                final android.content.Intent go = in;
+                sb.setSpan(new android.text.style.ClickableSpan() {
+                    @Override public void onClick(android.view.View v) { try { a.startActivity(go); } catch (Exception ignored) { } }
+                    @Override public void updateDrawState(android.text.TextPaint ds) { ds.setColor(color); ds.setUnderlineText(false); ds.setFakeBoldText(true); }
+                }, st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            last = m.end();
+        }
+        sb.append(t, last, t.length());
+        return sb;
+    }
+
+    private static android.content.Intent target(android.content.Context c, String id) {
+        try {
+            java.util.regex.Matcher q = java.util.regex.Pattern.compile("A(\\d+)(?:#L(\\d+))?").matcher(id);
+            if (q.matches()) {
+                int n = Integer.parseInt(q.group(1));
+                if (n == 4) return new android.content.Intent(c, ReaderActivity.class).putExtra("surah", 2).putExtra("ayah", 255);
+                if (n >= 5 && n - 4 <= 114) {
+                    android.content.Intent in = new android.content.Intent(c, ReaderActivity.class).putExtra("surah", n - 4);
+                    if (q.group(2) != null) in.putExtra("ayah", Integer.parseInt(q.group(2)));
+                    return in;
+                }
+                return null;
+            }
+            if (item(c, id) != null) return new android.content.Intent(c, ReaderActivity.class).putExtra("id", id);
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private static final java.util.regex.Pattern AYA_MARK = java.util.regex.Pattern.compile("[\\uE000-\\uF8FF]\\u200F?\\(?(\\d+)\\)?");
+
+    /** تنظيف رموز المصدر: علامة نهاية الآية الخاصة ← ﴿رقم﴾، وحذف أي رمز خاص لا يظهر */
+    static String clean(String t) {
+        if (t == null) return null;
+        boolean pua = false;
+        for (int i = 0; i < t.length(); i++) { char ch = t.charAt(i); if (ch >= '\uE000' && ch <= '\uF8FF') { pua = true; break; } }
+        if (!pua) return t;
+        java.util.regex.Matcher m = AYA_MARK.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) m.appendReplacement(sb, " ﴿" + MosqueTvActivity.ar(m.group(1)) + "﴾");
+        m.appendTail(sb);
+        return sb.toString().replaceAll("[\\uE000-\\uF8FF]", "");
     }
 }

@@ -228,7 +228,10 @@ public class ReaderActivity extends Activity {
     private View row(Content.Block b) {
         if (b.type == 'S') return surahFrame(b.text);
         TextView t = new TextView(this);
-        t.setText(b.text);
+        if (b.text != null && b.text.indexOf("](") >= 0) {
+            t.setText(Content.linked(this, b.text, night ? Color.parseColor("#D4A72C") : Ui.GREEN));
+            t.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        } else t.setText(b.text);
         t.setTypeface(tf);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         int p = Ui.dp(this, 16);
@@ -399,7 +402,7 @@ public class ReaderActivity extends Activity {
         if (surah <= 0) {
             Ui.choose(this, title, new String[]{"⧉ نسخ النص كاملاً"}, -1, w -> {
                 StringBuilder b = new StringBuilder(title).append("\n\n");
-                for (Content.Block bl : blocks) if (bl.text != null) b.append(bl.text).append("\n");
+                for (Content.Block bl : blocks) if (bl.text != null) b.append(Content.plain(bl.text)).append("\n");
                 QuranTools.copy(this, b.toString().trim());
             });
             return;

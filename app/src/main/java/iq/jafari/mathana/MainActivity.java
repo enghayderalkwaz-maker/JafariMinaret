@@ -286,6 +286,10 @@ public class MainActivity extends Activity {
         return new Intent(this, SectionActivity.class).putExtra("cat", cat).putExtra("title", title);
     }
 
+    private android.widget.Button eq(android.widget.Button b) { return Ui.eq(this, b); }
+
+    private LinearLayout.LayoutParams eqLp() { return Ui.eqLp(this, 46); }
+
     private static String shortHm(int m, boolean h24) { return Ui.hm(m, h24).replace(" ص", "").replace(" م", ""); }
 
     private View.OnClickListener go(Class<?> cls) { return v -> startActivity(new Intent(this, cls)); }
@@ -370,22 +374,12 @@ public class MainActivity extends Activity {
         sunArc.lAsr = HomeUi.ar("العصر " + shortHm(tm[PrayerCalc.ASR], c.use24h));
         sunArc.lMaghrib = HomeUi.ar("المغرب " + shortHm(maghrib, c.use24h));
         arcBox.addView(sunArc, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout cd = Ui.vbox(this);
-        cd.setGravity(Gravity.CENTER_HORIZONTAL);
-        cdLabel = Ui.text(this, "", 19, false, Color.WHITE);
-        cdLabel.setTextColor(Color.WHITE);
-        countdown = Ui.text(this, "", 58, true, Color.WHITE);
-        countdown.setTextColor(Color.WHITE);
-        countdown.setIncludeFontPadding(false);
-        cdAt = Ui.text(this, "", 21, false, Color.WHITE);
-        cdAt.setTextColor(Color.argb(235, 255, 255, 255));
-        for (TextView t : new TextView[]{cdLabel, countdown, cdAt}) { t.setGravity(Gravity.CENTER); t.setShadowLayer(Ui.dp(this, 5), 0, 0, Color.argb(150, 0, 0, 0)); cd.addView(t); }
-        FrameLayout.LayoutParams cdl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        cdl.bottomMargin = Ui.dp(this, 44);
-        arcBox.addView(cd, cdl);
-        over.addView(arcBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 300)));
+        sunArc.numFace = Fonts.file(this, "amiri_bold");
+        // ارتفاع القوس يتبع عرض الشاشة فلا تبقى مساحة فارغة فوقه في الهواتف الضيقة
+        int arcH = (getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 36)) / 2 + Ui.dp(this, 40);
+        over.addView(arcBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, arcH));
         hero.addView(over, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        box.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 425) + insetTop));
+        box.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, insetTop + Ui.dp(this, 14 + 74 * Math.min(1.1f, Ui.scale) + 44) + arcH));
 
         // ---------- اللوح السفلي (يعلو الصورة قليلاً)
         LinearLayout panel = Ui.vbox(this);
@@ -475,8 +469,8 @@ public class MainActivity extends Activity {
                 {"pin", "الزيارات", (View.OnClickListener) v -> startActivity(sec("ziyarat", "الزيارات"))},
                 {"qibla", "القبلة", go(QiblaActivity.class)},
                 {"cal", "الرزنامة", (View.OnClickListener) v -> { tab = 4; render(); }},
-                {"tasbih", "السُّبحة", go(TasbihActivity.class)},
-                {"grid", "الأبواب", (View.OnClickListener) v -> { tab = 2; render(); }}}, 4);
+                {"tasbih", "المسبحة", go(TasbihActivity.class)},
+                {"grid", "الأبواب", (View.OnClickListener) v -> { tab = 2; render(); }}}, false);
         updateCountdown();
     }
 
@@ -485,7 +479,7 @@ public class MainActivity extends Activity {
         Config c = cfg();
         Planner pl = Store.planner(this);
         LocalDate today = LocalDate.now();
-        HomeUi.grid(this, box, new Object[][]{
+        HomeUi.group(this, box, "أدوات الجامع", new Object[][]{
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
                 {"image", "بطاقات النعي", go(PosterListActivity.class)},
@@ -493,7 +487,7 @@ public class MainActivity extends Activity {
                 {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
-                {"music", "صوت المئذنة", (View.OnClickListener) v -> { tab = 5; render(); }}}, 4);
+                {"music", "صوت المئذنة", (View.OnClickListener) v -> { tab = 5; render(); }}});
         warnings(box, c);
 
         box.addView(HomeUi.sectionTitle(this, "جدول التشغيل لليوم"));
@@ -518,15 +512,14 @@ public class MainActivity extends Activity {
         }
         box.addView(sched);
 
-        LinearLayout btns = Ui.hbox(this);
-        btns.addView(Ui.button(this, "■ إيقاف الصوت الآن", v -> PlayerService.stop(this)), Ui.weight(1));
-        btns.addView(Ui.button(this, "▶ تجربة الأذان", v -> {
-            AudioItem a = null;
-            for (int k : PrayerCalc.ADHAN_PRAYERS) if (a == null) a = c.audio(c.adhanAudio[k]);
-            if (a == null) Ui.info(this, "تجربة", "لم يتم اختيار صوت الأذان بعد (الضبط ← الأذان).");
-            else PlayerService.test(this, "تجربة الأذان", a.id);
-        }), Ui.weight(1));
-        box.addView(btns);
+        HomeUi.actionRow(this, box,
+                HomeUi.action(this, "pause", "إيقاف الصوت", Ui.RED, v -> PlayerService.stop(this)),
+                HomeUi.action(this, "play", "تجربة الأذان", Ui.GREEN, v -> {
+                    AudioItem a = null;
+                    for (int k : PrayerCalc.ADHAN_PRAYERS) if (a == null) a = c.audio(c.adhanAudio[k]);
+                    if (a == null) Ui.info(this, "تجربة", "لم يتم اختيار صوت الأذان بعد (الضبط ← الأذان).");
+                    else PlayerService.test(this, "تجربة الأذان", a.id);
+                }));
         String np = PlayerService.nowPlaying;
         if (np != null) box.addView(Ui.text(this, "يعمل الآن: " + np, 15, true, Ui.GOLD));
 
@@ -536,14 +529,12 @@ public class MainActivity extends Activity {
 
     // =================================================================== الأبواب
     private void sections(LinearLayout box) {
-        box.addView(HomeUi.sectionTitle(this, "الجامع"));
-        HomeUi.grid(this, box, new Object[][]{
+        HomeUi.group(this, box, "الجامع", new Object[][]{
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"speaker", "برنامج المئذنة", (View.OnClickListener) v -> { tab = 1; render(); }},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
-                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)}}, 4);
-        box.addView(HomeUi.sectionTitle(this, "الذكر والتلاوة"));
-        HomeUi.grid(this, box, new Object[][]{
+                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)}});
+        HomeUi.group(this, box, "الذكر والتلاوة", new Object[][]{
                 {"quran", "المصحف الشريف", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
@@ -555,33 +546,29 @@ public class MainActivity extends Activity {
                 {"star", "الأعمال والمناسبات", (View.OnClickListener) v -> startActivity(sec("aamal", "الأعمال والمناسبات"))},
                 {"repeat", "تعقيبات الصلاة", (View.OnClickListener) v -> startActivity(sec("taqibat", "تعقيبات الصلاة"))},
                 {"feather", "الأوراد", go(AdhkarActivity.class)},
-                {"tasbih", "السُّبحة", go(TasbihActivity.class)},
+                {"tasbih", "المسبحة", go(TasbihActivity.class)},
                 {"check", "الصلوات", (View.OnClickListener) v -> startActivity(sec("salat", "الصلوات"))},
-                {"sun", "الباقيات الصالحات", (View.OnClickListener) v -> startActivity(sec("baqiyat", "الباقيات الصالحات"))}}, 4);
-        box.addView(HomeUi.sectionTitle(this, "المواقيت"));
-        HomeUi.grid(this, box, new Object[][]{
+                {"sun", "الباقيات الصالحات", (View.OnClickListener) v -> startActivity(sec("baqiyat", "الباقيات الصالحات"))}});
+        HomeUi.group(this, box, "المواقيت", new Object[][]{
                 {"cal", "الرزنامة", (View.OnClickListener) v -> { tab = 4; render(); }},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
                 {"convert", "محوّل التاريخ", go(DateConvertActivity.class)},
-                {"qibla", "اتجاه القبلة", go(QiblaActivity.class)}}, 4);
-        box.addView(HomeUi.sectionTitle(this, "العبادات"));
-        HomeUi.grid(this, box, new Object[][]{
+                {"qibla", "اتجاه القبلة", go(QiblaActivity.class)}});
+        HomeUi.group(this, box, "العبادات", new Object[][]{
                 {"clock", "عدّاد الركعات", go(RakaActivity.class)},
                 {"chart", "سجل القضاء", go(FaraidActivity.class)},
                 {"kaaba", "الطواف والسعي", go(TawafActivity.class)},
-                {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()}}, 4);
-        box.addView(HomeUi.sectionTitle(this, "الذكرى والمسير"));
-        HomeUi.grid(this, box, new Object[][]{
+                {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()}});
+        HomeUi.group(this, box, "الذكرى والمسير", new Object[][]{
                 {"heart", "ذكرى الأحباب", go(AhibbaActivity.class)},
                 {"walk", "رفيق المشّاية", go(MashaActivity.class)},
                 {"image", "بطاقات النعي", go(PosterListActivity.class)},
-                {"users", "نعي وفاتحة", go(NaeiActivity.class)}}, 4);
-        box.addView(HomeUi.sectionTitle(this, "الصوت والملفات"));
-        HomeUi.grid(this, box, new Object[][]{
+                {"users", "نعي وفاتحة", go(NaeiActivity.class)}});
+        HomeUi.group(this, box, "الصوت والملفات", new Object[][]{
                 {"music", "صوت المئذنة", (View.OnClickListener) v -> { tab = 5; render(); }},
                 {"mic", "المؤذنون", (View.OnClickListener) v -> startActivity(sec(SectionActivity.MUEZZINS, "المؤذنون"))},
                 {"download", "الملفات المنزَّلة", go(DownloadsActivity.class)},
-                {"folder", "إضافة ملف صوتي", (View.OnClickListener) v -> ImportAudioActivity.start(this, 0, it -> render())}}, 4);
+                {"folder", "إضافة ملف صوتي", (View.OnClickListener) v -> ImportAudioActivity.start(this, 0, it -> render())}});
     }
 
     // ---------------------------------------------------------------- تعديل الدقائق: الاسم — الوقت — [−] الرقم [+]
@@ -684,7 +671,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateCountdown() {
-        if (countdown == null) return;
+        if (countdown == null && sunArc == null) return;
         Planner pl = Store.planner(this);
         long now = System.currentTimeMillis();
         LocalDate d = LocalDate.now();
@@ -695,12 +682,12 @@ public class MainActivity extends Activity {
                 long t = pl.at(d, tm[k]);
                 if (t > now) {
                     long s = (t - now) / 1000;
-                    if (cdLabel != null) {
-                        cdLabel.setText("يؤذَّن لل" + PrayerCalc.NAMES[k].substring(2) + " بعد");
-                        countdown.setText(HomeUi.ar(s >= 3600 ? String.format(Locale.US, "%d:%02d", s / 3600, (s / 60) % 60)
-                                : String.format(Locale.US, "%d:%02d", s / 60, s % 60)));
-                        cdAt.setText(HomeUi.ar("عند " + Ui.hm(tm[k], cfg().use24h)));
-                    } else
+                    if (sunArc != null) {
+                        sunArc.setCountdown("يؤذَّن لل" + PrayerCalc.NAMES[k].substring(2) + " بعد",
+                                HomeUi.ar(s >= 3600 ? String.format(Locale.US, "%d:%02d", s / 3600, (s / 60) % 60)
+                                        : String.format(Locale.US, "%d:%02d", s / 60, s % 60)),
+                                HomeUi.ar("عند " + Ui.hm(tm[k], cfg().use24h)));
+                    } else if (countdown != null)
                         countdown.setText(String.format(Locale.US, "المتبقي على %s: %02d:%02d:%02d", PrayerCalc.NAMES[k], s / 3600, (s / 60) % 60, s % 60));
                     return;
                 }
@@ -780,7 +767,7 @@ public class MainActivity extends Activity {
     private static final String[][] SECTIONS = {
             {SectionActivity.QURAN, "📖 القرآن الكريم"}, {"dua", "🤲 الأدعية"}, {"ziyarat", "🕌 الزيارات"},
             {"munajat", "💬 المناجاة"}, {"sahifa", "📜 الصحيفة السجادية"}, {"aamal", "🗓️ الأعمال والمناسبات"},
-            {"taqibat", "📿 تعقيبات الصلاة"}, {"salat", "🧎 الصلوات"}, {"baqiyat", "✨ الباقيات الصالحات"},
+            {"taqibat", "📿 تعقيبات الصلاة"}, {"baqiyat", "✨ الباقيات الصالحات"}, {"salat", "🧎 الصلوات"},
             {SectionActivity.MUEZZINS, "📢 المؤذنون"}};
 
     private void library(LinearLayout box) {
@@ -794,7 +781,10 @@ public class MainActivity extends Activity {
             final String[] sec = SECTIONS[i];
             android.widget.Button bt = Ui.button(this, sec[1], v -> startActivity(new Intent(this, SectionActivity.class)
                     .putExtra("cat", sec[0]).putExtra("title", sec[1].substring(sec[1].indexOf(' ') + 1))));
-            rowL.addView(bt, Ui.weight(1));
+            eq(bt);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, Ui.dp(this, 52 * Math.max(1f, Ui.scale * 0.95f)), 1);
+            blp.setMargins(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
+            rowL.addView(bt, blp);
         }
         box.addView(hub);
         syncCatalogIfStale();
@@ -825,15 +815,16 @@ public class MainActivity extends Activity {
             card.addView(Ui.text(this, a.title, 16, true, Color.BLACK));
             card.addView(Ui.text(this, AudioItem.CATEGORIES[a.category] + " · " + Ui.dur(a.durationMs), 13, false, Ui.MUTED));
             LinearLayout acts = Ui.hbox(this);
-            acts.addView(Ui.button(this, "▶ استماع", v -> PlayerService.test(this, a.title, a.id)), Ui.weight(1));
-            acts.addView(Ui.button(this, "تعديل", v -> editAudio(a)), Ui.weight(1));
-            acts.addView(Ui.button(this, "حذف", v -> Ui.confirm(this, "حذف «" + a.title + "»؟ سيُزال من البرامج والأذان أيضاً.", () -> {
+            acts.addView(eq(Ui.button(this, "▶ استماع", v -> PlayerService.test(this, a.title, a.id))), eqLp());
+            acts.addView(eq(Ui.button(this, "■ إيقاف", v -> PlayerService.stop(this))), eqLp());
+            acts.addView(eq(Ui.button(this, "✎ تعديل", v -> editAudio(a))), eqLp());
+            acts.addView(eq(Ui.button(this, "✕ حذف", v -> Ui.confirm(this, "حذف «" + a.title + "»؟ سيُزال من البرامج والأذان أيضاً.", () -> {
                 c.library.remove(a);
                 new File(a.file).delete();
                 for (Program p : c.programs) p.audio.remove(a.id);
                 for (int k = 0; k < c.adhanAudio.length; k++) if (a.id.equals(c.adhanAudio[k])) c.adhanAudio[k] = null;
                 save();
-            })), Ui.weight(1));
+            }))), eqLp());
             card.addView(acts);
             box.addView(card);
         }

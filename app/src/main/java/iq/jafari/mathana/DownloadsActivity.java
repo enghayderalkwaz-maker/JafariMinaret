@@ -36,10 +36,10 @@ public class DownloadsActivity extends BaseScreen {
         s.addView(Ui.text(this, "الأصوات: " + mb(audio) + " (" + c.library.size() + " ملفاً)\nالتفاسير: " + mb(tafsir) + "\nملفات مؤقتة: " + mb(cache), 14, false, Ui.INK));
         s.addView(Ui.toggle(this, "التنزيل عبر Wi-Fi فقط", Media.wifiOnly(this), on -> Store.state(this).edit().putBoolean("wifiOnly", on).apply()));
         LinearLayout r = Ui.hbox(this);
-        r.addView(Ui.button(this, "مسح الملفات المؤقتة", v -> { deleteTree(getCacheDir()); refresh(); }), Ui.weight(1));
-        r.addView(Ui.button(this, "حذف التفاسير", v -> Ui.confirm(this, "حذف كل التفاسير المنزّلة؟ يمكن تنزيلها مرة أخرى.", () -> {
+        r.addView(Ui.eq(this, Ui.button(this, "🧹 مسح المؤقتة", v -> { deleteTree(getCacheDir()); refresh(); })), Ui.eqLp(this, 50));
+        r.addView(Ui.eq(this, Ui.button(this, "🗑 حذف التفاسير", v -> Ui.confirm(this, "حذف كل التفاسير المنزّلة؟ يمكن تنزيلها مرة أخرى.", () -> {
             deleteTree(new File(getFilesDir(), "tafsir")); refresh();
-        })), Ui.weight(1));
+        }))), Ui.eqLp(this, 50));
         s.addView(r);
         box.addView(s);
 

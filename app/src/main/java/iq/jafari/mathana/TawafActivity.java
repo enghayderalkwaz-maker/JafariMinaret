@@ -54,6 +54,7 @@ public class TawafActivity extends BaseScreen {
                 if (st == TextToSpeech.SUCCESS) {
                     int r = tts.setLanguage(new Locale("ar"));
                     ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+                    if (ttsReady) runOnUiThread(() -> { applyVoice(); refresh(); });
                 }
             });
         } catch (Exception ignored) { }
@@ -63,7 +64,7 @@ public class TawafActivity extends BaseScreen {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         initTts();
         int mode = sp().getInt("mode", 0);
-        boolean voice = sp().getBoolean("voice", true);
+        boolean voice = !"off".equals(sp().getString("voiceName", ""));
         String times = sp().getString("t" + mode, "");
         int n = times.isEmpty() ? 0 : times.split(",").length;
 
@@ -110,13 +111,10 @@ public class TawafActivity extends BaseScreen {
         box.addView(r);
 
         LinearLayout opt = Ui.card(this);
-        android.widget.Switch sw = new android.widget.Switch(this);
-        sw.setText("الإعلان الصوتي عن رقم الشوط");
-        sw.setTextSize(15 * Ui.scale);
-        sw.setTextColor(Ui.INK);
-        sw.setChecked(voice);
-        sw.setOnCheckedChangeListener((b, on) -> sp().edit().putBoolean("voice", on).apply());
-        opt.addView(sw);
+        opt.addView(Ui.row(this, "صوت إعلان الشوط", voiceLabel(), v -> chooseVoice()));
+        opt.addView(Ui.row(this, "سرعة النطق", RATES[Math.max(0, Math.min(2, sp().getInt("rate", 1)))], v ->
+                Ui.choose(this, "سرعة النطق", RATES, sp().getInt("rate", 1), w -> { sp().edit().putInt("rate", w).apply(); applyVoice(); refresh(); })));
+        opt.addView(Ui.button(this, "▶ تجربة الإعلان", v -> announce(Math.max(1, Math.min(6, n + 1)), mode, voice)));
         box.addView(opt);
 
         if (n > 0) {
@@ -148,6 +146,57 @@ public class TawafActivity extends BaseScreen {
                     : "تمّ الشوط " + ORD[lap - 1] + "، بقي " + remain(7 - lap);
             try { tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "lap" + lap); } catch (Exception ignored) { }
         }
+    }
+
+    static final String[] RATES = {"بطيئة", "عادية", "سريعة"};
+    private static final float[] RATE_V = {0.8f, 1.0f, 1.2f};
+
+    /** أصوات النطق العربية المتاحة في الهاتف */
+    private java.util.List<android.speech.tts.Voice> arabicVoices() {
+        java.util.List<android.speech.tts.Voice> out = new java.util.ArrayList<>();
+        if (tts == null || !ttsReady) return out;
+        try {
+            for (android.speech.tts.Voice v : tts.getVoices())
+                if (v.getLocale() != null && "ar".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired()) out.add(v);
+            out.sort((a, b) -> a.getName().compareTo(b.getName()));
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private String voiceLabel() {
+        String vn = sp().getString("voiceName", "");
+        if ("off".equals(vn)) return "نغمة واهتزاز فقط (بدون كلام)";
+        if (vn.isEmpty()) return "صوت الهاتف الافتراضي";
+        java.util.List<android.speech.tts.Voice> l = arabicVoices();
+        for (int i = 0; i < l.size(); i++) if (l.get(i).getName().equals(vn)) return "الصوت " + ar(i + 1);
+        return "صوت الهاتف الافتراضي";
+    }
+
+    private void chooseVoice() {
+        java.util.List<android.speech.tts.Voice> l = arabicVoices();
+        String[] items = new String[l.size() + 2];
+        items[0] = "صوت الهاتف الافتراضي";
+        for (int i = 0; i < l.size(); i++) items[i + 1] = "الصوت " + ar(i + 1) + "  (" + l.get(i).getLocale().getDisplayCountry(new Locale("ar")) + ")";
+        items[items.length - 1] = "نغمة واهتزاز فقط (بدون كلام)";
+        if (!ttsReady) Ui.info(this, "صوت الإعلان", "لا يوجد محرك نطق عربي في هذا الهاتف. ثبّت «خدمات Google للنطق» من متجر Play ثم أضف اللغة العربية من إعدادات الهاتف ← تحويل النص إلى كلام. وإلى ذلك الحين يبقى التنبيه بالنغمة والاهتزاز.");
+        Ui.choose(this, "صوت إعلان الشوط", items, -1, w -> {
+            String name = w == 0 ? "" : w == items.length - 1 ? "off" : l.get(w - 1).getName();
+            sp().edit().putString("voiceName", name).apply();
+            applyVoice();
+            refresh();
+            if (!"off".equals(name)) announce(1, sp().getInt("mode", 0), true);
+        });
+    }
+
+    private void applyVoice() {
+        if (tts == null || !ttsReady) return;
+        try {
+            tts.setSpeechRate(RATE_V[Math.max(0, Math.min(2, sp().getInt("rate", 1)))]);
+            String vn = sp().getString("voiceName", "");
+            if (!vn.isEmpty() && !"off".equals(vn))
+                for (android.speech.tts.Voice v : tts.getVoices()) if (v.getName().equals(vn)) { tts.setVoice(v); return; }
+            tts.setLanguage(new Locale("ar"));
+        } catch (Exception ignored) { }
     }
 
     private static String remain(int k) {

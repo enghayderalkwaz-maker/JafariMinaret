@@ -45,9 +45,10 @@ public class TasbihActivity extends BaseScreen {
         box.addView(row);
         String today = LocalDate.now().toString();
         int times = today.equals(sp().getString("day", "")) ? sp().getInt("today", 0) : 0;
-        TextView st = Ui.text(this, "أتممتَ اليوم: " + times + " مرة · اضغط الدائرة للعدّ، ويهتز الهاتف عند تمام كل ذكر.", 13, false, Ui.MUTED);
+        TextView st = Ui.text(this, "أتممتَ اليوم: " + times + " مرة · اضغط الدائرة للعدّ، وينبّه الهاتف عند تمام كل ذكر.", 13, false, Ui.MUTED);
         st.setGravity(Gravity.CENTER);
         box.addView(st);
+        box.addView(Feedback.row(this, "tasbih", this::refresh));
         show();
     }
 
@@ -59,8 +60,7 @@ public class TasbihActivity extends BaseScreen {
             if (n >= 100) { done = true; }
         } else if (mode == 2 && n % 70 == 0) boundary = true;
         else if (mode == 1 && n % 33 == 0) boundary = true;
-        counter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if (boundary || done) counter.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Feedback.tap(this, "tasbih", boundary || done);
         if (done) {
             String today = LocalDate.now().toString();
             int times = today.equals(sp().getString("day", "")) ? sp().getInt("today", 0) : 0;
