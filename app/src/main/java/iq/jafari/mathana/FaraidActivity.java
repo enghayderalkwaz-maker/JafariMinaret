@@ -14,7 +14,7 @@ import java.time.LocalDate;
 public class FaraidActivity extends BaseScreen {
     static final String[] P = {"الصبح", "الظهر", "العصر", "المغرب", "العشاء"};
 
-    @Override String screenTitle() { return "فرائضي والقضاء"; }
+    @Override String screenTitle() { return "سجل القضاء"; }
 
     private SharedPreferences sp() { return getSharedPreferences("faraid", MODE_PRIVATE); }
 

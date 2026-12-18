@@ -16,7 +16,7 @@ import java.time.LocalDate;
 public class AdhkarActivity extends BaseScreen {
     private JSONArray list;
 
-    @Override String screenTitle() { return "أذكاري"; }
+    @Override String screenTitle() { return "الأوراد"; }
 
     private SharedPreferences sp() { return getSharedPreferences("adhkar", MODE_PRIVATE); }
 

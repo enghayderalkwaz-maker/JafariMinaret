@@ -91,7 +91,7 @@ public class AhibbaActivity extends BaseScreen {
             c.addView(Ui.text(this, label(p), 17, true, Ui.GREEN));
             int dd = daysToAnniversary(this, p);
             String sub = p.hm == 0 ? "لم يُحدَّد تاريخ الوفاة"
-                    : "توفي " + p.hd + " " + Hijri.MONTHS[p.hm - 1] + (p.hy > 0 ? " " + p.hy + " هـ" : "")
+                    : "توفي " + p.hd + " " + Hijri.fullName(p.hm) + (p.hy > 0 ? " " + p.hy + " هـ" : "")
                     + (dd == 0 ? " · الذكرى اليوم" : dd > 0 ? " · الذكرى بعد " + dd + " يوماً" : "");
             c.addView(Ui.text(this, sub, 13, false, Ui.MUTED));
             LinearLayout rr = Ui.hbox(this);

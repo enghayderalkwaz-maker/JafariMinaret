@@ -81,6 +81,15 @@ final class Fonts {
 
     static Typeface typeface(Context c, String kind) { return typeface(c, current(c, kind)); }
 
+    /** خط من ملف في assets/fonts بالاسم (للعناوين) — يرجع الخط العريض للهاتف إن لم يوجد */
+    static Typeface file(Context c, String name) {
+        Typeface t = cache.get("file:" + name);
+        if (t != null) return t;
+        try { t = Typeface.createFromAsset(c.getAssets(), "fonts/" + name + ".ttf"); } catch (Exception e) { t = Typeface.DEFAULT_BOLD; }
+        cache.put("file:" + name, t);
+        return t;
+    }
+
     static Typeface bold(Context c, String kind) { return Typeface.create(typeface(c, kind), Typeface.BOLD); }
 
     static String kindName(String kind) { return "q".equals(kind) ? "خط القرآن الكريم" : "خط الأدعية والزيارات"; }

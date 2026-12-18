@@ -1,8 +1,23 @@
 package iq.jafari.mathana;
 
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -10,17 +25,45 @@ import android.widget.TextView;
 import java.time.LocalTime;
 import java.util.Locale;
 
-/** عدّاد الطواف والسعي: سبعة أشواط مع وقت كل شوط */
+/**
+ * عدّاد الطواف والسعي.
+ * لا يُحسب الشوط إلا بضغط مستمر ٣ ثوانٍ على الدائرة (تمتلئ الحلقة أثناء الضغط)،
+ * فاللمسة العابرة في الزحام أو في الجيب لا تُحسب. عند الحساب: اهتزاز بعدد الشوط، ونغمة، وإعلان صوتي.
+ */
 public class TawafActivity extends BaseScreen {
     static final String[] MODES = {"الطواف", "السعي"};
+    static final String[] ORD = {"الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع"};
+    static final long HOLD_MS = 3000;
+
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
 
     @Override String screenTitle() { return "الطواف والسعي"; }
 
     private SharedPreferences sp() { return getSharedPreferences("tawaf", MODE_PRIVATE); }
 
+    @Override protected void onDestroy() {
+        if (tts != null) try { tts.shutdown(); } catch (Exception ignored) { }
+        super.onDestroy();
+    }
+
+    private void initTts() {
+        if (tts != null) return;
+        try {
+            tts = new TextToSpeech(getApplicationContext(), st -> {
+                if (st == TextToSpeech.SUCCESS) {
+                    int r = tts.setLanguage(new Locale("ar"));
+                    ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+                }
+            });
+        } catch (Exception ignored) { }
+    }
+
     @Override void render() {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        initTts();
         int mode = sp().getInt("mode", 0);
+        boolean voice = sp().getBoolean("voice", true);
         String times = sp().getString("t" + mode, "");
         int n = times.isEmpty() ? 0 : times.split(",").length;
 
@@ -31,38 +74,169 @@ public class TawafActivity extends BaseScreen {
         }
         box.addView(tabs);
 
-        String label;
-        if (n >= 7) label = "✓\nتمّ " + MODES[mode];
-        else if (mode == 1) label = "الشوط " + ar(n + 1) + "\n" + (n % 2 == 0 ? "من الصفا إلى المروة" : "من المروة إلى الصفا");
-        else label = "الشوط\n" + ar(n + 1) + "\nمن ٧";
-        TextView big = bigCounter(label, v -> {
-            if (n >= 7) return;
+        String sub = n >= 7 ? "" : mode == 1 ? (n % 2 == 0 ? "من الصفا إلى المروة" : "من المروة إلى الصفا") : "من ٧";
+        HoldRing ring = new HoldRing(this, n >= 7 ? "✓" : ar(n + 1), n >= 7 ? "تمّ " + MODES[mode] : "الشوط", sub, n < 7);
+        ring.onDone = () -> {
             String t = LocalTime.now().toString().substring(0, 5);
             sp().edit().putString("t" + mode, times.isEmpty() ? t : times + "," + t).apply();
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            announce(n + 1, mode, voice);
             refresh();
-        });
-        big.setTextSize(24 * Ui.scale);
-        box.addView(big);
-        TextView h = Ui.text(this, n >= 7 ? (mode == 0 ? "صلِّ ركعتي الطواف خلف المقام" : "تقبّل الله سعيك") : "اضغط عند إكمال كل شوط", 16, true, Ui.GREEN);
+        };
+        int size = Math.min(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 48), Ui.dp(this, 300));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 8));
+        box.addView(ring, lp);
+
+        TextView h = Ui.text(this, n >= 7 ? (mode == 0 ? "صلِّ ركعتي الطواف خلف المقام" : "تقبّل الله سعيك")
+                : "اضغط على الدائرة باستمرار ٣ ثوانٍ عند إكمال الشوط", 17, true, Ui.GREEN);
         h.setGravity(Gravity.CENTER);
         box.addView(h);
+        TextView h2 = Ui.text(this, n >= 7 ? "" : "تمتلئ الحلقة أثناء الضغط، ولا يُحسب الشوط إن رفعت إصبعك قبل امتلائها. عند الحساب يهتز الهاتف بعدد الشوط ويُعلَن رقمه.", 14, false, Ui.MUTED);
+        h2.setGravity(Gravity.CENTER);
+        h2.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 10));
+        if (n < 7) box.addView(h2);
+
+        LinearLayout r = Ui.hbox(this);
+        r.addView(Ui.button(this, "↶ إلغاء آخر شوط", v -> {
+            if (times.isEmpty()) return;
+            Ui.confirm(this, "إلغاء الشوط " + ORD[Math.min(6, n - 1)] + "؟", () -> {
+                int i = times.lastIndexOf(',');
+                sp().edit().putString("t" + mode, i < 0 ? "" : times.substring(0, i)).apply();
+                refresh();
+            });
+        }), Ui.weight(1));
+        r.addView(Ui.button(this, "بدء من جديد", v -> Ui.confirm(this, "تصفير العدّاد؟", () -> { sp().edit().putString("t" + mode, "").apply(); refresh(); })), Ui.weight(1));
+        box.addView(r);
+
+        LinearLayout opt = Ui.card(this);
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setText("الإعلان الصوتي عن رقم الشوط");
+        sw.setTextSize(15 * Ui.scale);
+        sw.setTextColor(Ui.INK);
+        sw.setChecked(voice);
+        sw.setOnCheckedChangeListener((b, on) -> sp().edit().putBoolean("voice", on).apply());
+        opt.addView(sw);
+        box.addView(opt);
 
         if (n > 0) {
             LinearLayout c = Ui.card(this);
             String[] ts = times.split(",");
-            for (int i = 0; i < ts.length; i++) c.addView(Ui.text(this, String.format(Locale.US, "الشوط %d — أُكمل الساعة %s", i + 1, ts[i]), 14, false, Ui.INK));
+            for (int i = 0; i < ts.length; i++) c.addView(Ui.text(this, "الشوط " + ORD[Math.min(6, i)] + " — أُكمل الساعة " + MosqueTvActivity.ar(ts[i]), 15, false, Ui.INK));
             box.addView(c);
         }
-        LinearLayout r = Ui.hbox(this);
-        r.addView(Ui.button(this, "تراجع شوطاً", v -> {
-            if (times.isEmpty()) return;
-            int i = times.lastIndexOf(',');
-            sp().edit().putString("t" + mode, i < 0 ? "" : times.substring(0, i)).apply();
-            refresh();
-        }), Ui.weight(1));
-        r.addView(Ui.button(this, "بدء من جديد", v -> Ui.confirm(this, "تصفير العدّاد؟", () -> { sp().edit().putString("t" + mode, "").apply(); refresh(); })), Ui.weight(1));
-        box.addView(r);
-        box.addView(Ui.text(this, "أداة تذكير فقط؛ والعبرة بيقين الحاج وأحكام الشك في رسالة مرجعه.", 12, false, Ui.MUTED));
+        box.addView(Ui.text(this, "أداة تذكير فقط؛ والعبرة بيقين الحاج وأحكام الشك في رسالة مرجعه.", 13, false, Ui.MUTED));
+    }
+
+    /** تنبيه إكمال الشوط: اهتزاز بعدد الشوط + نغمة + إعلان صوتي */
+    private void announce(int lap, int mode, boolean voice) {
+        try {
+            Vibrator vb = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vb != null && vb.hasVibrator()) {
+                long[] p = new long[lap * 2];
+                for (int i = 0; i < lap; i++) { p[i * 2] = i == 0 ? 0 : 280; p[i * 2 + 1] = 220; }
+                if (Build.VERSION.SDK_INT >= 26) vb.vibrate(VibrationEffect.createWaveform(p, -1));
+            }
+        } catch (Exception ignored) { }
+        try {
+            ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 250);
+            new Handler(Looper.getMainLooper()).postDelayed(tg::release, 600);
+        } catch (Exception ignored) { }
+        if (voice && ttsReady && tts != null) {
+            String msg = lap >= 7 ? "تمّ الشوط السابع، تمّ " + MODES[mode]
+                    : "تمّ الشوط " + ORD[lap - 1] + "، بقي " + remain(7 - lap);
+            try { tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "lap" + lap); } catch (Exception ignored) { }
+        }
+    }
+
+    private static String remain(int k) {
+        switch (k) {
+            case 1: return "شوط واحد";
+            case 2: return "شوطان";
+            default: return new String[]{"", "", "", "ثلاثة", "أربعة", "خمسة", "ستة"}[k] + " أشواط";
+        }
+    }
+
+    /** دائرة الضغط المستمر: الحلقة تمتلئ خلال ٣ ثوانٍ، وتُصفَّر إن رُفع الإصبع */
+    static final class HoldRing extends View {
+        Runnable onDone;
+        private final String big, top, bottom;
+        private final boolean active;
+        private float progress = 0f;
+        private long downAt = 0;
+        private boolean fired = false;
+        private final Handler hh = new Handler(Looper.getMainLooper());
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), track = new Paint(Paint.ANTI_ALIAS_FLAG),
+                prog = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Runnable step = new Runnable() {
+            @Override public void run() {
+                if (downAt == 0) return;
+                progress = Math.min(1f, (System.currentTimeMillis() - downAt) / (float) HOLD_MS);
+                invalidate();
+                if (progress >= 1f && !fired) {
+                    fired = true;
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    if (onDone != null) onDone.run();
+                    return;
+                }
+                hh.postDelayed(this, 16);
+            }
+        };
+
+        HoldRing(Context c, String big, String top, String bottom, boolean active) {
+            super(c);
+            this.big = big; this.top = top; this.bottom = bottom; this.active = active;
+            fill.setColor(Color.parseColor("#0F5132"));
+            track.setStyle(Paint.Style.STROKE);
+            track.setColor(Color.parseColor("#33E9C46A"));
+            prog.setStyle(Paint.Style.STROKE);
+            prog.setColor(Color.parseColor("#E9C46A"));
+            prog.setStrokeCap(Paint.Cap.ROUND);
+            txt.setColor(Color.WHITE);
+            txt.setTextAlign(Paint.Align.CENTER);
+            setContentDescription(active ? "اضغط باستمرار ثلاث ثوانٍ لحساب الشوط" : top);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (!active) return true;
+            switch (e.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    downAt = System.currentTimeMillis();
+                    fired = false;
+                    hh.removeCallbacks(step);
+                    hh.post(step);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    downAt = 0;
+                    hh.removeCallbacks(step);
+                    if (!fired) { progress = 0f; invalidate(); }
+                    return true;
+            }
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
+            float stroke = w * 0.06f, r = Math.min(w, h) / 2f - stroke;
+            cv.drawCircle(cx, cy, r - stroke * 0.6f, fill);
+            track.setStrokeWidth(stroke);
+            prog.setStrokeWidth(stroke);
+            RectF ov = new RectF(cx - r, cy - r, cx + r, cy + r);
+            cv.drawArc(ov, 0, 360, false, track);
+            if (progress > 0) cv.drawArc(ov, -90, 360 * progress, false, prog);
+            else if (!active) cv.drawArc(ov, 0, 360, false, prog);
+            txt.setTypeface(Typeface.DEFAULT);
+            txt.setTextSize(w * 0.075f);
+            cv.drawText(top, cx, cy - w * 0.17f, txt);
+            txt.setTypeface(Typeface.DEFAULT_BOLD);
+            txt.setTextSize(w * 0.30f);
+            cv.drawText(big, cx, cy + w * 0.11f, txt);
+            txt.setTypeface(Typeface.DEFAULT);
+            txt.setTextSize(w * 0.065f);
+            String b = progress > 0 && progress < 1 ? "استمر بالضغط…" : bottom;
+            cv.drawText(b, cx, cy + w * 0.25f, txt);
+        }
     }
 }

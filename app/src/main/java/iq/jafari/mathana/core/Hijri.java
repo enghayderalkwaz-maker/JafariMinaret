@@ -18,6 +18,12 @@ public final class Hijri {
     public static final String[] MONTHS = {"محرم", "صفر", "ربيع الأول", "ربيع الثاني", "جمادى الأولى",
             "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"};
 
+    /** أسماء الأشهر مع أوصافها المعروفة، للعرض في التاريخ والعناوين */
+    public static final String[] MONTHS_FULL = {"محرم الحرام", "صفر المظفّر", "ربيع الأول", "ربيع الثاني", "جمادى الأولى",
+            "جمادى الآخرة", "رجب الأصبّ", "شعبان المعظّم", "رمضان المبارك", "شوال المكرّم", "ذو القعدة الحرام", "ذو الحجة الحرام"};
+
+    public static String fullName(int m) { return MONTHS_FULL[(m - 1 + 12) % 12]; }
+
     public static final class HDate {
         public final int y, m, d;
         public HDate(int y, int m, int d) { this.y = y; this.m = m; this.d = d; }
@@ -26,7 +32,7 @@ public final class Hijri {
             HDate h = (HDate) o; return h.y == y && h.m == m && h.d == d;
         }
         @Override public int hashCode() { return (y * 13 + m) * 32 + d; }
-        @Override public String toString() { return d + " " + MONTHS[m - 1] + " " + y + " هـ"; }
+        @Override public String toString() { return d + " " + MONTHS_FULL[m - 1] + " " + y + " هـ"; }
     }
 
     public static String key(int y, int m) { return String.format(java.util.Locale.US, "%d-%02d", y, m); }

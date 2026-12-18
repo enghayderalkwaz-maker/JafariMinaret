@@ -72,7 +72,7 @@ public class DateConvertActivity extends BaseScreen {
             clampNote = null;
             if (hd < 1) hd = 1;
             if (hd > len) {
-                clampNote = Hijri.MONTHS[hm - 1] + " " + hy + " هـ " + len + " يوماً فقط حسب التقويم، فعُدّل اليوم إلى " + len + ".";
+                clampNote = Hijri.fullName(hm) + " " + hy + " هـ " + len + " يوماً فقط حسب التقويم، فعُدّل اليوم إلى " + len + ".";
                 hd = len;
             }
             in.addView(stepper("اليوم", String.valueOf(hd),
@@ -82,7 +82,7 @@ public class DateConvertActivity extends BaseScreen {
                         try { hd = Integer.parseInt(s.trim()); } catch (Exception ignored) { }
                         refresh();
                     })));
-            in.addView(stepper("الشهر", Hijri.MONTHS[hm - 1],
+            in.addView(stepper("الشهر", Hijri.fullName(hm),
                     () -> { prevMonth(); refresh(); },
                     () -> { nextMonth(); refresh(); },
                     () -> Ui.choose(this, "الشهر الهجري", Hijri.MONTHS, hm - 1, w -> { hm = w + 1; refresh(); })));
@@ -135,7 +135,7 @@ public class DateConvertActivity extends BaseScreen {
             String src = c.manualMonths.contains(mk) ? "مثبَّت يدوياً حسب الرؤية"
                     : c.syncedMonths.containsKey(mk) ? "حسب إعلان الرؤية (مزامنة)" : "حساب فلكي تقديري";
             LocalDate f = h.firstDay(hr.y, hr.m);
-            out.addView(Ui.text(this, "● شهر " + Hijri.MONTHS[hr.m - 1] + " " + hr.y + ": " + h.length(hr.y, hr.m)
+            out.addView(Ui.text(this, "● شهر " + Hijri.fullName(hr.m) + " " + hr.y + ": " + h.length(hr.y, hr.m)
                     + " يوماً، أوله " + Ui.gdate(f) + "\n● مصدر بداية الشهر: " + src, 13, false, Ui.MUTED));
         } catch (Exception ignored) { }
 
