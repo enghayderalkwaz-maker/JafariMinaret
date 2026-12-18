@@ -51,7 +51,7 @@ public class QuranPartsActivity extends BaseScreen {
             card.addView(r);
             LinearLayout row = Ui.hbox(this);
             int[] st = QuranParts.starts(kind)[i - 1];
-            row.addView(Ui.button(this, "📖 قراءة", v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", st[0]).putExtra("ayah", st[1]))), Ui.weight(1));
+            row.addView(Ui.button(this, "📖 قراءة", v -> startActivity(ReaderActivity.range(this, QuranParts.kindName(kind) + " " + ar(part), QuranParts.starts(kind), part - 1))), Ui.weight(1));
             if (a == null) {
                 List<Integer> one = new ArrayList<>();
                 one.add(part);

@@ -105,7 +105,16 @@ final class Ui {
         t.setTextColor(fix(color));
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        noHyphen(t);
         return t;
+    }
+
+    /** منع تقطيع الكلمة العربية عند نهاية السطر (مثل «وا-لمناسبات»): الكلمة تنزل كاملة */
+    static void noHyphen(TextView t) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+            t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        }
     }
 
     static TextView text(Context c, String s) { return text(c, s, 15, false, Color.BLACK); }
@@ -224,6 +233,7 @@ final class Ui {
 
     /** زر بسطر واحد يصغر خطه تلقائياً، لتتساوى الأزرار المتجاورة في الحجم */
     static Button eq(Context c, Button b) {
+        noHyphen(b);
         b.setMaxLines(1);
         b.setPadding(dp(c, 4), 0, dp(c, 4), 0);
         b.setAutoSizeTextTypeUniformWithConfiguration(9, Math.round(15 * scale), 1, android.util.TypedValue.COMPLEX_UNIT_SP);

@@ -45,6 +45,29 @@ public class ReaderActivity extends Activity {
     private int audioCat = 2;
     private String surahName = "";
     private int targetAyah;
+    /** قراءة جزء أو حزب: من (fromS,fromA) حتى ما قبل (endS,endA) */
+    private String rangeTitle;
+    private int fromS, fromA, endS, endA;
+
+    /** فتح جزء/حزب للقراءة المتصلة عبر السور */
+    static android.content.Intent range(android.content.Context c, String title, int[][] starts, int i) {
+        int[] st = starts[i];
+        int[] en = i + 1 < starts.length ? starts[i + 1] : new int[]{115, 1};
+        return new android.content.Intent(c, ReaderActivity.class).putExtra("surah", st[0]).putExtra("ayah", st[1])
+                .putExtra("rangeTitle", title).putExtra("fromS", st[0]).putExtra("fromA", st[1])
+                .putExtra("endS", en[0]).putExtra("endA", en[1]);
+    }
+
+    private int lastRangeSurah() { return endA <= 1 ? endS - 1 : endS; }
+
+    private void nextInRange() {
+        if (rangeTitle == null || surah >= lastRangeSurah()) return;
+        startActivity(new android.content.Intent(this, ReaderActivity.class).putExtra("surah", surah + 1)
+                .putExtra("rangeTitle", rangeTitle).putExtra("fromS", fromS).putExtra("fromA", fromA)
+                .putExtra("endS", endS).putExtra("endA", endA));
+        overridePendingTransition(0, 0);
+        finish();
+    }
     /** نص كل آية بلا رقم (للنسخ والمشاركة) — الفهرس = رقم الآية − 1 */
     private final List<String> ayat = new ArrayList<>();
     // التحديد المتعدد
@@ -81,6 +104,9 @@ public class ReaderActivity extends Activity {
         night = prefs().getBoolean("night", Ui.night);
         surah = getIntent().getIntExtra("surah", 0);
         String id = getIntent().getStringExtra("id");
+        rangeTitle = getIntent().getStringExtra("rangeTitle");
+        fromS = getIntent().getIntExtra("fromS", 0); fromA = getIntent().getIntExtra("fromA", 1);
+        endS = getIntent().getIntExtra("endS", 0); endA = getIntent().getIntExtra("endA", 1);
         ref = surah > 0 ? "Q:" + surah : "D:" + id;
         loadFont();
         title = "";
@@ -139,6 +165,7 @@ public class ReaderActivity extends Activity {
         targetAyah = getIntent().getIntExtra("ayah", 0);
         list.setOnItemClickListener((parent, view, pos, id2) -> {
             Content.Block bl = blocks.get(pos);
+            if (bl.type == 'N') { nextInRange(); return; }
             if (bl.ayah <= 0) return;
             if (selecting) toggleSelect(bl.ayah); else ayahSheet(bl.ayah);
         });
@@ -175,9 +202,19 @@ public class ReaderActivity extends Activity {
                             }
                         }
                         plain.add(a);
+                        if (rangeTitle != null && surah == fromS && fromA > 1 && i + 1 == fromA)
+                            l.add(new Content.Block('h', "▼ بداية " + rangeTitle));
+                        if (rangeTitle != null && surah == endS && endA > 1 && i + 1 == endA)
+                            l.add(new Content.Block('h', "▲ نهاية " + rangeTitle));
                         Content.Block bl = new Content.Block('a', a + " ﴿" + toArabicDigits(i + 1) + "﴾");
                         bl.ayah = i + 1;
                         l.add(bl);
+                    }
+                    if (rangeTitle != null) {
+                        if (surah == lastRangeSurah() && endA <= 1) l.add(new Content.Block('h', "▲ نهاية " + rangeTitle));
+                        if (surah < lastRangeSurah() && surah < 114)
+                            l.add(new Content.Block('N', "متابعة " + rangeTitle + ": سورة " + Content.surahs(this).get(surah).name + "  ←"));
+                        t = rangeTitle + " — " + t;
                     }
                     l.add(new Content.Block('e', "نص المصحف: مشروع تنزيل Tanzil.net — بلا تعديل"));
                     audioCat = 1;
@@ -227,6 +264,21 @@ public class ReaderActivity extends Activity {
 
     private View row(Content.Block b) {
         if (b.type == 'S') return surahFrame(b.text);
+        if (b.type == 'N') {
+            LinearLayout w = Ui.vbox(this);
+            int p = Ui.dp(this, 16);
+            w.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
+            TextView nb = Ui.text(this, b.text, 17, true, Color.WHITE);
+            nb.setTextColor(Color.WHITE);
+            nb.setGravity(Gravity.CENTER);
+            nb.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(Color.parseColor("#0F5132"));
+            g.setCornerRadius(Ui.dp(this, 16));
+            nb.setBackground(g);
+            w.addView(nb);
+            return w;
+        }
         TextView t = new TextView(this);
         if (b.text != null && b.text.indexOf("](") >= 0) {
             t.setText(Content.linked(this, b.text, night ? Color.parseColor("#D4A72C") : Ui.GREEN));

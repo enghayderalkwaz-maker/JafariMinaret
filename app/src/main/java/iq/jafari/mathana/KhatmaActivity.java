@@ -209,7 +209,7 @@ public class KhatmaActivity extends Activity {
                 k.state[i] = DONE; save(this, k); render();
                 if (k.done() == 30) completed(k);
             } else if (it.startsWith("قراءته")) {
-                startActivity(new Intent(this, ReaderActivity.class).putExtra("surah", JUZ[i][0]).putExtra("ayah", JUZ[i][1]));
+                startActivity(ReaderActivity.range(this, "الجزء " + MosqueTvActivity.ar(String.valueOf(i + 1)), JUZ, i));
             } else if (it.startsWith("إلغاء")) {
                 k.state[i] = FREE; k.names[i] = ""; save(this, k); render();
             } else if (it.startsWith("إرجاعه")) {

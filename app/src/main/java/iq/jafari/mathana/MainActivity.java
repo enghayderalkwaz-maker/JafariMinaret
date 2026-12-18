@@ -1286,11 +1286,11 @@ public class MainActivity extends Activity {
         bk.addView(Ui.title(this, "نسخة احتياطية"));
         bk.addView(Ui.text(this, "تصدير الإعدادات والبرامج والمناسبات لنقلها إلى جهاز جامع آخر (الملفات الصوتية لا تُنسخ).", 13, false, Ui.MUTED));
         LinearLayout r = Ui.hbox(this);
-        r.addView(Ui.button(this, "تصدير", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        r.addView(Ui.eq(this, Ui.button(this, "⬆ تصدير", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, "jafari-minaret-backup.json"), REQ_EXPORT)), Ui.weight(1));
-        r.addView(Ui.button(this, "استيراد", v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)), Ui.weight(1));
+                .putExtra(Intent.EXTRA_TITLE, "jafari-minaret-backup.json"), REQ_EXPORT))), Ui.eqLp(this, 50));
+        r.addView(Ui.eq(this, Ui.button(this, "⬇ استيراد", v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE))), Ui.eqLp(this, 50));
         bk.addView(r);
         box.addView(bk);
 
@@ -1323,28 +1323,28 @@ public class MainActivity extends Activity {
         about.addView(Ui.text(this, "للملاحظات والاقتراحات والإبلاغ عن الأخطاء تواصل معنا:", 13, false, Ui.MUTED));
         final String verF = ver;
         LinearLayout cr = Ui.hbox(this);
-        cr.addView(Ui.button(this, "✉ البريد", v -> {
+        cr.addView(Ui.eq(this, Ui.button(this, "✉ البريد", v -> {
             Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + CONTACT_EMAIL))
                     .putExtra(Intent.EXTRA_SUBJECT, "المئذنة الجعفرية " + verF);
             try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "لا يوجد تطبيق بريد في هذا الهاتف", Toast.LENGTH_LONG).show(); }
-        }), Ui.weight(1));
-        cr.addView(Ui.button(this, "💬 واتساب", v -> {
+        })), Ui.eqLp(this, 50));
+        cr.addView(Ui.eq(this, Ui.button(this, "💬 واتساب", v -> {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + CONTACT_WHATSAPP
                     + "?text=" + Uri.encode("السلام عليكم، بخصوص تطبيق المئذنة الجعفرية " + verF + ": ")));
             try { startActivity(i); } catch (Exception e) { Toast.makeText(this, "تعذّر فتح واتساب", Toast.LENGTH_LONG).show(); }
-        }), Ui.weight(1));
+        })), Ui.eqLp(this, 50));
         about.addView(cr);
         LinearLayout sr = Ui.hbox(this);
-        sr.addView(Ui.button(this, "↗ مشاركة التطبيق", v -> {
+        sr.addView(Ui.eq(this, Ui.button(this, "↗ مشاركة التطبيق", v -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
                     "تطبيق «المئذنة الجعفرية» — الأذان والمواقيت الجعفرية والأدعية والزيارات، مجاني بلا إعلانات:\n"
                             + "https://play.google.com/store/apps/details?id=" + getPackageName());
             startActivity(Intent.createChooser(i, "مشاركة التطبيق"));
-        }), Ui.weight(1));
-        sr.addView(Ui.button(this, "★ تقييم التطبيق", v -> {
+        })), Ui.eqLp(this, 50));
+        sr.addView(Ui.eq(this, Ui.button(this, "★ تقييم التطبيق", v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName()))); }
             catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()))); }
-        }), Ui.weight(1));
+        })), Ui.eqLp(this, 50));
         about.addView(sr);
         box.addView(about);
     }
