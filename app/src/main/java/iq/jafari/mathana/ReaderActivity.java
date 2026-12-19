@@ -60,13 +60,23 @@ public class ReaderActivity extends Activity {
 
     private int lastRangeSurah() { return endA <= 1 ? endS - 1 : endS; }
 
-    private void nextInRange() {
-        if (rangeTitle == null || surah >= lastRangeSurah()) return;
-        startActivity(new android.content.Intent(this, ReaderActivity.class).putExtra("surah", surah + 1)
-                .putExtra("rangeTitle", rangeTitle).putExtra("fromS", fromS).putExtra("fromA", fromA)
-                .putExtra("endS", endS).putExtra("endA", endA));
-        overridePendingTransition(0, 0);
-        finish();
+    /** نصوص آيات كل سورة في قراءة الجزء/الحزب */
+    private final java.util.Map<Integer, List<String>> rangeAyat = new java.util.HashMap<>();
+
+    /** في قراءة الجزء: تصبح سورة الآية التي لمستها هي «السورة الحالية» لأدوات الآية (التفسير، النسخ، العلامة، الاستماع) */
+    private void activate(int s) {
+        if (rangeTitle == null || s <= 0 || s == surah) return;
+        surah = s;
+        try { surahName = Content.surahs(this).get(s - 1).name; } catch (Exception ignored) { }
+        ayat.clear();
+        List<String> l = rangeAyat.get(s);
+        if (l != null) ayat.addAll(l);
+        if (selecting) selected.clear();
+    }
+
+    private boolean hasAyah(int s, int a) {
+        for (Content.Block b : blocks) if (b.surah == s && b.ayah == a) return true;
+        return false;
     }
     /** نص كل آية بلا رقم (للنسخ والمشاركة) — الفهرس = رقم الآية − 1 */
     private final List<String> ayat = new ArrayList<>();
@@ -162,16 +172,17 @@ public class ReaderActivity extends Activity {
         };
         list.setAdapter(adapter);
         applyTheme();
-        targetAyah = getIntent().getIntExtra("ayah", 0);
+        targetAyah = rangeTitle != null ? 0 : getIntent().getIntExtra("ayah", 0);
         list.setOnItemClickListener((parent, view, pos, id2) -> {
             Content.Block bl = blocks.get(pos);
-            if (bl.type == 'N') { nextInRange(); return; }
             if (bl.ayah <= 0) return;
+            activate(bl.surah);
             if (selecting) toggleSelect(bl.ayah); else ayahSheet(bl.ayah);
         });
         list.setOnItemLongClickListener((parent, view, pos, id2) -> {
             Content.Block bl = blocks.get(pos);
             if (bl.ayah <= 0) return false;
+            activate(bl.surah);
             if (!selecting) { selecting = true; selected.clear(); }
             toggleSelect(bl.ayah);
             return true;
@@ -185,7 +196,38 @@ public class ReaderActivity extends Activity {
             String t = "";
             String err = null;
             try {
-                if (surah > 0) {
+                if (surah > 0 && rangeTitle != null) {
+                    // الجزء/الحزب منفرداً: من أول آية فيه إلى آخر آية، متصلاً عبر السور
+                    t = rangeTitle;
+                    int last = lastRangeSurah();
+                    for (int sNo = fromS; sNo <= last && sNo <= 114; sNo++) {
+                        Content.Surah s = Content.surahs(this).get(sNo - 1);
+                        String[] arr = Content.surahAyat(this, sNo);
+                        int a0 = sNo == fromS ? fromA : 1;
+                        int a1 = sNo == endS ? endA - 1 : arr.length;
+                        List<String> pl = new ArrayList<>();
+                        for (String x : arr) pl.add(x);
+                        if (a0 == 1) l.add(new Content.Block('S', "سورة " + s.name));
+                        for (int i = a0 - 1; i < a1 && i < arr.length; i++) {
+                            String a = arr[i];
+                            if (i == 0 && sNo != 1 && sNo != 9) {
+                                String[] w = a.split(" ", 5);
+                                if (w.length == 5 && w[0].contains("سْمِ")) {
+                                    l.add(new Content.Block('B', w[0] + " " + w[1] + " " + w[2] + " " + w[3]));
+                                    a = w[4];
+                                    pl.set(0, a);
+                                }
+                            }
+                            Content.Block bl = new Content.Block('a', a + " ﴿" + toArabicDigits(i + 1) + "﴾");
+                            bl.ayah = i + 1;
+                            bl.surah = sNo;
+                            l.add(bl);
+                        }
+                        rangeAyat.put(sNo, pl);
+                        if (sNo == fromS) { sn[0] = s.name; plain.addAll(pl); }
+                    }
+                    audioCat = 1;
+                } else if (surah > 0) {
                     Content.Surah s = Content.surahs(this).get(surah - 1);
                     t = "سورة " + s.name;
                     sn[0] = s.name;
@@ -202,19 +244,10 @@ public class ReaderActivity extends Activity {
                             }
                         }
                         plain.add(a);
-                        if (rangeTitle != null && surah == fromS && fromA > 1 && i + 1 == fromA)
-                            l.add(new Content.Block('h', "▼ بداية " + rangeTitle));
-                        if (rangeTitle != null && surah == endS && endA > 1 && i + 1 == endA)
-                            l.add(new Content.Block('h', "▲ نهاية " + rangeTitle));
                         Content.Block bl = new Content.Block('a', a + " ﴿" + toArabicDigits(i + 1) + "﴾");
                         bl.ayah = i + 1;
+                        bl.surah = surah;
                         l.add(bl);
-                    }
-                    if (rangeTitle != null) {
-                        if (surah == lastRangeSurah() && endA <= 1) l.add(new Content.Block('h', "▲ نهاية " + rangeTitle));
-                        if (surah < lastRangeSurah() && surah < 114)
-                            l.add(new Content.Block('N', "متابعة " + rangeTitle + ": سورة " + Content.surahs(this).get(surah).name + "  ←"));
-                        t = rangeTitle + " — " + t;
                     }
                     l.add(new Content.Block('e', "نص المصحف: مشروع تنزيل Tanzil.net — بلا تعديل"));
                     audioCat = 1;
@@ -264,21 +297,6 @@ public class ReaderActivity extends Activity {
 
     private View row(Content.Block b) {
         if (b.type == 'S') return surahFrame(b.text);
-        if (b.type == 'N') {
-            LinearLayout w = Ui.vbox(this);
-            int p = Ui.dp(this, 16);
-            w.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
-            TextView nb = Ui.text(this, b.text, 17, true, Color.WHITE);
-            nb.setTextColor(Color.WHITE);
-            nb.setGravity(Gravity.CENTER);
-            nb.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(Color.parseColor("#0F5132"));
-            g.setCornerRadius(Ui.dp(this, 16));
-            nb.setBackground(g);
-            w.addView(nb);
-            return w;
-        }
         TextView t = new TextView(this);
         if (b.text != null && b.text.indexOf("](") >= 0) {
             t.setText(Content.linked(this, b.text, night ? Color.parseColor("#D4A72C") : Ui.GREEN));
@@ -316,11 +334,11 @@ public class ReaderActivity extends Activity {
                 t.setLineSpacing(0, lineSp);
                 t.setPadding(p, Ui.dp(this, 7), p, Ui.dp(this, 7));
                 if (b.ayah > 0) {
-                    if (selecting && selected.contains(b.ayah))
+                    if (selecting && selected.contains(b.ayah) && b.surah == surah)
                         t.setBackgroundColor(night ? Color.parseColor("#3A3320") : Color.parseColor("#FFF0C2"));
-                    else if (playBar != null && playBar.getVisibility() == View.VISIBLE && b.ayah == playingAyah)
+                    else if (playBar != null && playBar.getVisibility() == View.VISIBLE && b.ayah == playingAyah && b.surah == surah)
                         t.setBackgroundColor(night ? Color.parseColor("#1F3A2C") : Color.parseColor("#DDEFE4"));
-                    else if (b.ayah == flashAyah)
+                    else if (b.ayah == flashAyah && b.surah == surah)
                         t.setBackgroundColor(night ? Color.parseColor("#2A2A2A") : Color.parseColor("#F1ECDD"));
                 }
         }
@@ -334,7 +352,7 @@ public class ReaderActivity extends Activity {
         int pos = list.getFirstVisiblePosition();
         for (int i = Math.max(0, pos); i < blocks.size(); i++) {
             if (blocks.get(i).ayah > 0) {
-                prefs().edit().putInt("lastS", surah).putInt("lastA", blocks.get(i).ayah).apply();
+                prefs().edit().putInt("lastS", blocks.get(i).surah > 0 ? blocks.get(i).surah : surah).putInt("lastA", blocks.get(i).ayah).apply();
                 return;
             }
         }
@@ -374,7 +392,7 @@ public class ReaderActivity extends Activity {
     }
 
     private int blockIndex(int ayah) {
-        for (int i = 0; i < blocks.size(); i++) if (blocks.get(i).ayah == ayah) return i;
+        for (int i = 0; i < blocks.size(); i++) if (blocks.get(i).ayah == ayah && blocks.get(i).surah == surah) return i;
         return -1;
     }
 
@@ -524,7 +542,10 @@ public class ReaderActivity extends Activity {
             });
             mp.setOnCompletionListener(m -> {
                 if (ayahPlayer != m) return;
-                if (playContinuous && n < ayat.size()) playAyah(n + 1); else stopAyah();
+                if (!playContinuous) stopAyah();
+                else if (rangeTitle == null ? n < ayat.size() : hasAyah(surah, n + 1)) playAyah(n + 1);
+                else if (rangeTitle != null && hasAyah(surah + 1, 1)) { activate(surah + 1); playAyah(1); }
+                else stopAyah();
             });
             mp.setOnErrorListener((m, what, extra) -> {
                 if (ayahPlayer == m) {

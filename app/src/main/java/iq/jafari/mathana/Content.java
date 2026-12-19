@@ -39,6 +39,8 @@ public final class Content {
         public final String text;
         /** رقم الآية لكتل القرآن (0 لغيرها) */
         public int ayah;
+        /** رقم السورة لكتل القرآن (يفرّق بين آيات السور في قراءة الجزء/الحزب) */
+        public int surah;
         Block(char t, String x) { type = t; text = x; }
     }
 
