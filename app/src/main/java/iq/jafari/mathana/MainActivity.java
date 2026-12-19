@@ -216,6 +216,7 @@ public class MainActivity extends Activity {
         Notify.scheduleAll(this);
         Notify.refreshOngoing(this);
         PrayerWidget.updateAll(this);
+        if (pendingTab >= 0) { tab = pendingTab; pendingTab = -1; }
         render();
         autoLocate();
         if (Store.state(this).getBoolean("setupDone", false) && DefaultAdhan.missing(cfg())) DefaultAdhan.ensure(this, this::render);
@@ -289,6 +290,13 @@ public class MainActivity extends Activity {
     private android.widget.Button eq(android.widget.Button b) { return Ui.eq(this, b); }
 
     private LinearLayout.LayoutParams eqLp() { return Ui.eqLp(this, 46); }
+
+    /** فتح تبويب معيّن من شاشة أخرى (مثل الدليل المصوّر) */
+    static int pendingTab = -1;
+    static void openTab(android.app.Activity from, int t) {
+        pendingTab = t;
+        from.startActivity(new Intent(from, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
 
     private static String shortHm(int m, boolean h24) { return Ui.hm(m, h24).replace(" ص", "").replace(" م", ""); }
 
@@ -479,6 +487,17 @@ public class MainActivity extends Activity {
         Config c = cfg();
         Planner pl = Store.planner(this);
         LocalDate today = LocalDate.now();
+        LinearLayout gc = HomeUi.card(this);
+        gc.setBackground(HomeUi.rounded(this, Ui.GREEN, 20));
+        LinearLayout gr = HomeUi.listRow(this, "play", Color.WHITE, "الدليل المصوّر للجامع",
+                "تنزيل الملفات، برنامج تجريبي، ربط المكبّر وشاشة الجامع — خطوة بخطوة", HomeUi.icon(this, "chev", Color.WHITE, 18),
+                v -> startActivity(new Intent(this, GuideActivity.class)));
+        for (int i = 0; i < gr.getChildCount(); i++) if (gr.getChildAt(i) instanceof LinearLayout) {
+            LinearLayout tx = (LinearLayout) gr.getChildAt(i);
+            for (int k = 0; k < tx.getChildCount(); k++) if (tx.getChildAt(k) instanceof TextView) ((TextView) tx.getChildAt(k)).setTextColor(Color.WHITE);
+        }
+        gc.addView(gr);
+        box.addView(gc);
         HomeUi.group(this, box, "أدوات الجامع", new Object[][]{
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
@@ -557,7 +576,8 @@ public class MainActivity extends Activity {
         HomeUi.group(this, box, "العبادات", new Object[][]{
                 {"clock", "عدّاد الركعات", go(RakaActivity.class)},
                 {"chart", "سجل القضاء", go(FaraidActivity.class)},
-                {"kaaba", "الطواف والسعي", go(TawafActivity.class)},
+                {"kaaba", "مناسك الحج والعمرة", go(HajjActivity.class)},
+                {"repeat", "الطواف والسعي", go(TawafActivity.class)},
                 {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()}});
         HomeUi.group(this, box, "الذكرى والمسير", new Object[][]{
                 {"heart", "ذكرى الأحباب", go(AhibbaActivity.class)},

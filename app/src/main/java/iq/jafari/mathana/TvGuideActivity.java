@@ -89,6 +89,7 @@ public class TvGuideActivity extends BaseScreen {
                 14, false, Ui.INK));
         box.addView(tips);
 
+        box.addView(Ui.button(this, "▶ الدليل المصوّر (ربط الهاتف بالمكبّر وشاشة الجامع)", v -> startActivity(new android.content.Intent(this, GuideActivity.class).putExtra("step", 5))));
         box.addView(Ui.primary(this, "📺 تشغيل شاشة الجامع الآن", v -> startActivity(new Intent(this, MosqueTvActivity.class))));
         box.addView(Ui.button(this, "إعداد اسم الجامع والإقامة والإعلان", v -> MosqueTvActivity.settings(this, null)));
     }

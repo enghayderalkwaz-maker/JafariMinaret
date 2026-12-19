@@ -131,6 +131,14 @@
             android:exported="false" />
 
         <activity
+            android:name=".HajjActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".GuideActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".TvGuideActivity"
             android:exported="false" />
 

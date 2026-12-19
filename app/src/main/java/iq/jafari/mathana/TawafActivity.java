@@ -110,6 +110,10 @@ public class TawafActivity extends BaseScreen {
         r.addView(Ui.button(this, "بدء من جديد", v -> Ui.confirm(this, "تصفير العدّاد؟", () -> { sp().edit().putString("t" + mode, "").apply(); refresh(); })), Ui.weight(1));
         box.addView(r);
 
+        HomeUi.actionRow(this, box,
+                HomeUi.action(this, "dua", mode == 0 ? "أدعية الطواف" : "أدعية السعي", Ui.GREEN, v -> HajjActivity.open(this, mode == 0 ? "dua_tawaf" : "dua_sai")),
+                HomeUi.action(this, "kaaba", "مناسك الحج والعمرة", Ui.GREEN, v -> HajjActivity.open(this, null)));
+
         LinearLayout opt = Ui.card(this);
         opt.addView(Ui.row(this, "صوت إعلان الشوط", voiceLabel(), v -> chooseVoice()));
         opt.addView(Ui.row(this, "سرعة النطق", RATES[Math.max(0, Math.min(2, sp().getInt("rate", 1)))], v ->
