@@ -1,5 +1,5 @@
 # سياسة الخصوصية — تطبيق «المئذنة الجعفرية»
-آخر تحديث: 15 كانون الأول 2026 (الإصدار 2.4.4)
+آخر تحديث: 19 كانون الأول 2026 (الإصدار 2.8.0)
 
 «المئذنة الجعفرية» تطبيق مجاني لتشغيل الأذان والبرامج الدينية في الجوامع. لا يحتوي على إعلانات، ولا يتطلب إنشاء حساب، ولا يجمع أي بيانات لأغراض التسويق أو التحليل.
 
@@ -23,8 +23,9 @@
 - **everyayah.com**: للاستماع إلى الآية الواحدة عندما تضغط «الاستماع إلى الآية».
 - **archive.org**: مصدر احتياطي للأصوات إن لم تتوفر على GitHub.
 - **روابط تنزيل الصوتيات** التي تدخلها أنت بنفسك.
+- **Google Firebase** (firebasedatabase.app): عدّاد التنصيبات العام الظاهر في «الضبط». عند أول فتح للتطبيق يُرسل طلب واحد مجهول يزيد العدد واحداً، ثم يُقرأ العدد لعرضه. لا يُرسل أي معرّف للجهاز أو للمستخدم ولا أي بيانات شخصية.
 
-هذه الخدمات قد ترى عنوان الإنترنت (IP) الخاص بجهازك كأي اتصال بالإنترنت، وتخضع لسياسات الخصوصية الخاصة بها. لا يرسل التطبيق أي بيانات إلى مطوّر التطبيق، ولا يبيع أو يشارك أي بيانات مع أي جهة.
+هذه الخدمات قد ترى عنوان الإنترنت (IP) الخاص بجهازك كأي اتصال بالإنترنت، وتخضع لسياسات الخصوصية الخاصة بها. لا يرسل التطبيق أي بيانات شخصية إلى مطوّر التطبيق (عدا الزيادة المجهولة في عدّاد التنصيبات)، ولا يبيع أو يشارك أي بيانات مع أي جهة.
 
 ## الأذونات
 - الموقع: لحساب المواقيت.
@@ -42,7 +43,7 @@
 ---
 
 # Privacy Policy — "Jafari Minaret" (المئذنة الجعفرية)
-Last updated: December 15, 2026 (version 2.4.4)
+Last updated: December 19, 2026 (version 2.8.0)
 
 Jafari Minaret is a free app that plays the adhan (call to prayer) and religious audio programs in mosques. It contains no ads, requires no account, and collects no data for marketing or analytics.
 
@@ -58,6 +59,7 @@ Jafari Minaret is a free app that plays the adhan (call to prayer) and religious
 **Optional internet use** (the app works fully offline; all connections use HTTPS):
 - AlAdhan (api.aladhan.com): receives coordinates and date to verify prayer times, only on request or during setup.
 - ipwho.is and ipapi.co: approximate location from IP address, only if GPS location fails while you request it.
+- Google Firebase (firebasedatabase.app): the public install counter shown in Settings. On first launch the app sends one anonymous request that increments the count by one, then reads the total to display it. No device or user identifier and no personal data is sent.
 - GitHub (raw.githubusercontent.com): downloads the Hijri month-start file. No personal data is sent.
 - Audio download links that you enter yourself.
 

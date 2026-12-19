@@ -221,6 +221,7 @@ public class MainActivity extends Activity {
         autoLocate();
         if (Store.state(this).getBoolean("setupDone", false) && DefaultAdhan.missing(cfg())) DefaultAdhan.ensure(this, this::render);
         new Thread(() -> QuranRadioActivity.prefetch(getApplicationContext())).start();
+        new Thread(() -> Counter.registerOnce(getApplicationContext())).start();
         Updater.check(this);   // نسخة أحدث على Google Play؟
         h.removeCallbacks(tick);
         h.post(tick);
@@ -1367,7 +1368,52 @@ public class MainActivity extends Activity {
         })), Ui.eqLp(this, 50));
         about.addView(sr);
         box.addView(about);
+
+        // ------------------------------------------------ عدّاد التنصيبات (يظهر للجميع)
+        LinearLayout cc = HomeUi.card(this);
+        cc.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        cc.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView cl = Ui.text(this, "عدد من نصّبوا التطبيق", 15, true, Ui.MUTED);
+        cl.setGravity(Gravity.CENTER);
+        cc.addView(cl);
+        counterView = Ui.text(this, fmtCount(Counter.lastKnown(this)), 34, true, Ui.GREEN);
+        counterView.setGravity(Gravity.CENTER);
+        cc.addView(counterView);
+        TextView cn = Ui.text(this, "﴿وَأَمَّا مَا يَنفَعُ النَّاسَ فَيَمْكُثُ فِي الْأَرْضِ﴾", 15, false, Ui.GOLD);
+        cn.setTypeface(Fonts.typeface(this, "q"));
+        cn.setGravity(Gravity.CENTER);
+        cc.addView(cn);
+        counterCard = cc;
+        cc.setVisibility(Counter.enabled(this) || Counter.lastKnown(this) >= 0 ? View.VISIBLE : View.GONE);
+        box.addView(cc);
+        h.removeCallbacks(counterTick);
+        h.post(counterTick);
     }
+
+    private TextView counterView;
+    private View counterCard;
+
+    private static String fmtCount(long n) {
+        if (n < 0) return "…";
+        return HomeUi.ar(String.format(Locale.US, "%,d", n).replace(',', '٬'));
+    }
+
+    /** يقرأ العدد الآن ثم كل دقيقة ما دام «الضبط» مفتوحاً */
+    private final Runnable counterTick = new Runnable() {
+        @Override public void run() {
+            if (tab != 3 || counterView == null) return;
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                long n = Counter.read(app);
+                h.post(() -> {
+                    if (counterView == null || tab != 3) return;
+                    if (n >= 0) { counterView.setText(fmtCount(n)); counterCard.setVisibility(View.VISIBLE); }
+                    else if (!Counter.enabled(app)) counterCard.setVisibility(View.GONE);
+                });
+            }).start();
+            h.postDelayed(this, 60_000);
+        }
+    };
 
     static final String CONTACT_EMAIL = "hayderalkwaz12122002@gmail.com";
     static final String CONTACT_WHATSAPP = "9647706010761";

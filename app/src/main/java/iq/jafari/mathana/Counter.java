@@ -1,0 +1,81 @@
+package iq.jafari.mathana;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * عدّاد التنصيبات العام (يظهر للجميع في نهاية «الضبط»).
+ * - رابط قاعدة Firebase Realtime Database يُقرأ من app-config.json في مستودع GitHub نفسه
+ *   (بجانب hijri.json)، فيمكن ضبطه أو تغييره دون إصدار جديد. إن كان فارغاً يختفي الحقل.
+ * - عند أول فتح بعد التنصيب يرسل الجهاز إشارة واحدة مجهولة: زيادة العدد ١ (ServerValue.increment).
+ *   لا يُرسل أي معرّف أو معلومة شخصية.
+ * - القراءة: GET stats/installs.json ويُضاف إليه رقم ابتدائي اختياري "base".
+ */
+final class Counter {
+    private Counter() {}
+
+    private static SharedPreferences sp(Context c) { return c.getSharedPreferences("counter", Context.MODE_PRIVATE); }
+
+    static String configUrl(Context c) {
+        String h = Net.hijriUrl(Store.get(c));
+        if (h == null || h.isEmpty()) return "";
+        int i = h.lastIndexOf('/');
+        return i > 0 ? h.substring(0, i + 1) + "app-config.json" : "";
+    }
+
+    /** يجلب الإعداد مرة كل ٦ ساعات على الأكثر */
+    static void refreshConfig(Context c) {
+        long last = sp(c).getLong("cfgAt", 0);
+        if (System.currentTimeMillis() - last < 6 * 3600_000L && sp(c).contains("db")) return;
+        String u = configUrl(c);
+        if (u.isEmpty()) return;
+        try {
+            JSONObject j = new JSONObject(Net.get(u + "?t=" + System.currentTimeMillis() / 600000));
+            String db = j.optString("counterUrl", "").trim();
+            while (db.endsWith("/")) db = db.substring(0, db.length() - 1);
+            sp(c).edit().putString("db", db).putLong("base", j.optLong("counterBase", 0)).putLong("cfgAt", System.currentTimeMillis()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static boolean enabled(Context c) { return !sp(c).getString("db", "").isEmpty(); }
+
+    /** يسجّل هذا التنصيب مرة واحدة فقط (يُستدعى على خيط خلفي) */
+    static void registerOnce(Context c) {
+        refreshConfig(c);
+        if (sp(c).getBoolean("registered", false) || !enabled(c)) return;
+        try {
+            HttpURLConnection con = (HttpURLConnection) new URL(sp(c).getString("db", "") + "/stats/installs.json").openConnection();
+            con.setRequestMethod("PUT");
+            con.setDoOutput(true);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(20000);
+            con.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream o = con.getOutputStream()) { o.write("{\".sv\":{\"increment\":1}}".getBytes(StandardCharsets.UTF_8)); }
+            int code = con.getResponseCode();
+            con.disconnect();
+            if (code == 200) sp(c).edit().putBoolean("registered", true).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** العدد الحالي، أو -1 إن تعذّر (يُستدعى على خيط خلفي) */
+    static long read(Context c) {
+        refreshConfig(c);
+        if (!enabled(c)) return -1;
+        try {
+            String s = Net.get(sp(c).getString("db", "") + "/stats/installs.json").trim();
+            long n = "null".equals(s) ? 0 : Long.parseLong(s.replaceAll("[^0-9]", ""));
+            long v = n + sp(c).getLong("base", 0);
+            sp(c).edit().putLong("last", v).apply();
+            return v;
+        } catch (Exception e) { return -1; }
+    }
+
+    static long lastKnown(Context c) { return sp(c).getLong("last", -1); }
+}
