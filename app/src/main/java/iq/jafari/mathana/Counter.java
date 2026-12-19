@@ -40,9 +40,18 @@ final class Counter {
             JSONObject j = new JSONObject(Net.get(u + "?t=" + System.currentTimeMillis() / 600000));
             String db = j.optString("counterUrl", "").trim();
             while (db.endsWith("/")) db = db.substring(0, db.length() - 1);
-            sp(c).edit().putString("db", db).putLong("base", j.optLong("counterBase", 0)).putLong("cfgAt", System.currentTimeMillis()).apply();
+            sp(c).edit().putString("db", db).putString("apiKey", j.optString("apiKey", "").trim()).putString("istifta", j.optString("istiftaWhatsapp", "").trim()).putLong("base", j.optLong("counterBase", 0)).putLong("cfgAt", System.currentTimeMillis()).apply();
         } catch (Exception ignored) { }
     }
+
+    /** رابط قاعدة Firebase (فارغ إن لم تُضبط) */
+    static String db(Context c) { return sp(c).getString("db", ""); }
+
+    /** مفتاح Web API لـ Firebase (لدخول المشرف) */
+    static String apiKey(Context c) { return sp(c).getString("apiKey", ""); }
+
+    /** رقم واتساب قسم الاستفتاءات (فارغ = الإرسال عبر الموقع الرسمي) */
+    static String istiftaPhone(Context c) { refreshConfig(c); return sp(c).getString("istifta", ""); }
 
     static boolean enabled(Context c) { return !sp(c).getString("db", "").isEmpty(); }
 

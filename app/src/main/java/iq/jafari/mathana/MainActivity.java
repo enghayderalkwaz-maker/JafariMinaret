@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
         super.onResume();
         Scheduler.scheduleNext(this);
         SyncJob.schedule(this);
+        MosqueNews.schedule(this);
         Notify.scheduleAll(this);
         Notify.refreshOngoing(this);
         PrayerWidget.updateAll(this);
@@ -504,6 +505,7 @@ public class MainActivity extends Activity {
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
                 {"image", "بطاقات النعي", go(PosterListActivity.class)},
                 {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)},
+                {"bell", "إعلانات الجامع", go(MosqueNewsActivity.class)},
                 {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
@@ -553,11 +555,14 @@ public class MainActivity extends Activity {
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"speaker", "برنامج المئذنة", (View.OnClickListener) v -> { tab = 1; render(); }},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
-                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)}});
+                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)},
+                {"bell", "إعلانات الجوامع", go(MosqueNewsActivity.class)}});
         HomeUi.group(this, box, "الذكر والتلاوة", new Object[][]{
                 {"quran", "المصحف الشريف", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
+                {"users", "الختمة الجماعية", go(GlobalKhatmaActivity.class)},
+                {"info", "الاستفتاءات الشرعية", go(IstiftaActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
                 {"dua", "الأدعية", (View.OnClickListener) v -> startActivity(sec("dua", "الأدعية"))},
                 {"pin", "الزيارات", (View.OnClickListener) v -> startActivity(sec("ziyarat", "الزيارات"))},
@@ -573,7 +578,8 @@ public class MainActivity extends Activity {
                 {"cal", "الرزنامة", (View.OnClickListener) v -> { tab = 4; render(); }},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
                 {"convert", "محوّل التاريخ", go(DateConvertActivity.class)},
-                {"qibla", "اتجاه القبلة", go(QiblaActivity.class)}});
+                {"qibla", "اتجاه القبلة", go(QiblaActivity.class)},
+                {"sun", "صلاة الآيات", go(AyatActivity.class)}});
         HomeUi.group(this, box, "العبادات", new Object[][]{
                 {"clock", "عدّاد الركعات", go(RakaActivity.class)},
                 {"chart", "سجل القضاء", go(FaraidActivity.class)},

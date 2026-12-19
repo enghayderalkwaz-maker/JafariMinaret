@@ -1,4 +1,6 @@
 {
   "counterUrl": "https://jafariminaret-default-rtdb.europe-west1.firebasedatabase.app",
-  "counterBase": 0
+  "counterBase": 0,
+  "apiKey": "",
+  "istiftaWhatsapp": ""
 }

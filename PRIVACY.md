@@ -1,5 +1,5 @@
 # سياسة الخصوصية — تطبيق «المئذنة الجعفرية»
-آخر تحديث: 19 كانون الأول 2026 (الإصدار 2.8.0)
+آخر تحديث: 19 كانون الأول 2026 (الإصدار 2.9.0)
 
 «المئذنة الجعفرية» تطبيق مجاني لتشغيل الأذان والبرامج الدينية في الجوامع. لا يحتوي على إعلانات، ولا يتطلب إنشاء حساب، ولا يجمع أي بيانات لأغراض التسويق أو التحليل.
 
@@ -13,6 +13,31 @@
 - **الموقع في «رفيق المشّاية»**: يُستعمل أثناء فتح الشاشة فقط لتقدير موضعك على الطريق، ولا يُرسل إلا إذا اخترت أنت إرسال موقعك عبر واتساب.
 - **التقرير اليومي ونص الختمة**: يُنشآن داخل الهاتف، ولا يُرسلان إلا إذا اخترت أنت مشاركتهما عبر واتساب أو غيره.
 
+## الختمة الجماعية (محتوى يظهر لكل المستخدمين)
+عند اشتراكك في «الختمة الجماعية» تُحفظ في قاعدة Google Firebase البيانات التالية، ويراها كل مستخدمي التطبيق:
+- **رقم الجزء الذي استلمته ووقت الاستلام والإكمال**.
+- **اسمك إن كتبته** (اختياري؛ إن تركته فارغاً يظهر «قارئ»).
+- **معرّف عشوائي** يُنشئه التطبيق على هاتفك ليعرف جزءك، ولا يرتبط بهويتك أو برقم هاتفك أو بأي حساب.
+- **أسماء المرحومين** التي تضيفها أنت لتُهدى إليها الختمات، وتظهر لكل المشتركين.
+
+لا تكتب في هذه الحقول أي معلومة لا تريد أن يراها الآخرون. ولا يُجمع رقم الهاتف أو البريد أو الموقع في الختمة الجماعية.
+
+**الإبلاغ والإشراف**: يستطيع أي مستخدم الإبلاغ عن اسم غير لائق بالضغط عليه. يُخفى الاسم تلقائياً عند تكرار البلاغات، ويراجعه مشرف التطبيق فيحذفه أو يبقيه. يُحفظ البلاغ في القاعدة مع وقته فقط، دون أي معلومة عن المُبلِّغ.
+
+**طلب حذف اسم**: لحذف اسم أضفته أو اسمك من قائمة القراء، راسلنا عبر رابط التواصل أدناه وسيُحذف.
+
+## إعلانات الجوامع
+- **مسؤول الجامع**: عند تسجيل جامعه يُحفظ في Firebase اسم الجامع والمدينة ومعرّف حساب مجهول يُنشأ على هاتفه تلقائياً (بلا بريد أو رقم هاتف)، والإعلانات التي ينشرها مع وقتها. يراها كل من يتابع الجامع برمزه.
+- **المصلّي المتابع**: رموز الجوامع التي يتابعها محفوظة في هاتفه فقط. يفحص التطبيق الإعلانات الجديدة دورياً عند توفر الإنترنت، ولا يُرسل أي معلومة عن المتابع.
+- يمكن الإبلاغ عن أي إعلان غير لائق، ويراجعه مشرف التطبيق.
+
+## صلاة الآيات
+مواعيد الكسوف والخسوف تُحسب داخل الهاتف من موقعك المحفوظ، ولا يُرسل الموقع لأي جهة.
+
+## الاستفتاءات الشرعية
+- عند البحث عن استفتاءات مشابهة تُرسل **كلمات البحث فقط** إلى الموقع الرسمي لمكتب سماحة السيد السيستاني (sistani.org) لعرض نتائجه.
+- نص الاستفتاء واسمك وبقية البيانات تُكتب داخل الهاتف ولا تُرسل إلى مطوّر التطبيق. لا تُرسل إلى المكتب إلا عندما تضغط أنت «إرسال» في واتساب أو في نموذج الموقع الرسمي، وتخضع عندها لسياسة واتساب أو الموقع.
+
 ## الاتصال بالإنترنت (اختياري)
 يعمل التطبيق بدون إنترنت. عند توفر الاتصال قد يتصل بالخدمات التالية، وكل الاتصالات مشفّرة (HTTPS):
 - **AlAdhan** (api.aladhan.com): تُرسل إليه إحداثيات الموقع والتاريخ للتحقق من صحة المواقيت، فقط عندما تطلب ذلك أو أثناء الإعداد الأول.
@@ -23,9 +48,11 @@
 - **everyayah.com**: للاستماع إلى الآية الواحدة عندما تضغط «الاستماع إلى الآية».
 - **archive.org**: مصدر احتياطي للأصوات إن لم تتوفر على GitHub.
 - **روابط تنزيل الصوتيات** التي تدخلها أنت بنفسك.
-- **Google Firebase** (firebasedatabase.app): عدّاد التنصيبات العام الظاهر في «الضبط». عند أول فتح للتطبيق يُرسل طلب واحد مجهول يزيد العدد واحداً، ثم يُقرأ العدد لعرضه. لا يُرسل أي معرّف للجهاز أو للمستخدم ولا أي بيانات شخصية.
+- **Google Firebase** (firebasedatabase.app): عدّاد التنصيبات العام الظاهر في «الضبط»: عند أول فتح للتطبيق يُرسل طلب واحد مجهول يزيد العدد واحداً، ثم يُقرأ العدد لعرضه. وتُحفظ فيه بيانات «الختمة الجماعية» الموضّحة أعلاه.
+- **Google Firebase Authentication** (identitytoolkit.googleapis.com): لدخول مشرف التطبيق، ولحساب مجهول يُنشأ تلقائياً لمسؤول الجامع الذي يسجّل جامعه. لا يُطلب من عموم المستخدمين أي حساب.
+- **sistani.org**: الموقع الرسمي لمكتب سماحة السيد السيستاني، للبحث في الاستفتاءات المنشورة عندما تطلب ذلك.
 
-هذه الخدمات قد ترى عنوان الإنترنت (IP) الخاص بجهازك كأي اتصال بالإنترنت، وتخضع لسياسات الخصوصية الخاصة بها. لا يرسل التطبيق أي بيانات شخصية إلى مطوّر التطبيق (عدا الزيادة المجهولة في عدّاد التنصيبات)، ولا يبيع أو يشارك أي بيانات مع أي جهة.
+هذه الخدمات قد ترى عنوان الإنترنت (IP) الخاص بجهازك كأي اتصال بالإنترنت، وتخضع لسياسات الخصوصية الخاصة بها. لا يرسل التطبيق أي بيانات شخصية إلى مطوّر التطبيق، عدا ما تكتبه أنت بنفسك في «الختمة الجماعية» ليظهر للمشتركين. ولا يبيع أو يشارك أي بيانات مع أي جهة، ولا يستعملها للإعلانات أو التحليل.
 
 ## الأذونات
 - الموقع: لحساب المواقيت.
@@ -35,7 +62,7 @@
 - الميكروفون: لتسجيل النعي بصوتك فقط عندما تضغط «تسجيل».
 
 ## حذف البيانات
-كل البيانات محفوظة على هاتفك. حذف التطبيق أو مسح بياناته من إعدادات الهاتف يحذفها نهائياً.
+كل البيانات محفوظة على هاتفك، عدا مشاركات «الختمة الجماعية». حذف التطبيق أو مسح بياناته من إعدادات الهاتف يحذف بيانات الهاتف نهائياً. ولحذف اسم من الختمة الجماعية راسلنا عبر رابط التواصل.
 
 ## التواصل
 للاستفسار: enghayderalkwaz-maker عبر https://github.com/enghayderalkwaz-maker/JafariMinaret/issues
@@ -43,7 +70,7 @@
 ---
 
 # Privacy Policy — "Jafari Minaret" (المئذنة الجعفرية)
-Last updated: December 19, 2026 (version 2.8.0)
+Last updated: December 19, 2026 (version 2.9.0)
 
 Jafari Minaret is a free app that plays the adhan (call to prayer) and religious audio programs in mosques. It contains no ads, requires no account, and collects no data for marketing or analytics.
 
@@ -56,15 +83,27 @@ Jafari Minaret is a free app that plays the adhan (call to prayer) and religious
 - **Location in the Arbaeen walk companion**: used only while that screen is open; shared only if you choose to send it via WhatsApp.
 - **Daily report and khatma list**: created on the device and sent only if you choose to share them (e.g. via WhatsApp).
 
+**Group khatma (content visible to all users)**: when you join the "group khatma", the following is stored in Google Firebase and is visible to all app users: the part (juz') you took and when you took and completed it; your name if you choose to enter it (optional, otherwise "reader" is shown); a random identifier generated on your phone so the app knows your part, not linked to your identity, phone number or any account; and the names of deceased persons you add for dedication. Do not enter anything you do not want others to see. No phone number, email or location is collected for the group khatma.
+
+**Reporting and moderation**: any user can report an inappropriate name by tapping it. A name is hidden automatically after repeated reports and is reviewed by the app's moderator, who deletes or keeps it. A report stores only its time, with no information about the reporter. To have a name removed, contact us via the link below.
+
+**Mosque announcements**: when a mosque manager registers a mosque, its name and city, an anonymous account identifier created automatically on the manager's phone (no email or phone number), and the announcements published with their time are stored in Firebase and visible to anyone following that mosque by its code. Followers' mosque codes stay on their own phone; the app checks for new announcements periodically when online and sends nothing about the follower. Inappropriate announcements can be reported and are reviewed by the moderator.
+
+**Eclipse prayer (salat al-ayat)**: eclipse times are calculated on the phone from your saved location; the location is not sent anywhere.
+
+**Religious questions (istifta')**: when you search for similar questions, only your search words are sent to the official website of the office of Grand Ayatollah Sistani (sistani.org) to show its results. Your question, name and other details stay on your phone and are not sent to the developer; they reach the office only when you yourself press "send" in WhatsApp or on the office's website form.
+
 **Optional internet use** (the app works fully offline; all connections use HTTPS):
 - AlAdhan (api.aladhan.com): receives coordinates and date to verify prayer times, only on request or during setup.
 - ipwho.is and ipapi.co: approximate location from IP address, only if GPS location fails while you request it.
-- Google Firebase (firebasedatabase.app): the public install counter shown in Settings. On first launch the app sends one anonymous request that increments the count by one, then reads the total to display it. No device or user identifier and no personal data is sent.
+- Google Firebase (firebasedatabase.app): the public install counter shown in Settings (one anonymous increment on first launch), and the group khatma data described above.
+- Google Firebase Authentication (identitytoolkit.googleapis.com): for the moderator's sign-in, and an anonymous account created automatically for a mosque manager who registers a mosque. Regular users need no account.
+- sistani.org: the office's official website, to search published questions when you ask.
 - GitHub (raw.githubusercontent.com): downloads the Hijri month-start file. No personal data is sent.
 - Audio download links that you enter yourself.
 
-These services may see your device's IP address, as with any internet connection, and are governed by their own privacy policies. The app sends no data to the developer and does not sell or share data with anyone.
+These services may see your device's IP address, as with any internet connection, and are governed by their own privacy policies. The app sends no personal data to the developer, except what you yourself enter in the group khatma to be shown to participants. It does not sell or share data with anyone, and does not use it for ads or analytics.
 
-**Data deletion**: all data stays on your device; uninstalling the app or clearing its data removes it permanently.
+**Data deletion**: all data stays on your device except group khatma contributions; uninstalling the app or clearing its data removes device data permanently. To delete a name from the group khatma, contact us via the link below.
 
 **Contact**: https://github.com/enghayderalkwaz-maker/JafariMinaret/issues

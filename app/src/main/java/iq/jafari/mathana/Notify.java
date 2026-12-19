@@ -26,16 +26,17 @@ import iq.jafari.mathana.core.PrayerCalc;
  */
 public class Notify extends BroadcastReceiver {
     static final String A_DAILY = "iq.jafari.mathana.N_DAILY", A_IMSAK = "iq.jafari.mathana.N_IMSAK",
-            A_AHIBBA = "iq.jafari.mathana.N_AHIBBA", A_REFRESH = "iq.jafari.mathana.N_REFRESH";
+            A_AHIBBA = "iq.jafari.mathana.N_AHIBBA", A_REFRESH = "iq.jafari.mathana.N_REFRESH",
+            A_AYAT = "iq.jafari.mathana.N_AYAT";
     static final String CH_DAILY = "daily", CH_ONGOING = "ongoing";
-    static final int ID_DAILY_DUA = 501, ID_DAILY_AYAH = 502, ID_IMSAK = 503, ID_AHIBBA = 504, ID_ONGOING = 505;
+    static final int ID_DAILY_DUA = 501, ID_DAILY_AYAH = 502, ID_IMSAK = 503, ID_AHIBBA = 504, ID_ONGOING = 505, ID_AYAT = 506;
     /** أدعية الأيام بترتيب الأحد..السبت */
     static final String[] DAY_DUA = {"L1", "M1", "N1", "O1", "Q1", "J4", "K1"};
 
     // ---------------------------------------------------------------- الإعدادات
     static SharedPreferences sp(Context c) { return Store.state(c); }
     static boolean on(Context c, String key) {
-        boolean def = key.equals("n_imsak") || key.equals("n_ahibba");
+        boolean def = key.equals("n_imsak") || key.equals("n_ahibba") || key.equals("n_ayat") || key.equals("n_mnews");
         return sp(c).getBoolean(key, def);
     }
     static int dailyMin(Context c) { return sp(c).getInt("n_time", 7 * 60 + 30); }
@@ -54,6 +55,9 @@ public class Notify extends BroadcastReceiver {
                 sp(c).edit().putString("n_imsakDone", LocalDate.now().toString()).apply();
             } else if (A_AHIBBA.equals(a)) {
                 postAhibba(c);
+            } else if (A_AYAT.equals(a)) {
+                if (on(c, "n_ayat")) AyatActivity.alert(c, i.getIntExtra("idx", -1), i.getIntExtra("stage", 0));
+                sp(c).edit().putLong("n_ayatDone", i.getLongExtra("at", 0)).apply();
             }
         } catch (Exception e) { e.printStackTrace(); }
         refreshOngoing(c);
@@ -121,6 +125,18 @@ public class Notify extends BroadcastReceiver {
                 }
             }
             set(am, c, A_REFRESH, 104, tRef);
+
+            // صلاة الآيات: قبل الكسوف/الخسوف بيوم وعند بدايته
+            long tAy = 0; int ayIdx = -1, ayStage = 0;
+            if (on(c, "n_ayat")) {
+                long[] n = AyatActivity.nextAlert(c);
+                if (n != null && n[0] != sp(c).getLong("n_ayatDone", 0)) { tAy = n[0]; ayIdx = (int) n[1]; ayStage = (int) n[2]; }
+            }
+            PendingIntent pa = PendingIntent.getBroadcast(c, 105, new Intent(c, Notify.class).setAction(A_AYAT)
+                    .putExtra("idx", ayIdx).putExtra("stage", ayStage).putExtra("at", tAy),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (tAy <= 0) am.cancel(pa);
+            else setPi(am, tAy, pa);
         } catch (Exception e) { e.printStackTrace(); }
     }
 
@@ -128,6 +144,10 @@ public class Notify extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getBroadcast(c, req, new Intent(c, Notify.class).setAction(action),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (at <= 0) { am.cancel(pi); return; }
+        setPi(am, at, pi);
+    }
+
+    private static void setPi(AlarmManager am, long at, PendingIntent pi) {
         boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
         try {
             if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);

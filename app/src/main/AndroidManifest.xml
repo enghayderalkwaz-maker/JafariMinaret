@@ -103,6 +103,29 @@
             android:exported="false" />
 
         <activity
+            android:name=".GlobalKhatmaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OfficialPageActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".MosqueNewsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AyatActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".IstiftaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".TasbihActivity"
             android:exported="false" />
 
@@ -201,6 +224,11 @@
 
         <service
             android:name=".SyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".MosqueNews"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
