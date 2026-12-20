@@ -30,10 +30,12 @@ final class Counter {
         return i > 0 ? h.substring(0, i + 1) + "app-config.json" : "";
     }
 
-    /** يجلب الإعداد مرة كل ٦ ساعات على الأكثر */
+    /** يجلب الإعداد مرة كل ٦ ساعات على الأكثر، أو كل ٥ دقائق ما دام مفتاح apiKey ناقصاً */
     static void refreshConfig(Context c) {
-        long last = sp(c).getLong("cfgAt", 0);
-        if (System.currentTimeMillis() - last < 6 * 3600_000L && sp(c).contains("db")) return;
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return; // لا شبكة على خيط الواجهة
+        long age = System.currentTimeMillis() - sp(c).getLong("cfgAt", 0);
+        boolean hasKey = !sp(c).getString("apiKey", "").isEmpty();
+        if (sp(c).contains("db") && age < (hasKey ? 6 * 3600_000L : 5 * 60_000L)) return;
         String u = configUrl(c);
         if (u.isEmpty()) return;
         try {
@@ -51,7 +53,7 @@ final class Counter {
     static String apiKey(Context c) { return sp(c).getString("apiKey", ""); }
 
     /** رقم واتساب قسم الاستفتاءات (فارغ = الإرسال عبر الموقع الرسمي) */
-    static String istiftaPhone(Context c) { refreshConfig(c); return sp(c).getString("istifta", ""); }
+    static String istiftaPhone(Context c) { return sp(c).getString("istifta", ""); }
 
     static boolean enabled(Context c) { return !sp(c).getString("db", "").isEmpty(); }
 

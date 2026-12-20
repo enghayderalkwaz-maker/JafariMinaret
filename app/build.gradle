@@ -17,8 +17,8 @@ android {
         applicationId "iq.jafari.mathana"
         minSdk 26
         targetSdk 36
-        versionCode 31
-        versionName "2.9.0"
+        versionCode 32
+        versionName "2.9.1"
         buildConfigField "String", "HIJRI_URL", "\"${hijriUrl}\""
         buildConfigField "String", "AUDIO_INDEX_URL", "\"${audioIndexUrl}\""
         buildConfigField "String", "TAFSIR_INDEX_URL", "\"${tafsirIndexUrl}\""

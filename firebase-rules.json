@@ -55,6 +55,11 @@
       },
       "$other": {
         ".validate": false
+      },
+      "months": {
+        "$mk": {
+          ".validate": "$mk.matches(/^1[45][0-9][0-9]-([1-9]|1[0-2])$/) && newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() >= data.val() && newData.val() <= data.val() + 1))"
+        }
       }
     },
     "gkn": {
@@ -102,7 +107,7 @@
       ".read": false,
       "$code": {
         ".read": true,
-        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() == auth.uid) || (data.child('owner').val() == auth.uid && newData.exists() && newData.child('owner').val() == auth.uid) || (!newData.exists() && root.child('admins').child(auth.uid).val() == true))",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() == auth.uid) || (data.child('owner').val() == auth.uid && newData.exists() && newData.child('owner').val() == auth.uid) || (data.exists() && newData.exists() && newData.child('owner').val() == auth.uid && root.child('mkeys').child($code).exists() && root.child('mclaim').child($code).child(auth.uid).val() == root.child('mkeys').child($code).val()) || (!newData.exists() && root.child('admins').child(auth.uid).val() == true))",
         ".validate": "$code.matches(/^[0-9]{6}$/) && newData.hasChildren(['name', 'owner', 't'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"
@@ -139,6 +144,22 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "mkeys": {
+      ".read": false,
+      "$code": {
+        ".write": "auth != null && !data.exists() && root.child('mosques').child($code).child('owner').val() == auth.uid",
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{10}$/)"
+      }
+    },
+    "mclaim": {
+      ".read": false,
+      "$code": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.isString() && newData.val() == root.child('mkeys').child($code).val()"
         }
       }
     }

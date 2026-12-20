@@ -60,6 +60,10 @@ public class IstiftaActivity extends BaseScreen {
         con.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
         con.setRequestProperty("X-Requested-With", "XMLHttpRequest");
         con.setRequestProperty("User-Agent", "JafariMinaret/1.0 (Android)");
+        // الموقع لا يُرجع رقم البحث (sid) إلا إذا جاء الطلب من صفحة البحث نفسها
+        con.setRequestProperty("Referer", SITE + "/arabic/qa/search/");
+        con.setRequestProperty("Origin", SITE);
+        con.setRequestProperty("Accept", "application/json, text/javascript, */*; q=0.01");
         String body = "s=" + URLEncoder.encode(query, "UTF-8") + "&is_ajax=1";
         try (OutputStream o = con.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
         int code = con.getResponseCode();

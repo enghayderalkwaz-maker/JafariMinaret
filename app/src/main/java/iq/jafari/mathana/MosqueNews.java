@@ -28,12 +28,14 @@ import java.util.List;
  * إعلانات الجوامع:
  * - مسؤول الجامع يسجّل جامعه فيحصل على رمز من ٦ أرقام، وينشر إعلانات (فاتحة، مجلس، تغيير موعد…).
  *   هويته حساب Firebase مجهول (Anonymous) يُنشأ على هاتفه تلقائياً، بلا بريد ولا رقم.
- * - المصلّي يتابع الجامع بالرمز، فيفحص التطبيق الإعلانات الجديدة كل ساعة تقريباً عند توفر الإنترنت ويُظهر إشعاراً.
+ * - المصلّي يتابع الجامع بالرمز، فيفحص التطبيق الإعلانات الجديدة كل ١٥ دقيقة تقريباً عند توفر الإنترنت ويُظهر إشعاراً.
  * القاعدة: /mosques/{code} = {name, city, owner, t}   /ann/{code}/{pushId} = {txt, t}
  * وهو أيضاً JobService للفحص الدوري في الخلفية.
  */
 public class MosqueNews extends JobService {
     private static final int JOB_ID = 43;
+    /** الفحص الدوري: ١٥ دقيقة، وهي أقل مدة يسمح بها أندرويد */
+    static final long PERIOD = 15 * 60 * 1000L;
 
     static SharedPreferences sp(Context c) { return c.getSharedPreferences("mnews", Context.MODE_PRIVATE); }
 
@@ -63,6 +65,7 @@ public class MosqueNews extends JobService {
 
     // ---------------------------------------------------------------- هوية مسؤول الجامع (حساب مجهول)
     static String token(Context c) throws Exception {
+        Counter.refreshConfig(c);
         String key = Counter.apiKey(c);
         if (key.isEmpty()) throw new Exception("noconfig");
         SharedPreferences p = sp(c);
@@ -109,10 +112,64 @@ public class MosqueNews extends JobService {
             String body = new JSONObject().put("name", name).put("city", city).put("owner", uid)
                     .put("t", new JSONObject().put(".sv", "timestamp")).toString();
             Resp w = http("PUT", db(c) + "/mosques/" + code + ".json?auth=" + tok, body);
-            if (w.code == 200) { sp(c).edit().putString("my", code).apply(); follow(c, code); return code; }
+            if (w.code == 200) {
+                sp(c).edit().putString("my", code).apply();
+                follow(c, code);
+                try { makeRecoveryKey(c); } catch (Exception ignored) { } // يمكن إنشاؤه لاحقاً من شاشة الجامع
+                return code;
+            }
             if (w.code != 401 && w.code != 403) throw new Exception("HTTP " + w.code);
         }
         throw new Exception("busy");
+    }
+
+    // ---------------------------------------------------------------- رمز الاسترجاع
+    private static final String KEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // بلا أحرف متشابهة (O/0, I/1)
+
+    static String recoveryKey(Context c) { return sp(c).getString("rk", ""); }
+
+    /** يُظهر الرمز بشكل مقروء: XXXXX-XXXXX */
+    static String pretty(String k) { return k.length() == 10 ? k.substring(0, 5) + "-" + k.substring(5) : k; }
+
+    /** إنشاء رمز استرجاع سري للجامع (مرة واحدة). يُحفظ في /mkeys/{code} ولا يقرؤه أحد */
+    static String makeRecoveryKey(Context c) throws Exception {
+        String code = myCode(c);
+        if (code.isEmpty()) throw new Exception("nomosque");
+        if (!recoveryKey(c).isEmpty()) return recoveryKey(c);
+        SecureRandom rnd = new SecureRandom();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 10; i++) b.append(KEY_CHARS.charAt(rnd.nextInt(KEY_CHARS.length())));
+        String key = b.toString();
+        Resp w = http("PUT", db(c) + "/mkeys/" + code + ".json?auth=" + token(c), JSONObject.quote(key));
+        if (w.code != 200) throw new Exception(w.code == 401 || w.code == 403 ? "exists" : "HTTP " + w.code);
+        sp(c).edit().putString("rk", key).apply();
+        return key;
+    }
+
+    /** نقل الجامع إلى هذا الهاتف برمز الجامع ورمز الاسترجاع. @return null عند النجاح، أو رسالة خطأ */
+    static String recover(Context c, String code, String keyIn) {
+        String key = keyIn.toUpperCase(java.util.Locale.US).replaceAll("[^A-Z0-9]", "");
+        if (!code.matches("\\d{6}") || key.length() != 10) return "تأكد من رمز الجامع (٦ أرقام) ورمز الاسترجاع (١٠ أحرف).";
+        try {
+            Mosque m = mosque(c, code);
+            if (m == null) return "لا يوجد جامع بهذا الرمز.";
+            String tok = token(c), uid = sp(c).getString("uid", "");
+            // ١) إثبات معرفة الرمز: القواعد لا تقبل الكتابة إلا إن طابق الرمز المحفوظ
+            Resp claim = http("PUT", db(c) + "/mclaim/" + code + "/" + uid + ".json?auth=" + tok, JSONObject.quote(key));
+            if (claim.code == 401 || claim.code == 403) return "رمز الاسترجاع غير صحيح.";
+            if (claim.code != 200) return "تعذّر الاتصال. حاول مرة أخرى.";
+            // ٢) نقل ملكية الجامع إلى هذا الهاتف
+            Resp cur = http("GET", db(c) + "/mosques/" + code + ".json", null);
+            JSONObject j = new JSONObject(cur.body);
+            j.put("owner", uid);
+            Resp w = http("PUT", db(c) + "/mosques/" + code + ".json?auth=" + tok, j.toString());
+            if (w.code != 200) return "تعذّر نقل الجامع. حاول مرة أخرى.";
+            sp(c).edit().putString("my", code).putString("rk", key).putString("name_" + code, m.name).apply();
+            follow(c, code);
+            return null;
+        } catch (Exception e) {
+            return "noconfig".equals(e.getMessage()) ? "الخدمة غير مهيأة بعد." : "تعذّر الاتصال. تحقق من الإنترنت.";
+        }
     }
 
     static boolean publish(Context c, String text) throws Exception {
@@ -205,10 +262,12 @@ public class MosqueNews extends JobService {
     static void schedule(Context c) {
         if (followed(c).isEmpty()) return;
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js == null || js.getPendingJob(JOB_ID) != null) return;
+        if (js == null) return;
+        JobInfo old = js.getPendingJob(JOB_ID);
+        if (old != null && old.getIntervalMillis() == PERIOD) return;
         JobInfo ji = new JobInfo.Builder(JOB_ID, new ComponentName(c, MosqueNews.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(60 * 60 * 1000L)
+                .setPeriodic(PERIOD)
                 .setPersisted(true)
                 .build();
         try { js.schedule(ji); } catch (Exception e) { e.printStackTrace(); }

@@ -339,8 +339,27 @@ public class MosqueTvActivity extends Activity {
         if (slot != lastRot) {
             lastRot = slot;
             java.util.List<Naei> ns = Naei.forTv(this, today);
-            int phase = (int) (slot % (ns.size() + 1));
-            if (ns.isEmpty() || phase == ns.size()) {
+            KhatmaActivity.K kh = KhatmaActivity.load(this);
+            String mk = KhatmaActivity.monthKey(this);
+            boolean khSlide = kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty();
+            int slides = ns.size() + 1 + (khSlide ? 1 : 0);
+            int phase = (int) (slot % slides);
+            if (khSlide && phase == ns.size() + 1) {
+                // شريحة ختمة الجامع: رقمها وإنجازها وعدد المكتمل والإهداء بالتسلسل
+                StringBuilder b = new StringBuilder("📖 ختمة الجامع رقم " + ar(String.valueOf(kh.number(mk)))
+                        + " — أُنجز " + ar(String.valueOf(kh.done())) + " من ٣٠"
+                        + (kh.monthCompleted(mk) > 0 ? "\nختمات شهر " + KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", "")
+                            + " المكتملة: " + ar(String.valueOf(kh.monthCompleted(mk))) : "")
+                        + "\nيُهدى ثوابها إلى:\n");
+                int shown = Math.min(kh.deds.size(), 8);
+                for (int i = 0; i < shown; i++) b.append(ar(String.valueOf(i + 1))).append("- ").append(kh.deds.get(i)).append('\n');
+                if (kh.deds.size() > shown) b.append("وغيرهم رحمهم الله\n");
+                b.append(kh.deds.isEmpty() ? KhatmaActivity.GENERAL.substring(KhatmaActivity.GENERAL.indexOf(' ') + 1) : KhatmaActivity.GENERAL);
+                ayahTv.setText(b.toString());
+                int lines = 3 + shown + 1;
+                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (lines <= 6 ? 24 : lines <= 9 ? 20 : 17) * s);
+                refTv.setText("رحم الله من قرأ سورة الفاتحة");
+            } else if (ns.isEmpty() || phase >= ns.size()) {
                 ayahTv.setText(AYAH);
                 ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * s);
                 refTv.setText(AYAH_REF);
@@ -354,6 +373,7 @@ public class MosqueTvActivity extends Activity {
             String radio = QuranRadioActivity.tvLine(this);
             place.setText(c.city + " · بالمواقيت الجعفرية" + (k.done() + k.taken() > 0
                     ? " · ختمة الجامع: " + ar(String.valueOf(k.done())) + " من ٣٠" : "")
+                    + (k.monthCompleted(KhatmaActivity.monthKey(this)) > 0 ? " · ختمات الشهر: " + ar(String.valueOf(k.monthCompleted(KhatmaActivity.monthKey(this)))) : "")
                     + (radio.isEmpty() ? "" : " · " + ar(radio)));
         }
 

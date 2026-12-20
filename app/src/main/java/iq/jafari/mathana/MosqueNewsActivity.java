@@ -148,6 +148,7 @@ public class MosqueNewsActivity extends BaseScreen {
         if (code.isEmpty()) {
             mine.addView(Ui.text(this, "سجّل جامعك لتحصل على رمز تعطيه للمصلين، ثم انشر إعلاناتك فتصلهم إشعاراً.", 14, false, Ui.INK));
             mine.addView(Ui.primary(this, "تسجيل جامعي", v -> askRegister()));
+            mine.addView(Ui.button(this, "عندي جامع مسجّل: نقله إلى هذا الهاتف", v -> askRecover()));
             return;
         }
         String name = MosqueNews.cachedName(this, code);
@@ -158,7 +159,33 @@ public class MosqueNewsActivity extends BaseScreen {
                 "📢 تابعوا إعلانات " + name + " على تطبيق «المئذنة الجعفرية»:\nإعلانات الجوامع ← متابعة جامع بالرمز ← " + code
                         + "\nhttps://play.google.com/store/apps/details?id=iq.jafari.mathana")), Ui.weight(1));
         mine.addView(r);
-        mine.addView(Ui.text(this, "هذا الجامع مرتبط بهذا الهاتف. إذا غيّرت الهاتف راسل مطوّر التطبيق لنقله.", 12, false, Ui.MUTED));
+        String rk = MosqueNews.recoveryKey(this);
+        LinearLayout keyBox = Ui.card(this);
+        if (!rk.isEmpty()) {
+            keyBox.addView(Ui.text(this, "🔑 رمز الاسترجاع: " + MosqueNews.pretty(rk), 16, true, Ui.RED));
+            keyBox.addView(Ui.text(this, "احفظه في مكان آمن ولا تعطه لأحد. إذا غيّرت هاتفك، تنقل به جامعك إلى الهاتف الجديد من «نقله إلى هذا الهاتف».", 12, false, Ui.MUTED));
+            keyBox.addView(Ui.button(this, "حفظ الرمز في رسالة لنفسي", v -> {
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, "رمز " + name + " في تطبيق المئذنة الجعفرية: " + code
+                                    + "\nرمز الاسترجاع (سري): " + MosqueNews.pretty(rk));
+                    startActivity(android.content.Intent.createChooser(i, "حفظ رمز الاسترجاع"));
+                } catch (Exception ignored) { }
+            }));
+        } else {
+            keyBox.addView(Ui.text(this, "لم يُنشأ رمز استرجاع لجامعك بعد. أنشئه لتتمكن من نقل الجامع إذا غيّرت هاتفك.", 13, false, Ui.INK));
+            keyBox.addView(Ui.primary(this, "إنشاء رمز الاسترجاع", v -> {
+                Context app = getApplicationContext();
+                new Thread(() -> {
+                    String err = null;
+                    try { MosqueNews.makeRecoveryKey(app); }
+                    catch (Exception e) { err = "exists".equals(e.getMessage()) ? "يوجد رمز استرجاع لهذا الجامع مسبقاً. إذا فقدته راسل مطوّر التطبيق." : "تعذّر الإنشاء. تحقق من الإنترنت."; }
+                    String fe = err;
+                    runOnUiThread(() -> { if (isFinishing()) return; if (fe != null) Ui.info(this, "رمز الاسترجاع", fe); renderMine(); });
+                }).start();
+            }));
+        }
+        mine.addView(keyBox);
         LinearLayout list = Ui.vbox(this);
         mine.addView(list);
         Context app = getApplicationContext();
@@ -202,6 +229,41 @@ public class MosqueNewsActivity extends BaseScreen {
         });
     }
 
+    private void askRecover() {
+        EditText c1 = new EditText(this);
+        c1.setHint("رمز الجامع (٦ أرقام)");
+        c1.setInputType(InputType.TYPE_CLASS_NUMBER);
+        c1.setSingleLine(true);
+        EditText c2 = new EditText(this);
+        c2.setHint("رمز الاسترجاع (١٠ أحرف)");
+        c2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        c2.setSingleLine(true);
+        LinearLayout f = Ui.vbox(this);
+        int p = Ui.dp(this, 20);
+        f.setPadding(p, Ui.dp(this, 8), p, 0);
+        f.addView(c1);
+        f.addView(c2);
+        new AlertDialog.Builder(this).setTitle("نقل جامعي إلى هذا الهاتف").setView(f)
+                .setMessage("بعد النقل لا يستطيع الهاتف القديم النشر باسم الجامع.")
+                .setPositiveButton("نقل", (d, w) -> {
+                    StringBuilder b = new StringBuilder();
+                    for (char ch : c1.getText().toString().toCharArray())
+                        if (ch >= '٠' && ch <= '٩') b.append((char) ('0' + (ch - '٠'))); else if (ch >= '0' && ch <= '9') b.append(ch);
+                    String code = b.toString(), key = c2.getText().toString();
+                    AlertDialog wait = new AlertDialog.Builder(this).setMessage("جارٍ النقل…").setCancelable(false).show();
+                    Context app = getApplicationContext();
+                    new Thread(() -> {
+                        String err = MosqueNews.recover(app, code, key);
+                        runOnUiThread(() -> {
+                            try { wait.dismiss(); } catch (Exception ignored) { }
+                            if (isFinishing()) return;
+                            if (err != null) Ui.info(this, "نقل الجامع", err);
+                            else { Ui.info(this, "نقل الجامع", "تم. صار جامعك مرتبطاً بهذا الهاتف، وتستطيع النشر منه."); refresh(); }
+                        });
+                    }).start();
+                }).setNegativeButton("إلغاء", null).show();
+    }
+
     private void askPublish() {
         EditText e = new EditText(this);
         e.setHint("نص الإعلان (مثال: مجلس فاتحة المرحوم … بعد صلاة المغرب)");
@@ -220,7 +282,7 @@ public class MosqueNewsActivity extends BaseScreen {
                     new Thread(() -> {
                         boolean ok; try { ok = MosqueNews.publish(app, txt); } catch (Exception ex) { ok = false; }
                         boolean fok = ok;
-                        runOnUiThread(() -> { if (isFinishing()) return; Ui.info(this, "الإعلانات", fok ? "نُشر الإعلان، وسيصل المتابعين خلال ساعة تقريباً." : "تعذّر النشر. تحقق من الإنترنت."); renderMine(); });
+                        runOnUiThread(() -> { if (isFinishing()) return; Ui.info(this, "الإعلانات", fok ? "نُشر الإعلان، وسيصل المتابعين خلال ربع ساعة تقريباً." : "تعذّر النشر. تحقق من الإنترنت."); renderMine(); });
                     }).start();
                 }).setNegativeButton("إلغاء", null).show();
     }

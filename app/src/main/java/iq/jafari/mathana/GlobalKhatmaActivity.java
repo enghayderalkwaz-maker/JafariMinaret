@@ -45,7 +45,7 @@ import java.util.function.Consumer;
  */
 public class GlobalKhatmaActivity extends Activity {
     static final long HOLD_MS = 24 * 3600_000L;
-    static final String GENERAL_DEDICATION = "إلى أرواح جميع المؤمنين والمؤمنات، ومن لم يذكرهم ذاكر";
+    static final String GENERAL_DEDICATION = "إلى أرواح جميع المؤمنين والمؤمنات، ومن لم يذكرهم ذاكر من شيعة أمير المؤمنين عليه السلام";
 
     // ================================================================ الشبكة
     static final class Resp { int code; String body = ""; String etag; long date; }
@@ -94,6 +94,9 @@ public class GlobalKhatmaActivity extends Activity {
     /** حالة الختمة كما تُعرض */
     static final class State {
         int id = 1, count = 0;
+        /** ختمات كل شهر هجري «سنة-شهر» */
+        java.util.Map<String, Integer> months = new java.util.HashMap<>();
+        int month(String key) { Integer n = months.get(key); return n == null ? 0 : n; }
         int[] s = new int[30];
         String[] n = new String[30];
         String[] u = new String[30];
@@ -114,6 +117,8 @@ public class GlobalKhatmaActivity extends Activity {
         st.raw = j;
         st.id = j.optInt("id", 1);
         st.count = j.optInt("count", 0);
+        JSONObject mo = j.optJSONObject("months");
+        if (mo != null) for (Iterator<String> it = mo.keys(); it.hasNext(); ) { String k = it.next(); st.months.put(k, mo.optInt(k)); }
         long now = serverNow(c);
         JSONObject juz = j.optJSONObject("juz");
         if (juz != null) for (int i = 0; i < 30; i++) {
@@ -197,6 +202,10 @@ public class GlobalKhatmaActivity extends Activity {
                 res.whole = true;
                 next.put("id", st.id + 1);
                 next.put("count", st.count + 1);
+                String mk = KhatmaActivity.monthKey(c); // تُحسب للشهر الهجري الذي اكتملت فيه
+                JSONObject mo = next.optJSONObject("months");
+                if (mo == null) { mo = new JSONObject(); next.put("months", mo); }
+                mo.put(mk, st.month(mk) + 1);
                 next.put("start", sv());
                 next.put("juz", new JSONObject());
                 next.put("last", new JSONObject().put("id", st.id).put("at", sv()));
@@ -381,7 +390,10 @@ public class GlobalKhatmaActivity extends Activity {
         head.addView(Ui.text(this, "أُنجز " + MosqueTvActivity.ar(String.valueOf(st.done())) + " من ٣٠ · قيد القراءة "
                 + MosqueTvActivity.ar(String.valueOf(st.reading())) + " · متاح " + MosqueTvActivity.ar(String.valueOf(30 - st.done() - st.reading())), 14, true, Ui.GREEN));
         head.addView(progress(st.done()));
-        head.addView(Ui.text(this, "الختمات المكتملة بفضل الله: " + MosqueTvActivity.ar(String.valueOf(st.count)), 14, false, Ui.GOLD));
+        String mk = KhatmaActivity.monthKey(this);
+        String mName = KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", "");
+        head.addView(Ui.text(this, "ختمات شهر " + mName + " المكتملة: " + MosqueTvActivity.ar(String.valueOf(st.month(mk))), 15, true, Ui.GOLD));
+        head.addView(Ui.text(this, "مجموع الختمات المكتملة بفضل الله: " + MosqueTvActivity.ar(String.valueOf(st.count)), 13, false, Ui.MUTED));
         box.addView(head);
 
         // ---- جزئي
