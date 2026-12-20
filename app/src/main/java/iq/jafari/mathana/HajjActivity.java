@@ -35,6 +35,13 @@ public class HajjActivity extends BaseScreen {
         return data;
     }
 
+    /** فهرس الحج (hajj) أو العمرة (umrah) */
+    static void openKind(android.content.Context c, String kind) {
+        c.startActivity(new Intent(c, HajjActivity.class).putExtra("kind", kind));
+    }
+
+    private String kind() { return getIntent().getStringExtra("kind"); }
+
     static void open(android.content.Context c, String sec) {
         Intent i = new Intent(c, HajjActivity.class);
         if (sec != null) i.putExtra("sec", sec);
@@ -51,7 +58,8 @@ public class HajjActivity extends BaseScreen {
 
     @Override String screenTitle() {
         JSONObject s = section();
-        return s != null ? s.optString("title") : "مناسك الحج والعمرة";
+        if (s != null) return s.optString("title");
+        return "umrah".equals(kind()) ? "مناسك العمرة" : "hajj".equals(kind()) ? "مناسك الحج" : "مناسك الحج والعمرة";
     }
 
     @Override void render() {
@@ -63,15 +71,24 @@ public class HajjActivity extends BaseScreen {
     private void renderIndex() {
         JSONObject d = data(this);
         LinearLayout intro = Ui.card(this);
-        intro.addView(Ui.text(this, "دليل مبسّط لأعمال الحج والعمرة خطوة بخطوة، مع آراء المراجع في المسائل المشهورة، وأدعية الطواف والسعي.", 15, false, Ui.INK));
+        String kind = kind();
+        intro.addView(Ui.text(this, "umrah".equals(kind)
+                ? "دليل مبسّط للعمرة بنوعيها (عمرة التمتع والعمرة المفردة) خطوة بخطوة، على فتاوى السيد علي السيستاني (دام ظله)، مع أدعية الطواف والسعي."
+                : "hajj".equals(kind)
+                ? "دليل مبسّط للحج بأنواعه (التمتع والإفراد والقِران) خطوة بخطوة، على فتاوى السيد علي السيستاني (دام ظله)، مع أدعية الطواف والسعي."
+                : "دليل مبسّط لأعمال الحج والعمرة خطوة بخطوة، على فتاوى السيد علي السيستاني (دام ظله).", 15, false, Ui.INK));
         box.addView(intro);
         JSONArray a = d.optJSONArray("sections");
         if (a == null || a.length() == 0) { box.addView(Ui.text(this, "تعذّر تحميل المحتوى.", 15, false, Ui.RED)); return; }
         LinearLayout list = HomeUi.card(this);
+        boolean first = true;
         for (int i = 0; i < a.length(); i++) {
             JSONObject s = a.optJSONObject(i);
             final String id = s.optString("id");
-            if (i > 0) list.addView(HomeUi.line(this));
+            JSONArray in = s.optJSONArray("in");
+            if (kind != null && in != null && !in.toString().contains("\"" + kind + "\"")) continue; // ليس من هذا القسم
+            if (!first) list.addView(HomeUi.line(this));
+            first = false;
             list.addView(HomeUi.listRow(this, s.optString("icon", "kaaba"), Ui.GREEN, s.optString("title"), s.optString("sub"),
                     HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> open(this, id)));
         }

@@ -58,6 +58,29 @@ public class ReaderActivity extends Activity {
                 .putExtra("endS", en[0]).putExtra("endA", en[1]);
     }
 
+    // ---------------------------------------------------------------- تتبّع قراءة جزء الختمة
+    /** مفتاح تتبّع القراءة (لختمة الجامع): يُحسب وقت القراءة الفعلي والوصول إلى آخر الجزء */
+    private String track;
+    private long trackResumedAt;
+
+    static SharedPreferences trackPrefs(android.content.Context c) { return c.getSharedPreferences("readtrack", MODE_PRIVATE); }
+    /** دقائق القراءة الفعلية (والشاشة مفتوحة) */
+    static long trackMs(android.content.Context c, String key) { return trackPrefs(c).getLong(key + "_ms", 0); }
+    static boolean trackEnd(android.content.Context c, String key) { return trackPrefs(c).getBoolean(key + "_end", false); }
+    static void trackReset(android.content.Context c, String key) { trackPrefs(c).edit().remove(key + "_ms").remove(key + "_end").apply(); }
+
+    private void trackFlush() {
+        if (track == null || trackResumedAt == 0) return;
+        long add = Math.min(System.currentTimeMillis() - trackResumedAt, 30 * 60_000L); // لا يُحسب أكثر من نصف ساعة دفعة واحدة
+        trackPrefs(this).edit().putLong(track + "_ms", trackMs(this, track) + Math.max(0, add)).apply();
+        trackResumedAt = 0;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (track != null) trackResumedAt = System.currentTimeMillis();
+    }
+
     private int lastRangeSurah() { return endA <= 1 ? endS - 1 : endS; }
 
     /** نصوص آيات كل سورة في قراءة الجزء/الحزب */
@@ -171,6 +194,17 @@ public class ReaderActivity extends Activity {
             @Override public View getView(int i, View v, ViewGroup parent) { return row(blocks.get(i)); }
         };
         list.setAdapter(adapter);
+        track = getIntent().getStringExtra("track");
+        if (track != null) {
+            trackResumedAt = System.currentTimeMillis();
+            list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+                public void onScrollStateChanged(android.widget.AbsListView v, int st) { }
+                public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
+                    if (total > 5 && first + visible >= total && !trackEnd(ReaderActivity.this, track))
+                        trackPrefs(ReaderActivity.this).edit().putBoolean(track + "_end", true).apply();
+                }
+            });
+        }
         applyTheme();
         targetAyah = rangeTitle != null ? 0 : getIntent().getIntExtra("ayah", 0);
         list.setOnItemClickListener((parent, view, pos, id2) -> {
@@ -348,6 +382,7 @@ public class ReaderActivity extends Activity {
     /** حفظ موضع القراءة في القرآن لبطاقة «متابعة القراءة» */
     @Override protected void onPause() {
         super.onPause();
+        trackFlush();
         if (surah <= 0 || list == null || blocks.isEmpty()) return;
         int pos = list.getFirstVisiblePosition();
         for (int i = Math.max(0, pos); i < blocks.size(); i++) {

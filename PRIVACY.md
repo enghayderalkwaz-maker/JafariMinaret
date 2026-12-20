@@ -30,6 +30,8 @@
 - **مسؤول الجامع**: عند تسجيل جامعه يُحفظ في Firebase اسم الجامع والمدينة ومعرّف حساب مجهول يُنشأ على هاتفه تلقائياً (بلا بريد أو رقم هاتف)، والإعلانات التي ينشرها مع وقتها. يراها كل من يتابع الجامع برمزه.
 - **المصلّي المتابع**: رموز الجوامع التي يتابعها محفوظة في هاتفه فقط. يفحص التطبيق الإعلانات الجديدة دورياً عند توفر الإنترنت، ولا يُرسل أي معلومة عن المتابع.
 - يمكن الإبلاغ عن أي إعلان غير لائق، ويراجعه مشرف التطبيق.
+- **الرد على الإعلانات**: عند الضغط على عبارة رد ثابتة (مثل «تقبّل الله») يُحفظ الرد مع المعرّف العشوائي للجهاز فقط، ويظهر عدد الردود للجميع.
+- **ختمة الجامع المشتركة**: عند استلام جزء من ختمة جامع تتابعه، يُحفظ في Firebase رقم الجزء ووقت الاستلام والإكمال واسمك إن كتبته (اختياري) والمعرّف العشوائي للجهاز، ويراها متابعو الجامع وشاشة الجامع. ويُحسب وقت قراءة الجزء داخل الهاتف فقط ولا يُرسل.
 
 ## صلاة الآيات
 مواعيد الكسوف والخسوف تُحسب داخل الهاتف من موقعك المحفوظ، ولا يُرسل الموقع لأي جهة.
@@ -88,6 +90,8 @@ Jafari Minaret is a free app that plays the adhan (call to prayer) and religious
 **Reporting and moderation**: any user can report an inappropriate name by tapping it. A name is hidden automatically after repeated reports and is reviewed by the app's moderator, who deletes or keeps it. A report stores only its time, with no information about the reporter. To have a name removed, contact us via the link below.
 
 **Mosque announcements**: when a mosque manager registers a mosque, its name and city, an anonymous account identifier created automatically on the manager's phone (no email or phone number), and the announcements published with their time are stored in Firebase and visible to anyone following that mosque by its code. Followers' mosque codes stay on their own phone; the app checks for new announcements periodically when online and sends nothing about the follower. Inappropriate announcements can be reported and are reviewed by the moderator.
+
+**Mosque khatma and reactions**: when you take a part (juz') of a mosque's shared khatma, its number, the times it was taken and completed, your name if you enter it (optional) and the device's random identifier are stored in Firebase and shown to the mosque's followers and its screen. Reading time is measured on the phone only and is not sent. Tapping a fixed reply under an announcement (e.g. "may God accept") stores only that reply with the device's random identifier; reply counts are visible to all.
 
 **Eclipse prayer (salat al-ayat)**: eclipse times are calculated on the phone from your saved location; the location is not sent anywhere.
 

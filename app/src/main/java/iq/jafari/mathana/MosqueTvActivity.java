@@ -341,10 +341,24 @@ public class MosqueTvActivity extends Activity {
             java.util.List<Naei> ns = Naei.forTv(this, today);
             KhatmaActivity.K kh = KhatmaActivity.load(this);
             String mk = KhatmaActivity.monthKey(this);
-            boolean khSlide = kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty();
+            String myMosque = MosqueNews.myCode(this);
+            if (!myMosque.isEmpty() && now - onlineAt > 60_000L && !onlineBusy) {
+                // ختمة الجامع المشتركة: تُجلب كل دقيقة
+                onlineBusy = true;
+                android.content.Context app = getApplicationContext();
+                new Thread(() -> {
+                    try { onlineSt = GlobalKhatmaActivity.load(app, MosqueKhatmaActivity.path(myMosque)); onlineAt = System.currentTimeMillis(); }
+                    catch (Exception ignored) { onlineAt = System.currentTimeMillis() - 30_000L; }
+                    onlineBusy = false;
+                }).start();
+            }
+            GlobalKhatmaActivity.State on = myMosque.isEmpty() ? null : onlineSt;
+            boolean khSlide = on != null || kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty();
             int slides = ns.size() + 1 + (khSlide ? 1 : 0);
             int phase = (int) (slot % slides);
-            if (khSlide && phase == ns.size() + 1) {
+            if (khSlide && phase == ns.size() + 1 && on != null) {
+                onlineSlide(on, mk);
+            } else if (khSlide && phase == ns.size() + 1) {
                 // شريحة ختمة الجامع: رقمها وإنجازها وعدد المكتمل والإهداء بالتسلسل
                 StringBuilder b = new StringBuilder("📖 ختمة الجامع رقم " + ar(String.valueOf(kh.number(mk)))
                         + " — أُنجز " + ar(String.valueOf(kh.done())) + " من ٣٠"
@@ -371,7 +385,10 @@ public class MosqueTvActivity extends Activity {
             }
             KhatmaActivity.K k = KhatmaActivity.load(this);
             String radio = QuranRadioActivity.tvLine(this);
-            place.setText(c.city + " · بالمواقيت الجعفرية" + (k.done() + k.taken() > 0
+            if (on != null) place.setText(c.city + " · بالمواقيت الجعفرية · ختمة الجامع: " + ar(String.valueOf(on.done())) + " من ٣٠"
+                    + " · ختمات الشهر: " + ar(String.valueOf(on.month(mk))) + " · مجموع الختمات: " + ar(String.valueOf(on.count))
+                    + (radio.isEmpty() ? "" : " · " + ar(radio)));
+            else place.setText(c.city + " · بالمواقيت الجعفرية" + (k.done() + k.taken() > 0
                     ? " · ختمة الجامع: " + ar(String.valueOf(k.done())) + " من ٣٠" : "")
                     + (k.monthCompleted(KhatmaActivity.monthKey(this)) > 0 ? " · ختمات الشهر: " + ar(String.valueOf(k.monthCompleted(KhatmaActivity.monthKey(this)))) : "")
                     + (radio.isEmpty() ? "" : " · " + ar(radio)));
@@ -493,4 +510,44 @@ public class MosqueTvActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); rendered = null; lastRot = -1; h.post(tick); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
+
+    // ---------------------------------------------------------------- ختمة الجامع المشتركة على الشاشة
+    private volatile GlobalKhatmaActivity.State onlineSt;
+    private volatile long onlineAt;
+    private volatile boolean onlineBusy;
+
+    /** شريحة الختمة: جدول الأجزاء (المكتمل يضيء)، والعدّادان، والإهداء أو إعلان الختمة المكتملة */
+    private void onlineSlide(GlobalKhatmaActivity.State on, String mk) {
+        String mName = KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", "");
+        java.util.List<String> deds = MosqueKhatmaActivity.deds(on);
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        int jc = MosqueKhatmaActivity.justCompleted(this, on);
+        if (jc > 0) {
+            b.append("✦ تمّت بحمد الله الختمة رقم ").append(ar(String.valueOf(jc))).append(" ✦\nوأُهدي ثوابها إلى ")
+                    .append(MosqueKhatmaActivity.dedicationText(deds, false)).append("\n");
+        } else {
+            b.append("📖 ختمة الجامع رقم ").append(ar(String.valueOf(on.month(mk) + 1))).append(" لشهر ").append(mName).append("\n");
+            int gold = Color.parseColor("#E8B923"), gray = Color.parseColor("#8A8A8A");
+            for (int i = 0; i < 30; i++) {
+                int st0 = b.length();
+                b.append(ar(String.valueOf(i + 1)));
+                int en = b.length();
+                if (on.s[i] == 2) {
+                    b.setSpan(new android.text.style.ForegroundColorSpan(gold), st0, en, 0);
+                    b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st0, en, 0);
+                    b.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor("#33E8B923")), st0, en, 0);
+                } else if (on.s[i] == 1) b.setSpan(new android.text.style.ForegroundColorSpan(gray), st0, en, 0);
+                b.append(i % 10 == 9 ? "\n" : "   ");
+            }
+            int shown = Math.min(deds.size(), 4);
+            b.append("يُهدى ثوابها إلى: ");
+            for (int i = 0; i < shown; i++) b.append(i > 0 ? "، " : "").append(deds.get(i));
+            if (deds.size() > shown) b.append(" وغيرهم");
+            b.append(shown > 0 ? "، " : "").append(shown > 0 ? KhatmaActivity.GENERAL : KhatmaActivity.GENERAL.substring(KhatmaActivity.GENERAL.indexOf(' ') + 1));
+        }
+        ayahTv.setText(b);
+        ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (jc > 0 ? 24 : 19) * s);
+        refTv.setText("ختمات شهر " + mName + ": " + ar(String.valueOf(on.month(mk))) + "   ·   مجموع ختمات الجامع: " + ar(String.valueOf(on.count))
+                + "   ·   الذهبي = مكتمل، الرمادي = غير متاح");
+    }
 }

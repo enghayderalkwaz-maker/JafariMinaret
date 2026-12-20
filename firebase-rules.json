@@ -162,6 +162,77 @@
           ".validate": "newData.isString() && newData.val() == root.child('mkeys').child($code).val()"
         }
       }
+    },
+    "mk": {
+      "$code": {
+        ".read": true,
+        ".write": "newData.exists() || (auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid) || (auth != null && root.child('admins').child(auth.uid).val() == true)",
+        ".validate": "root.child('mosques').child($code).exists() && newData.hasChildren(['id', 'count']) && ((auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid) || ((!data.exists() || (newData.child('id').val() >= data.child('id').val() && newData.child('id').val() <= data.child('id').val() + 1 && newData.child('count').val() >= data.child('count').val() && newData.child('count').val() <= data.child('count').val() + 1)) && newData.child('deds').val() == data.child('deds').val()))",
+        "id": {
+          ".validate": "newData.isNumber()"
+        },
+        "count": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "start": {
+          ".validate": "newData.isNumber()"
+        },
+        "deds": {
+          ".validate": "newData.isString() && newData.val().length <= 3000"
+        },
+        "last": {
+          "id": {
+            ".validate": "newData.isNumber()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "months": {
+          "$mk": {
+            ".validate": "$mk.matches(/^1[45][0-9][0-9]-([1-9]|1[0-2])$/) && newData.isNumber() && newData.val() >= 0 && ((auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid) || (!data.exists() && newData.val() == 1) || (data.exists() && newData.val() >= data.val() && newData.val() <= data.val() + 1))"
+          }
+        },
+        "juz": {
+          "$j": {
+            ".validate": "$j.matches(/^j([1-9]|[12][0-9]|30)$/) && newData.hasChildren(['s', 'n', 'u', 't'])",
+            "s": {
+              ".validate": "newData.isNumber() && (newData.val() == 1 || newData.val() == 2)"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "u": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "annr": {
+      "$code": {
+        ".read": true,
+        "$a": {
+          "$r": {
+            "$u": {
+              ".write": "root.child('ann').child($code).child($a).exists() || !newData.exists()",
+              ".validate": "$r.matches(/^[0-3]$/) && $u.length <= 40 && newData.val() == true"
+            }
+          }
+        }
+      }
     }
   }
 }

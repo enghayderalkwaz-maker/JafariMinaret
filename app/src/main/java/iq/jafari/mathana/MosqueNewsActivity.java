@@ -1,6 +1,8 @@
 package iq.jafari.mathana;
 
 import android.app.AlertDialog;
+import android.graphics.Color;
+import android.view.View;
 import android.content.Context;
 import android.text.InputType;
 import android.widget.EditText;
@@ -112,6 +114,7 @@ public class MosqueNewsActivity extends BaseScreen {
         v.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         v.addView(Ui.text(this, a.txt, 15, false, Ui.INK));
         v.addView(Ui.text(this, Ui.dur(Math.max(0, System.currentTimeMillis() - a.t)) + " مضت", 11, false, Ui.MUTED));
+        v.addView(reactionsRow(a, own));
         v.setOnClickListener(x -> {
             String[] items = own ? new String[]{"حذف الإعلان"} : new String[]{"إبلاغ عن إعلان غير لائق"};
             new AlertDialog.Builder(this).setItems(items, (d, w) -> {
@@ -125,6 +128,39 @@ public class MosqueNewsActivity extends BaseScreen {
             }).show();
         });
         return v;
+    }
+
+    /** أزرار الرد الثابتة مع عددها؛ مسؤول الجامع يرى العدد فقط */
+    private View reactionsRow(MosqueNews.Ann a, boolean own) {
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = Ui.hbox(this);
+        hs.addView(row);
+        for (int i = 0; i < MosqueNews.REACTIONS.length; i++) {
+            int fi = i;
+            TextView b = Ui.text(this, MosqueNews.REACTIONS[i] + (a.rc[i] > 0 ? "  " + MosqueTvActivity.ar(String.valueOf(a.rc[i])) : ""), 13, a.mine[i], a.mine[i] ? Color.WHITE : Ui.GREEN);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(Ui.dp(this, 16));
+            g.setColor(a.mine[i] ? Ui.GREEN : Color.TRANSPARENT);
+            g.setStroke(Ui.dp(this, 1), Ui.GREEN);
+            b.setBackground(g);
+            int p = Ui.dp(this, 10);
+            b.setPadding(p, Ui.dp(this, 5), p, Ui.dp(this, 5));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 6), Ui.dp(this, 3), 0);
+            row.addView(b, lp);
+            if (!own) b.setOnClickListener(x -> {
+                boolean on = !a.mine[fi];
+                a.mine[fi] = on;
+                a.rc[fi] = Math.max(0, a.rc[fi] + (on ? 1 : -1));
+                b.setText(MosqueNews.REACTIONS[fi] + (a.rc[fi] > 0 ? "  " + MosqueTvActivity.ar(String.valueOf(a.rc[fi])) : ""));
+                b.setTextColor(on ? Color.WHITE : Ui.GREEN);
+                g.setColor(on ? Ui.GREEN : Color.TRANSPARENT);
+                Context app = getApplicationContext();
+                new Thread(() -> { try { MosqueNews.react(app, a, fi, on); } catch (Exception ignored) { } }).start();
+            });
+        }
+        return hs;
     }
 
     private void report(MosqueNews.Ann a) {

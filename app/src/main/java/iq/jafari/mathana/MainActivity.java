@@ -504,7 +504,7 @@ public class MainActivity extends Activity {
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
                 {"image", "بطاقات النعي", go(PosterListActivity.class)},
-                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)},
+                {"bookopen", "ختمة الجامع", go(MosqueKhatmaActivity.class)},
                 {"bell", "إعلانات الجامع", go(MosqueNewsActivity.class)},
                 {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
@@ -555,7 +555,7 @@ public class MainActivity extends Activity {
                 {"tv", "شاشة الجامع", (View.OnClickListener) v -> TvGuideActivity.openTv(this)},
                 {"speaker", "برنامج المئذنة", (View.OnClickListener) v -> { tab = 1; render(); }},
                 {"users", "نعي وفاتحة", go(NaeiActivity.class)},
-                {"bookopen", "ختمة الجامع", go(KhatmaActivity.class)},
+                {"bookopen", "ختمة الجامع", go(MosqueKhatmaActivity.class)},
                 {"bell", "إعلانات الجوامع", go(MosqueNewsActivity.class)}});
         HomeUi.group(this, box, "الذكر والتلاوة", new Object[][]{
                 {"quran", "المصحف الشريف", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف"))},
@@ -583,7 +583,8 @@ public class MainActivity extends Activity {
         HomeUi.group(this, box, "العبادات", new Object[][]{
                 {"clock", "عدّاد الركعات", go(RakaActivity.class)},
                 {"chart", "سجل القضاء", go(FaraidActivity.class)},
-                {"kaaba", "مناسك الحج والعمرة", go(HajjActivity.class)},
+                {"kaaba", "مناسك الحج", (View.OnClickListener) v -> HajjActivity.openKind(this, "hajj")},
+                {"walk", "مناسك العمرة", (View.OnClickListener) v -> HajjActivity.openKind(this, "umrah")},
                 {"repeat", "الطواف والسعي", go(TawafActivity.class)},
                 {"doc", "تقرير اليوم", (View.OnClickListener) v -> showReport()}});
         HomeUi.group(this, box, "الذكرى والمسير", new Object[][]{

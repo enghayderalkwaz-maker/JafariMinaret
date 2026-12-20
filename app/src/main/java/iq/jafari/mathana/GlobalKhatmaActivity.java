@@ -76,7 +76,7 @@ public class GlobalKhatmaActivity extends Activity {
         return r;
     }
 
-    private static SharedPreferences sp(Context c) { return c.getSharedPreferences("gkhatma", Context.MODE_PRIVATE); }
+    static SharedPreferences sp(Context c) { return c.getSharedPreferences("gkhatma", Context.MODE_PRIVATE); }
 
     /** معرّف عشوائي للجهاز (لا يحمل أي معلومة شخصية) ليعرف التطبيق جزءه */
     static String me(Context c) {
@@ -132,10 +132,15 @@ public class GlobalKhatmaActivity extends Activity {
         return st;
     }
 
-    static State load(Context c) throws Exception {
+    static final String GK = "/gk";
+
+    static State load(Context c) throws Exception { return load(c, GK); }
+
+    /** @param path مسار الختمة في القاعدة: /gk للجماعية، /mk/{رمز الجامع} لختمة الجامع */
+    static State load(Context c, String path) throws Exception {
         String base = db(c);
         if (base.isEmpty()) throw new Exception("noconfig");
-        Resp r = http("GET", base + "/gk.json", null, null, true);
+        Resp r = http("GET", base + path + ".json", null, null, true);
         if (r.code != 200) throw new Exception("HTTP " + r.code);
         clock(c, r);
         return parse(c, r);
@@ -147,13 +152,15 @@ public class GlobalKhatmaActivity extends Activity {
     static final class Result { State st; int juz = -1; boolean whole; String msg; }
 
     /** تحديث شرطي: يعيد المحاولة إن غيّر غيرك الختمة في نفس اللحظة */
-    private interface Edit { String apply(State st, JSONObject next, Result res) throws Exception; }
+    interface Edit { String apply(State st, JSONObject next, Result res) throws Exception; }
 
-    private static Result transact(Context c, Edit edit) throws Exception {
+    private static Result transact(Context c, Edit edit) throws Exception { return transact(c, GK, edit); }
+
+    static Result transact(Context c, String path, Edit edit) throws Exception {
         String base = db(c);
         if (base.isEmpty()) throw new Exception("noconfig");
         for (int attempt = 0; attempt < 6; attempt++) {
-            State st = load(c);
+            State st = load(c, path);
             JSONObject next = new JSONObject(st.raw.toString());
             if (!next.has("id")) { next.put("id", 1); next.put("count", 0); next.put("start", sv()); }
             if (!next.has("juz")) next.put("juz", new JSONObject());
@@ -163,20 +170,27 @@ public class GlobalKhatmaActivity extends Activity {
             Result res = new Result();
             String err = edit.apply(st, next, res);
             if (err != null) { res.msg = err; res.st = st; return res; }
-            Resp w = http("PUT", base + "/gk.json", next.toString(), st.etag == null ? "null_etag" : st.etag, false);
-            if (w.code == 200) { res.st = load(c); return res; }
+            Resp w = http("PUT", base + path + ".json", next.toString(), st.etag == null ? "null_etag" : st.etag, false);
+            if (w.code == 200) { res.st = load(c, path); return res; }
             if (w.code != 412) throw new Exception("HTTP " + w.code);
             Thread.sleep(300L + attempt * 250L);
         }
         throw new Exception("busy");
     }
 
-    static Result claim(Context c, String name) throws Exception {
+    static Result claim(Context c, String name) throws Exception { return claim(c, GK, name, -1); }
+
+    /** استلام جزء: want = رقم الجزء المطلوب (0..29)، أو -1 لأول جزء متاح */
+    static Result claim(Context c, String path, String name, int want) throws Exception {
         String me = me(c);
-        return transact(c, (st, next, res) -> {
+        return transact(c, path, (st, next, res) -> {
             int m = st.mine(me);
-            if (m >= 0) { res.juz = m; return null; }
+            if (m >= 0) { res.juz = m; return m == want || want < 0 ? null : "عندك الجزء " + MosqueTvActivity.ar(String.valueOf(m + 1)) + " قيد القراءة. أكمله أو أرجعه أولاً."; }
             int free = -1;
+            if (want >= 0) {
+                if (st.s[want] != 0) return "استلم غيرك هذا الجزء قبل لحظات. اختر جزءاً آخر.";
+                free = want;
+            }
             for (int i = 0; i < 30 && free < 0; i++) if (st.s[i] == 0) free = i;
             if (free < 0) return "كل الأجزاء المتبقية قيد القراءة الآن. حاول بعد قليل، وجزاك الله خيراً.";
             next.getJSONObject("juz").put("j" + (free + 1), new JSONObject().put("s", 1).put("n", name).put("u", me).put("t", sv()));
@@ -186,8 +200,12 @@ public class GlobalKhatmaActivity extends Activity {
     }
 
     static Result complete(Context c, int juzIndex, int khatmaId, String name) throws Exception {
+        return complete(c, GK, juzIndex, khatmaId, name);
+    }
+
+    static Result complete(Context c, String path, int juzIndex, int khatmaId, String name) throws Exception {
         String me = me(c);
-        return transact(c, (st, next, res) -> {
+        return transact(c, path, (st, next, res) -> {
             JSONObject juz = next.getJSONObject("juz");
             JSONObject e = st.raw.optJSONObject("juz") == null ? null : st.raw.getJSONObject("juz").optJSONObject("j" + (juzIndex + 1));
             boolean stillMine = st.id == khatmaId && e != null && me.equals(e.optString("u")) && e.optInt("s") == 1;
@@ -223,9 +241,11 @@ public class GlobalKhatmaActivity extends Activity {
         });
     }
 
-    static Result release(Context c, int juzIndex) throws Exception {
+    static Result release(Context c, int juzIndex) throws Exception { return release(c, GK, juzIndex); }
+
+    static Result release(Context c, String path, int juzIndex) throws Exception {
         String me = me(c);
-        return transact(c, (st, next, res) -> {
+        return transact(c, path, (st, next, res) -> {
             if (st.s[juzIndex] == 1 && me.equals(st.u[juzIndex])) next.getJSONObject("juz").remove("j" + (juzIndex + 1));
             return null;
         });

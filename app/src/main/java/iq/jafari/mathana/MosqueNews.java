@@ -204,7 +204,36 @@ public class MosqueNews extends JobService {
     }
 
     static final class Mosque { String code = "", name = "", city = ""; }
-    static final class Ann { String code = "", id = "", txt = ""; long t; }
+    static final class Ann { String code = "", id = "", txt = ""; long t; int[] rc = new int[REACTIONS.length]; boolean[] mine = new boolean[REACTIONS.length]; }
+
+    /** عبارات الرد الثابتة على الإعلانات */
+    static final String[] REACTIONS = {"🤲 تقبّل الله", "🌹 رحم الله والديك", "✋ سأحضر إن شاء الله", "💚 جزاك الله خيراً"};
+
+    /** يملأ عدد كل رد، وردودي أنا: /annr/{code}/{annId}/{رقم الرد}/{معرّف الجهاز} = true */
+    static void loadReactions(Context c, String code, List<Ann> l) {
+        try {
+            Resp r = http("GET", db(c) + "/annr/" + code + ".json", null);
+            if (r.code != 200 || "null".equals(r.body.trim())) return;
+            JSONObject j = new JSONObject(r.body);
+            String me = GlobalKhatmaActivity.me(c);
+            for (Ann a : l) {
+                JSONObject x = j.optJSONObject(a.id);
+                if (x == null) continue;
+                for (int i = 0; i < REACTIONS.length; i++) {
+                    JSONObject who = x.optJSONObject(String.valueOf(i));
+                    if (who == null) continue;
+                    a.rc[i] = who.length();
+                    a.mine[i] = who.has(me);
+                }
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** إضافة ردّي أو إلغاؤه */
+    static boolean react(Context c, Ann a, int i, boolean on) throws Exception {
+        String url = db(c) + "/annr/" + a.code + "/" + a.id + "/" + i + "/" + GlobalKhatmaActivity.me(c) + ".json";
+        return http(on ? "PUT" : "DELETE", url, on ? "true" : null).code == 200;
+    }
 
     /** معلومات الجامع، أو null إن لم يوجد */
     static Mosque mosque(Context c, String code) throws Exception {
@@ -235,6 +264,7 @@ public class MosqueNews extends JobService {
             out.add(a);
         }
         Collections.sort(out, (a, b) -> Long.compare(b.t, a.t));
+        loadReactions(c, code, out);
         return out;
     }
 
