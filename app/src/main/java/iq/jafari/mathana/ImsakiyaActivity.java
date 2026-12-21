@@ -33,7 +33,9 @@ public class ImsakiyaActivity extends BaseScreen {
     private int len;
     private View todayCard;
 
-    private static final String[] COLS = {"الإمساك", "الفجر", "الظهر", "المغرب", "العشاء"};
+    private static final String[] COLS = {"الإمساك", "الفجر", "الشروق", "الظهر", "المغرب", "العشاء", "منتصف الليل"};
+    /** موضعا الإمساك والمغرب (الإفطار) في COLS */
+    private static final int K_IMSAK = 0, K_MAGHRIB = 4;
 
     @Override String screenTitle() { return "إمساكية رمضان"; }
 
@@ -45,10 +47,11 @@ public class ImsakiyaActivity extends BaseScreen {
         len = h.length(year, 9);
     }
 
-    /** الأوقات بالدقائق: الإمساك، الفجر، الظهر، المغرب، العشاء */
+    /** الأوقات بالدقائق بترتيب COLS */
     private int[] times(Planner pl, LocalDate d) {
         int[] tm = pl.dayTimes(d);
-        return new int[]{tm[PrayerCalc.FAJR] - imsakMin(this), tm[PrayerCalc.FAJR], tm[PrayerCalc.DHUHR], tm[PrayerCalc.MAGHRIB], tm[PrayerCalc.ISHA]};
+        return new int[]{tm[PrayerCalc.FAJR] - imsakMin(this), tm[PrayerCalc.FAJR], tm[PrayerCalc.SUNRISE], tm[PrayerCalc.DHUHR],
+                tm[PrayerCalc.MAGHRIB], tm[PrayerCalc.ISHA], tm[PrayerCalc.MIDNIGHT]};
     }
 
     private static String t(int m, Config c) {
@@ -91,7 +94,7 @@ public class ImsakiyaActivity extends BaseScreen {
             hero.addView(td);
             LinearLayout big = Ui.hbox(this);
             big.addView(heroTime("الإمساك", t(tm[0], c)), Ui.weight(1));
-            big.addView(heroTime("الإفطار (المغرب)", t(tm[3], c)), Ui.weight(1));
+            big.addView(heroTime("الإفطار (المغرب)", t(tm[K_MAGHRIB], c)), Ui.weight(1));
             hero.addView(big);
         } else {
             long until = first.toEpochDay() - today.toEpochDay();
@@ -187,7 +190,7 @@ public class ImsakiyaActivity extends BaseScreen {
         LinearLayout row = Ui.hbox(this);
         row.setPadding(0, Ui.dp(this, 8), 0, 0);
         for (int k = 0; k < COLS.length; k++) {
-            boolean key = k == 0 || k == 3;
+            boolean key = k == K_IMSAK || k == K_MAGHRIB;
             LinearLayout chip = Ui.vbox(this);
             chip.setGravity(Gravity.CENTER);
             GradientDrawable cg = new GradientDrawable();
@@ -195,14 +198,18 @@ public class ImsakiyaActivity extends BaseScreen {
             cg.setColor(key ? (Ui.night ? Color.parseColor("#26331F") : Color.parseColor("#FBF3DC")) : (Ui.night ? Color.parseColor("#1C2321") : Color.parseColor("#F4F1EA")));
             chip.setBackground(cg);
             chip.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-            TextView l = Ui.text(this, COLS[k], 11, false, key ? Ui.GOLD : Ui.MUTED);
+            TextView l = Ui.text(this, COLS[k], 10, false, key ? Ui.GOLD : Ui.MUTED);
             l.setGravity(Gravity.CENTER);
-            TextView v = Ui.text(this, t(tm[k], c), 15, true, key ? Ui.GREEN : Ui.INK);
+            l.setMaxLines(1);
+            l.setAutoSizeTextTypeUniformWithConfiguration(6, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            TextView v = Ui.text(this, t(tm[k], c), 14, true, key ? Ui.GREEN : Ui.INK);
             v.setGravity(Gravity.CENTER);
-            chip.addView(l);
-            chip.addView(v);
+            v.setMaxLines(1);
+            v.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            chip.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 16)));
+            chip.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 22)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+            lp.setMargins(Ui.dp(this, 1), 0, Ui.dp(this, 1), 0);
             row.addView(chip, lp);
         }
         card.addView(row);
@@ -225,7 +232,7 @@ public class ImsakiyaActivity extends BaseScreen {
             Typeface title = asset("fonts/ruqaa.ttf", Typeface.DEFAULT_BOLD);
             Typeface bold = asset("fonts/amiri_bold.ttf", Typeface.DEFAULT_BOLD);
             Typeface body = asset("fonts/naskh.ttf", Typeface.DEFAULT);
-            final int W = 1240, rowH = 54, top = 360, pad = 46;
+            final int W = 1480, rowH = 54, top = 360, pad = 46;
             int H = top + rowH * len + 170;
             Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(bmp);
@@ -254,8 +261,8 @@ public class ImsakiyaActivity extends BaseScreen {
             String mn = MosqueTvActivity.mosqueName(this);
             cv.drawText((mn.isEmpty() ? "" : mn + " · ") + c.city + " · بالمواقيت الجعفرية", W / 2f, 222, p);
 
-            String[] hdr = {"رمضان", "اليوم", "التاريخ", "الإمساك", "الفجر", "الظهر", "المغرب", "العشاء"};
-            float[] w = {0.8f, 1.3f, 1.5f, 1f, 1f, 1f, 1f, 1f};
+            String[] hdr = {"رمضان", "اليوم", "التاريخ", "الإمساك", "الفجر", "الشروق", "الظهر", "المغرب", "العشاء", "منتصف الليل"};
+            float[] w = {0.7f, 1.2f, 1.4f, 1f, 1f, 1f, 1f, 1f, 1f, 1.25f};
             float sum = 0; for (float x : w) sum += x;
             float usable = W - 2 * pad;
             int y = top - 40;
@@ -276,11 +283,11 @@ public class ImsakiyaActivity extends BaseScreen {
                     p.setColor(fri ? Color.parseColor("#E7F1EC") : Color.parseColor("#F2ECDD"));
                     cv.drawRoundRect(new RectF(pad, y - rowH + 14, W - pad, y + 14), 14, 14, p);
                 }
-                String[] cells = {ar(r + 1), Ui.weekday(d.getDayOfWeek()), gShort(d), t(tm[0], c), t(tm[1], c), t(tm[2], c), t(tm[3], c), t(tm[4], c)};
+                String[] cells = {ar(r + 1), Ui.weekday(d.getDayOfWeek()), gShort(d), t(tm[0], c), t(tm[1], c), t(tm[2], c), t(tm[3], c), t(tm[4], c), t(tm[5], c), t(tm[6], c)};
                 x = W - pad;
                 for (int i = 0; i < cells.length; i++) {
                     float cw = usable * w[i] / sum;
-                    boolean key = i == 3 || i == 6;
+                    boolean key = i == 3 + K_IMSAK || i == 3 + K_MAGHRIB;
                     p.setTypeface(i == 0 || key ? bold : body);
                     p.setTextSize(i == 0 ? 30 : 28);
                     p.setColor(i == 0 ? Color.parseColor("#8A6714") : key ? Color.parseColor("#0F5132") : Color.parseColor("#1C2A24"));

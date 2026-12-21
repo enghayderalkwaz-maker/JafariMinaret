@@ -1,0 +1,119 @@
+package iq.jafari.mathana;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.LocalDate;
+
+import iq.jafari.mathana.core.Models.Config;
+import iq.jafari.mathana.core.Planner;
+import iq.jafari.mathana.core.PrayerCalc;
+
+/**
+ * الربط اللاسلكي لشاشة الجامع عبر الإنترنت.
+ * هاتف مسؤول الجامع يرسل إلى القاعدة (/tv/رمز الجامع): الاسم والإعلان ودقائق الإقامة ومواقيت ٤٥ يوماً والتاريخ الهجري.
+ * فتعرضها أي شاشة مربوطة بالرمز: صفحة الويب في متصفح التلفاز الذكي، أو التطبيق على جهاز أندرويد TV.
+ */
+final class TvLink {
+    private TvLink() { }
+
+    static final int DAYS = 45;
+    /** صفحة الشاشة لمتصفح التلفاز */
+    static final String WEB = "https://enghayderalkwaz-maker.github.io/JafariMinaret/tv/";
+
+    static String webLink(String code) { return WEB + "?m=" + code; }
+
+    /** بيانات الشاشة كما يراها هذا الهاتف */
+    static JSONObject build(Context c) throws Exception {
+        Config cfg = Store.get(c);
+        Planner pl = Store.planner(c);
+        JSONObject j = new JSONObject();
+        String nm = MosqueTvActivity.mosqueName(c);
+        j.put("name", nm.isEmpty() ? MosqueNews.cachedName(c, MosqueNews.myCode(c)) : nm);
+        j.put("city", cfg.city == null ? "" : cfg.city);
+        j.put("announce", MosqueTvActivity.announce(c));
+        j.put("h24", cfg.use24h);
+        JSONObject iq = new JSONObject();
+        for (int k : MosqueTvActivity.PRAYERS) iq.put(String.valueOf(k), MosqueTvActivity.iqama(c, k));
+        j.put("iqama", iq);
+        JSONObject days = new JSONObject();
+        LocalDate d0 = LocalDate.now().minusDays(1);
+        for (int i = 0; i < DAYS; i++) {
+            LocalDate d = d0.plusDays(i);
+            int[] tm = pl.dayTimes(d);
+            JSONArray a = new JSONArray();
+            for (int k = 0; k < PrayerCalc.COUNT; k++) a.put(tm[k]);
+            iq.jafari.mathana.core.Hijri.HDate h = pl.hijri().of(d);
+            days.put(d.toString(), new JSONObject().put("t", a).put("h", h.toString()).put("k", h.y + "-" + h.m));
+        }
+        j.put("days", days);
+        j.put("upd", new JSONObject().put(".sv", "timestamp"));
+        return j;
+    }
+
+    /** إرسال البيانات (لمسؤول الجامع فقط). @return null عند النجاح أو رسالة خطأ */
+    static String publish(Context c) {
+        String code = MosqueNews.myCode(c);
+        if (code.isEmpty()) return "سجّل جامعك أولاً من «إعلانات الجامع» حتى يكون له رمز.";
+        try {
+            JSONObject j = build(c);
+            String sig = j.toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
+            MosqueNews.Resp r = MosqueNews.http("PUT", Counter.db(c) + "/tv/" + code + ".json?auth=" + MosqueNews.token(c), j.toString());
+            if (r.code != 200) return r.code == 401 || r.code == 403
+                    ? "رفضت القاعدة الإرسال. تأكد أن قواعد Firebase محدّثة (مسار tv) وأنك مسؤول هذا الجامع."
+                    : "خطأ " + r.code;
+            Store.state(c).edit().putLong("tvPubAt", System.currentTimeMillis()).putString("tvPubSig", sig.hashCode() + "").apply();
+            return null;
+        } catch (Exception e) {
+            return "تعذّر الاتصال. تحقق من الإنترنت.";
+        }
+    }
+
+    /** إرسال تلقائي في الخلفية: إن تغيّرت الإعدادات أو مضى يومان (لتبقى المواقيت ممتدة أمام الشاشة) */
+    static void autoPublish(Context c) {
+        if (MosqueNews.myCode(c).isEmpty()) return;
+        try {
+            long at = Store.state(c).getLong("tvPubAt", 0);
+            if (at == 0) return; // لم يُفعّل المسؤول الربط بعد
+            String sig = build(c).toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
+            boolean changed = !(sig.hashCode() + "").equals(Store.state(c).getString("tvPubSig", ""));
+            if (changed || System.currentTimeMillis() - at > 2 * 24 * 3600_000L) publish(c);
+        } catch (Exception ignored) { }
+    }
+
+    // ---------------------------------------------------------------- جهة الشاشة (أندرويد TV)
+    static String linked(Context c) { return Store.state(c).getString("tvLinked", ""); }
+
+    static void setLinked(Context c, String code) { Store.state(c).edit().putString("tvLinked", code == null ? "" : code).apply(); }
+
+    /** يجلب بيانات الجامع المربوط (أو null) */
+    static JSONObject fetch(Context c, String code) {
+        try {
+            String s = Net.get(Counter.db(c) + "/tv/" + code + ".json").trim();
+            if (s.isEmpty() || "null".equals(s)) return null;
+            return new JSONObject(s);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** مواقيت يوم من البيانات المرسلة، أو null إن لم تكن فيها */
+    static int[] times(JSONObject j, LocalDate d) {
+        if (j == null) return null;
+        JSONObject days = j.optJSONObject("days");
+        JSONObject x = days == null ? null : days.optJSONObject(d.toString());
+        JSONArray a = x == null ? null : x.optJSONArray("t");
+        if (a == null || a.length() < PrayerCalc.COUNT) return null;
+        int[] t = new int[PrayerCalc.COUNT];
+        for (int i = 0; i < t.length; i++) t[i] = a.optInt(i);
+        return t;
+    }
+
+    static String hijri(JSONObject j, LocalDate d) {
+        JSONObject days = j == null ? null : j.optJSONObject("days");
+        JSONObject x = days == null ? null : days.optJSONObject(d.toString());
+        return x == null ? null : x.optString("h", null);
+    }
+}

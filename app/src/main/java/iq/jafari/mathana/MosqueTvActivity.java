@@ -84,7 +84,7 @@ public class MosqueTvActivity extends Activity {
         } else if (done != null) done.run();
     }
     static final int[] PRAYERS = {PrayerCalc.FAJR, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
-    static final int[] COLS = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
+    static final int[] COLS = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA, PrayerCalc.MIDNIGHT};
     /** مدة عرض «الصلاة قائمة» بعد الإقامة */
     static final long PRAYING_MS = 10 * 60_000L;
     static final String AYAH = "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا﴾", AYAH_REF = "سورة النساء · ١٠٣";
@@ -95,9 +95,14 @@ public class MosqueTvActivity extends Activity {
     private float s = 1f; // معامل التكبير حسب عرض الشاشة (التصميم على عرض 1280)
     private TextView name, place, hijri, greg, clock, ampm, cdLabel, cdValue, cdSub, ticker, ayahTv, refTv;
     private long lastRot = -1;
-    private View tickerBar;
-    private final TextView[] colName = new TextView[6], colTime = new TextView[6], colIq = new TextView[6];
-    private final LinearLayout[] col = new LinearLayout[6];
+    private View tickerBar, midV, colsV;
+    /** لوحة الختمة التي تحلّ محلّ الساعة والمواقيت عشر ثوانٍ */
+    private LinearLayout khPanel, khGrid, khNames, khCounters;
+    private TextView khTitle, khSub, khClock, khBanner, khDedTitle, khGeneral;
+    private int khShown;
+    private volatile boolean critical;
+    private final TextView[] colName = new TextView[COLS.length], colTime = new TextView[COLS.length], colIq = new TextView[COLS.length];
+    private final LinearLayout[] col = new LinearLayout[COLS.length];
     private LocalDate rendered;
 
     private final Runnable tick = new Runnable() {
@@ -122,8 +127,10 @@ public class MosqueTvActivity extends Activity {
     static void settings(Activity a, Runnable done) {
         SharedPreferences sp = Store.state(a);
         String nm = mosqueName(a), an = announce(a);
-        final int X = 4; // أول بند للإقامة
+        final int X = 5; // أول بند للإقامة
         String[] items = new String[X + PRAYERS.length];
+        String lk = TvLink.linked(a);
+        items[4] = "📡 الربط اللاسلكي بشاشة الجامع" + (lk.isEmpty() ? "" : " (هذا الجهاز مربوط بالجامع " + lk + ")");
         items[0] = "اسم الجامع: " + (nm.isEmpty() ? "(لم يُحدَّد)" : nm);
         items[1] = "نص الإعلان: " + (an.isEmpty() ? "(لا يوجد)" : an);
         items[2] = "فتح الشاشة تلقائياً بعد تشغيل الجهاز: " + (autoOn(a) ? "✓ مفعّل" : "معطّل");
@@ -155,6 +162,8 @@ public class MosqueTvActivity extends Activity {
                                     })
                                     .setNegativeButton("إلغاء", (dd, ww) -> again.run()).show();
                         }
+                    } else if (w == 4) {
+                        wireless(a, again);
                     } else {
                         int k = PRAYERS[w - X];
                         Ui.input(a, "دقائق الإقامة بعد أذان " + PrayerCalc.NAMES[k] + " (0 = بلا إقامة منفصلة)", String.valueOf(iqama(a, k)), true, v -> {
@@ -166,7 +175,12 @@ public class MosqueTvActivity extends Activity {
                         });
                     }
                 })
-                .setPositiveButton("تم", (d, w) -> { if (done != null) done.run(); })
+                .setPositiveButton("تم", (d, w) -> {
+                    // تُرسَل التعديلات للشاشات المربوطة إن كان الربط مفعّلاً
+                    android.content.Context app = a.getApplicationContext();
+                    new Thread(() -> TvLink.autoPublish(app)).start();
+                    if (done != null) done.run();
+                })
                 .show();
     }
 
@@ -222,12 +236,17 @@ public class MosqueTvActivity extends Activity {
         clockRow.addView(clock);
         clockRow.addView(ampm);
         clockBox.addView(clockRow);
+        // الآية/النعي محصورة في المساحة المتبقية تحت الساعة، ويصغر خطها تلقائياً حتى لا تنزل على أعمدة المواقيت
         ayahTv = tv(AYAH, 30, false, GOLD_L, true);
-        clockBox.addView(ayahTv);
+        ayahTv.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        clockBox.addView(ayahTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         refTv = tv(AYAH_REF, 15, false, CREAM, false);
         refTv.setAlpha(.75f);
+        refTv.setSingleLine(true);
+        refTv.setEllipsize(TextUtils.TruncateAt.END);
         clockBox.addView(refTv);
-        mid.addView(clockBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
+        clockBox.setPadding(0, 0, 0, px(8));
+        mid.addView(clockBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.15f));
         View gap = new View(this);
         mid.addView(gap, new LinearLayout.LayoutParams(px(36), 1));
         LinearLayout cd = Ui.vbox(this);
@@ -250,12 +269,12 @@ public class MosqueTvActivity extends Activity {
 
         // أعمدة المواقيت
         LinearLayout cols = Ui.hbox(this);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < COLS.length; i++) {
             LinearLayout c = Ui.vbox(this);
             c.setGravity(Gravity.CENTER);
             c.setPadding(px(6), px(12), px(6), px(12));
-            colName[i] = tv(PrayerCalc.NAMES[COLS[i]], 22, true, CREAM, false);
-            colTime[i] = tv("", 38, true, CREAM, false);
+            colName[i] = tv(PrayerCalc.NAMES[COLS[i]], 20, true, CREAM, false);
+            colTime[i] = tv("", 34, true, CREAM, false);
             colIq[i] = tv("", 15, false, CREAM, false);
             for (TextView t : new TextView[]{colName[i], colTime[i], colIq[i]}) { t.setGravity(Gravity.CENTER); t.setSingleLine(true); c.addView(t); }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -266,6 +285,8 @@ public class MosqueTvActivity extends Activity {
         LinearLayout.LayoutParams colsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         colsLp.setMargins(0, 0, 0, px(18));
         v.addView(cols, colsLp);
+        midV = mid; colsV = cols;
+        buildKhatmaPanel(v, v.indexOfChild(mid));
 
         // شريط الإعلان
         LinearLayout bar = Ui.hbox(this);
@@ -295,6 +316,35 @@ public class MosqueTvActivity extends Activity {
         rendered = null;
     }
 
+    /** يضع نص الآية أو النعي ويصغّر الخط حتى يتسع في مكانه دون أن يتجاوزه */
+    private void setAyah(CharSequence text, float designPx) {
+        ayahTv.setText(text);
+        ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, designPx * s);
+        ayahTv.post(() -> fitAyah(designPx * s));
+    }
+
+    private void fitAyah(float size) {
+        int w = ayahTv.getWidth() - ayahTv.getPaddingLeft() - ayahTv.getPaddingRight();
+        int h = ayahTv.getHeight() - ayahTv.getPaddingTop() - ayahTv.getPaddingBottom();
+        if (w <= 0 || h <= 0) return;
+        CharSequence t = ayahTv.getText();
+        android.text.TextPaint tp = new android.text.TextPaint(ayahTv.getPaint());
+        float min = 11 * s;
+        while (true) {
+            tp.setTextSize(size);
+            android.text.StaticLayout sl = android.text.StaticLayout.Builder.obtain(t, 0, t.length(), tp, w)
+                    .setIncludePad(ayahTv.getIncludeFontPadding())
+                    .setLineSpacing(ayahTv.getLineSpacingExtra(), ayahTv.getLineSpacingMultiplier()).build();
+            if (sl.getHeight() <= h || size <= min) break;
+            size *= 0.92f;
+        }
+        ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(min, size));
+        // آخر احتياط: لا يتجاوز عدد الأسطر ما يسع
+        int lines = Math.max(1, (int) (h / (ayahTv.getLineHeight() * 1f)));
+        ayahTv.setMaxLines(lines);
+        ayahTv.setEllipsize(TextUtils.TruncateAt.END);
+    }
+
     private int px(float designPx) { return Math.round(designPx * s); }
 
     private TextView tv(String t, float designPx, boolean bold, int color, boolean serif) {
@@ -307,13 +357,118 @@ public class MosqueTvActivity extends Activity {
         return v;
     }
 
+    // ---------------------------------------------------------------- الربط اللاسلكي
+    /** خيارات الربط: إرسال من هاتف المسؤول، أو ربط هذا الجهاز (أندرويد TV) برمز الجامع */
+    static void wireless(Activity a, Runnable back) {
+        String my = MosqueNews.myCode(a), lk = TvLink.linked(a);
+        String[] it = {
+                "📤 إرسال إعدادات ومواقيت جامعي إلى الشاشة (لمسؤول الجامع)",
+                "🌐 رابط الشاشة لمتصفح التلفاز الذكي (سامسونج، LG…)",
+                lk.isEmpty() ? "📺 ربط هذا الجهاز بشاشة جامع (أدخل رمز الجامع)" : "📺 إلغاء ربط هذا الجهاز بالجامع " + lk,
+        };
+        new AlertDialog.Builder(a).setTitle("الربط اللاسلكي")
+                .setItems(it, (d, w) -> {
+                    if (w == 0) {
+                        if (my.isEmpty()) { Ui.info(a, "سجّل جامعك أولاً", "من «إعلانات الجامع» سجّل الجامع ليحصل على رمز من ٦ أرقام، ثم ارجع هنا."); return; }
+                        android.content.Context app = a.getApplicationContext();
+                        android.widget.Toast.makeText(a, "جارٍ الإرسال…", android.widget.Toast.LENGTH_SHORT).show();
+                        new Thread(() -> {
+                            String err = TvLink.publish(app);
+                            a.runOnUiThread(() -> {
+                                if (err != null) { Ui.info(a, "لم يتم الإرسال", err); return; }
+                                new AlertDialog.Builder(a).setTitle("تم الإرسال ✓")
+                                        .setMessage("رمز جامعك: " + my + "\n\n"
+                                                + "• تلفاز ذكي (سامسونج، LG…): افتح متصفح التلفاز واكتب الرابط:\n" + TvLink.WEB + "\nثم أدخل الرمز " + my + "\n\n"
+                                                + "• جهاز أندرويد TV أو بوكس: ثبّت التطبيق عليه، ومن إعدادات شاشة الجامع ← الربط اللاسلكي ← «ربط هذا الجهاز» أدخل الرمز " + my + "\n\n"
+                                                + "بعدها كل تعديل تسويه هنا (الاسم، الإعلان، الإقامة، الختمة) يوصل للشاشة وحده خلال دقيقة، "
+                                                + "والمواقيت تُرسل لـ ٤٥ يوماً وتتجدد تلقائياً.")
+                                        .setPositiveButton("مشاركة الرابط", (dd, ww) -> {
+                                            android.content.Intent sh = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                                    .putExtra(android.content.Intent.EXTRA_TEXT, "شاشة " + mosqueName(a) + ":\n" + TvLink.webLink(my));
+                                            a.startActivity(android.content.Intent.createChooser(sh, "مشاركة رابط الشاشة"));
+                                        })
+                                        .setNegativeButton("تم", null).show();
+                            });
+                        }).start();
+                    } else if (w == 1) {
+                        String link = my.isEmpty() ? TvLink.WEB : TvLink.webLink(my);
+                        new AlertDialog.Builder(a).setTitle("شاشة الجامع في متصفح التلفاز")
+                                .setMessage("١. أرسل الإعدادات أولاً (الخيار الأول).\n"
+                                        + "٢. في التلفاز افتح المتصفح (Internet في سامسونج، Web Browser في LG) واكتب:\n" + TvLink.WEB + "\n"
+                                        + "٣. أدخل رمز الجامع" + (my.isEmpty() ? "" : " " + my) + " واضغط «عرض».\n"
+                                        + "٤. احفظ الصفحة في المفضلة، واضغط زر ملء الشاشة.\n\n"
+                                        + "يحتاج التلفاز إنترنت (واي فاي)، والهاتف ما يحتاج يبقى قريباً أو شغّالاً. "
+                                        + "ويُستحسن إطفاء «شاشة التوقف/توفير الطاقة» من إعدادات التلفاز.")
+                                .setPositiveButton("مشاركة الرابط", (dd, ww) -> {
+                                    android.content.Intent sh = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, link);
+                                    a.startActivity(android.content.Intent.createChooser(sh, "مشاركة رابط الشاشة"));
+                                })
+                                .setNegativeButton("رجوع", (dd, ww) -> back.run()).show();
+                    } else {
+                        if (!lk.isEmpty()) { TvLink.setLinked(a, ""); back.run(); return; }
+                        Ui.input(a, "رمز الجامع (٦ أرقام) — يجده المسؤول في «إعلانات الجامع»", "", true, v -> {
+                            String code = v.trim().replaceAll("[^0-9٠-٩]", "");
+                            StringBuilder b = new StringBuilder();
+                            for (char ch : code.toCharArray()) b.append(ch >= '٠' && ch <= '٩' ? (char) ('0' + (ch - '٠')) : ch);
+                            if (b.length() != 6) { Ui.info(a, "رمز غير صحيح", "الرمز ٦ أرقام."); return; }
+                            TvLink.setLinked(a, b.toString());
+                            Ui.info(a, "تم الربط ✓", "هذا الجهاز يعرض الآن اسم الجامع وإعلانه وإقامته ومواقيته وختمته كما يرسلها مسؤول الجامع من هاتفه، ويتحدّث كل دقيقة.");
+                            back.run();
+                        });
+                    }
+                })
+                .setNegativeButton("رجوع", (d, w) -> back.run()).show();
+    }
+
+    private volatile JSONObjectHolder link = new JSONObjectHolder();
+    private volatile long linkAt;
+    private volatile boolean linkBusy;
+    private static final class JSONObjectHolder { org.json.JSONObject j; }
+
+    /** مواقيت اليوم: من هاتف المسؤول إن كان الجهاز مربوطاً، وإلا من حساب الجهاز */
+    private int[] dayT(Planner pl, LocalDate d) {
+        int[] t = TvLink.linked(this).isEmpty() ? null : TvLink.times(link.j, d);
+        return t != null ? t : pl.dayTimes(d);
+    }
+
+    /** يجلب بيانات الجامع المربوط كل دقيقة ويطبّق الاسم والإعلان والإقامة */
+    private void pollLink(long now) {
+        String lk = TvLink.linked(this);
+        if (lk.isEmpty() || linkBusy || now - linkAt < 60_000L) return;
+        linkBusy = true;
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            org.json.JSONObject j = TvLink.fetch(app, lk);
+            linkAt = System.currentTimeMillis() - (j == null ? 30_000L : 0);
+            if (j != null) {
+                SharedPreferences sp = Store.state(app);
+                SharedPreferences.Editor e = sp.edit();
+                boolean ch = !j.optString("name").equals(mosqueName(app)) || !j.optString("announce").equals(announce(app));
+                e.putString(K_NAME, j.optString("name")).putString(K_ANNOUNCE, j.optString("announce"));
+                org.json.JSONObject iq = j.optJSONObject("iqama");
+                if (iq != null) for (int k : PRAYERS) {
+                    int m = iq.optInt(String.valueOf(k), iqama(app, k));
+                    if (m != iqama(app, k)) ch = true;
+                    e.putInt(K_IQAMA + k, m);
+                }
+                e.apply();
+                boolean first = link.j == null;
+                link.j = j;
+                if (ch || first) runOnUiThread(() -> { rendered = null; lastRot = -1; });
+            }
+            linkBusy = false;
+        }).start();
+    }
+
     // ---------------------------------------------------------------- التحديث كل ثانية
     private void update() {
         Config c = Store.get(this);
         Planner pl = Store.planner(this);
         LocalDate today = LocalDate.now();
-        int[] tm = pl.dayTimes(today);
         long now = System.currentTimeMillis();
+        pollLink(now);
+        int[] tm = dayT(pl, today);
 
         if (!today.equals(rendered)) {
             rendered = today;
@@ -321,27 +476,30 @@ public class MosqueTvActivity extends Activity {
             name.setText(nm.isEmpty() ? "المئذنة الجعفرية" : nm);
             place.setText(c.city + " · بالمواقيت الجعفرية");
             Hijri.HDate hd = pl.hijri().of(today);
-            hijri.setText(ar(hd.toString()));
+            String lh = TvLink.linked(this).isEmpty() ? null : TvLink.hijri(link.j, today);
+            hijri.setText(ar(lh != null ? lh : hd.toString()));
             greg.setText(ar(Ui.gdate(today)));
             String an = announce(this);
             tickerBar.setVisibility(an.isEmpty() ? View.GONE : View.VISIBLE);
             ticker.setText(an);
             ticker.setSelected(true);
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < COLS.length; i++) {
                 int k = COLS[i];
                 colTime[i].setText(ar(Ui.hm(tm[k], c.use24h).replace(" ص", "").replace(" م", "")));
                 colIq[i].setText(iqamaLine(k, tm[k], c.use24h));
             }
         }
 
-        // كل عشر ثوانٍ: النعي (بالتناوب مع الآية) ونسبة الختمة
+        // كل عشر ثوانٍ تتبدّل الشاشة: المواقيت ثم الختمة ثم المواقيت…
+        // (والآية تتناوب مع بطاقات النعي في شاشة المواقيت). قرب الأذان والإقامة تبقى المواقيت ثابتة.
         long slot = now / 10_000L;
         if (slot != lastRot) {
             lastRot = slot;
             java.util.List<Naei> ns = Naei.forTv(this, today);
             KhatmaActivity.K kh = KhatmaActivity.load(this);
             String mk = KhatmaActivity.monthKey(this);
-            String myMosque = MosqueNews.myCode(this);
+            String mine = MosqueNews.myCode(this);
+            final String myMosque = mine.isEmpty() ? TvLink.linked(this) : mine;
             if (!myMosque.isEmpty() && now - onlineAt > 60_000L && !onlineBusy) {
                 // ختمة الجامع المشتركة: تُجلب كل دقيقة
                 onlineBusy = true;
@@ -353,35 +511,23 @@ public class MosqueTvActivity extends Activity {
                 }).start();
             }
             GlobalKhatmaActivity.State on = myMosque.isEmpty() ? null : onlineSt;
-            boolean khSlide = on != null || kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty();
-            int slides = ns.size() + 1 + (khSlide ? 1 : 0);
-            int phase = (int) (slot % slides);
-            if (khSlide && phase == ns.size() + 1 && on != null) {
-                onlineSlide(on, mk);
-            } else if (khSlide && phase == ns.size() + 1) {
-                // شريحة ختمة الجامع: رقمها وإنجازها وعدد المكتمل والإهداء بالتسلسل
-                StringBuilder b = new StringBuilder("📖 ختمة الجامع رقم " + ar(String.valueOf(kh.number(mk)))
-                        + " — أُنجز " + ar(String.valueOf(kh.done())) + " من ٣٠"
-                        + (kh.monthCompleted(mk) > 0 ? "\nختمات شهر " + KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", "")
-                            + " المكتملة: " + ar(String.valueOf(kh.monthCompleted(mk))) : "")
-                        + "\nيُهدى ثوابها إلى:\n");
-                int shown = Math.min(kh.deds.size(), 8);
-                for (int i = 0; i < shown; i++) b.append(ar(String.valueOf(i + 1))).append("- ").append(kh.deds.get(i)).append('\n');
-                if (kh.deds.size() > shown) b.append("وغيرهم رحمهم الله\n");
-                b.append(kh.deds.isEmpty() ? KhatmaActivity.GENERAL.substring(KhatmaActivity.GENERAL.indexOf(' ') + 1) : KhatmaActivity.GENERAL);
-                ayahTv.setText(b.toString());
-                int lines = 3 + shown + 1;
-                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (lines <= 6 ? 24 : lines <= 9 ? 20 : 17) * s);
-                refTv.setText("رحم الله من قرأ سورة الفاتحة");
-            } else if (ns.isEmpty() || phase >= ns.size()) {
-                ayahTv.setText(AYAH);
-                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * s);
-                refTv.setText(AYAH_REF);
+            KD kd = on != null ? KD.of(this, on, mk)
+                    : (kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty()) ? KD.of(kh, mk) : null;
+            boolean showKh = kd != null && !critical && slot % 2 == 1;
+            long mainSlot = kd == null ? slot : slot / 2;
+            if (showKh) {
+                showKhatma(kd, khShown++);
             } else {
-                Naei n = ns.get(phase);
-                ayahTv.setText("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾\n" + ar(n.tvText()));
-                ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * s);
-                refTv.setText("رحم الله من قرأ سورة الفاتحة");
+                showMain();
+                int phase = (int) (mainSlot % (ns.size() + 1));
+                if (phase >= ns.size()) {
+                    setAyah(AYAH, 30);
+                    refTv.setText(AYAH_REF);
+                } else {
+                    Naei n = ns.get(phase);
+                    setAyah("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾\n" + ar(n.tvText()), 26);
+                    refTv.setText("رحم الله من قرأ سورة الفاتحة");
+                }
             }
             KhatmaActivity.K k = KhatmaActivity.load(this);
             String radio = QuranRadioActivity.tvLine(this);
@@ -405,7 +551,7 @@ public class MosqueTvActivity extends Activity {
         boolean found = false;
         for (int day = 0; day < 2 && !found; day++) {
             LocalDate d = today.plusDays(day);
-            int[] t = pl.dayTimes(d);
+            int[] t = dayT(pl, d);
             for (int k : PRAYERS) {
                 long adhan = pl.at(d, t[k]);
                 int m = iqama(this, k);
@@ -429,11 +575,16 @@ public class MosqueTvActivity extends Activity {
                 break;
             }
         }
+        // قبل الأذان بخمس دقائق وحتى انتهاء الصلاة لا تُعرض شاشة الختمة
+        boolean crit = found && (label.startsWith("إقامة") || label.startsWith("صلاة")
+                || (label.startsWith("أذان") && value.length() <= 5 && value.compareTo("05:00") <= 0));
+        if (crit != critical) { critical = crit; if (crit) { lastRot = -1; } }
+        if (khPanel.getVisibility() == View.VISIBLE) khClock.setText(ar(hm));
         cdLabel.setText(label);
         cdValue.setText(ar(value));
         cdSub.setText(sub);
         cdSub.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < COLS.length; i++) {
             boolean on = i == highlight;
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(px(20));
@@ -446,7 +597,7 @@ public class MosqueTvActivity extends Activity {
     }
 
     private String iqamaLine(int k, int adhanMin, boolean h24) {
-        if (k == PrayerCalc.SUNRISE) return "لا أذان";
+        if (k == PrayerCalc.SUNRISE || k == PrayerCalc.MIDNIGHT) return "لا أذان";
         int m = iqama(this, k);
         if (m > 0) return "الإقامة " + ar(Ui.hm(adhanMin + m, h24).replace(" ص", "").replace(" م", ""));
         if (k == PrayerCalc.ASR) return "جمعاً مع الظهر";
@@ -516,38 +667,201 @@ public class MosqueTvActivity extends Activity {
     private volatile long onlineAt;
     private volatile boolean onlineBusy;
 
-    /** شريحة الختمة: جدول الأجزاء (المكتمل يضيء)، والعدّادان، والإهداء أو إعلان الختمة المكتملة */
-    private void onlineSlide(GlobalKhatmaActivity.State on, String mk) {
-        String mName = KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", "");
-        java.util.List<String> deds = MosqueKhatmaActivity.deds(on);
-        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
-        int jc = MosqueKhatmaActivity.justCompleted(this, on);
-        if (jc > 0) {
-            b.append("✦ تمّت بحمد الله الختمة رقم ").append(ar(String.valueOf(jc))).append(" ✦\nوأُهدي ثوابها إلى ")
-                    .append(MosqueKhatmaActivity.dedicationText(deds, false)).append("\n");
-        } else {
-            b.append("📖 ختمة الجامع رقم ").append(ar(String.valueOf(on.month(mk) + 1))).append(" لشهر ").append(mName).append("\n");
-            int gold = Color.parseColor("#E8B923"), gray = Color.parseColor("#8A8A8A");
-            for (int i = 0; i < 30; i++) {
-                int st0 = b.length();
-                b.append(ar(String.valueOf(i + 1)));
-                int en = b.length();
-                if (on.s[i] == 2) {
-                    b.setSpan(new android.text.style.ForegroundColorSpan(gold), st0, en, 0);
-                    b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st0, en, 0);
-                    b.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor("#33E8B923")), st0, en, 0);
-                } else if (on.s[i] == 1) b.setSpan(new android.text.style.ForegroundColorSpan(gray), st0, en, 0);
-                b.append(i % 10 == 9 ? "\n" : "   ");
-            }
-            int shown = Math.min(deds.size(), 4);
-            b.append("يُهدى ثوابها إلى: ");
-            for (int i = 0; i < shown; i++) b.append(i > 0 ? "، " : "").append(deds.get(i));
-            if (deds.size() > shown) b.append(" وغيرهم");
-            b.append(shown > 0 ? "، " : "").append(shown > 0 ? KhatmaActivity.GENERAL : KhatmaActivity.GENERAL.substring(KhatmaActivity.GENERAL.indexOf(' ') + 1));
+    // ---------------------------------------------------------------- شاشة الختمة (عشر ثوانٍ بالتناوب)
+    /** بيانات الختمة المعروضة: المشتركة عبر الإنترنت أو المحلية */
+    static final class KD {
+        int[] st = new int[30];
+        int done, month, total, justDone = -1;
+        String monthName = "";
+        java.util.List<String> deds = new java.util.ArrayList<>();
+
+        static String mName(String mk) { return KhatmaActivity.monthTitle(mk).replace(" هـ", "").replaceAll(" [٠-٩]+$", ""); }
+
+        static KD of(Context c, GlobalKhatmaActivity.State on, String mk) {
+            KD d = new KD();
+            System.arraycopy(on.s, 0, d.st, 0, 30);
+            d.done = on.done(); d.month = on.month(mk); d.total = on.count;
+            d.deds = MosqueKhatmaActivity.deds(on);
+            d.justDone = MosqueKhatmaActivity.justCompleted(c, on);
+            d.monthName = mName(mk);
+            return d;
         }
-        ayahTv.setText(b);
-        ayahTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (jc > 0 ? 24 : 19) * s);
-        refTv.setText("ختمات شهر " + mName + ": " + ar(String.valueOf(on.month(mk))) + "   ·   مجموع ختمات الجامع: " + ar(String.valueOf(on.count))
-                + "   ·   الذهبي = مكتمل، الرمادي = غير متاح");
+
+        static KD of(KhatmaActivity.K k, String mk) {
+            KD d = new KD();
+            System.arraycopy(k.state, 0, d.st, 0, 30);
+            d.done = k.done(); d.month = k.monthCompleted(mk); d.total = k.completed();
+            d.deds = new java.util.ArrayList<>(k.deds);
+            d.monthName = mName(mk);
+            if (d.done == 30) d.justDone = d.month;
+            return d;
+        }
+    }
+
+    private GradientDrawable box(int fill, int stroke, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        if (stroke != 0) g.setStroke(Math.max(1, px(2)), stroke);
+        g.setCornerRadius(px(radius));
+        return g;
+    }
+
+    private void buildKhatmaPanel(LinearLayout parent, int index) {
+        khPanel = Ui.vbox(this);
+        khPanel.setVisibility(View.GONE);
+        khPanel.setPadding(0, px(10), 0, px(8));
+
+        LinearLayout head = Ui.hbox(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ht = Ui.vbox(this);
+        khTitle = tv("", 38, true, GOLD_L, true);
+        khSub = tv("", 18, false, CREAM, false);
+        khSub.setAlpha(.85f);
+        ht.addView(khTitle); ht.addView(khSub);
+        head.addView(ht, Ui.weight(1));
+        khClock = tv("", 54, true, Color.WHITE, false);
+        khClock.setIncludeFontPadding(false);
+        head.addView(khClock);
+        khPanel.addView(head);
+
+        khBanner = tv("", 30, true, Color.parseColor("#13261C"), true);
+        khBanner.setGravity(Gravity.CENTER);
+        khBanner.setBackground(box(GOLD, 0, 18));
+        khBanner.setPadding(px(20), px(8), px(20), px(8));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.setMargins(0, px(8), 0, 0);
+        khPanel.addView(khBanner, blp);
+
+        khGrid = Ui.vbox(this);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp.setMargins(0, px(10), 0, 0);
+        khPanel.addView(khGrid, glp);
+
+        khCounters = Ui.hbox(this);
+        khCounters.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.setMargins(0, px(10), 0, 0);
+        khPanel.addView(khCounters, clp);
+
+        khDedTitle = tv("", 24, true, GOLD, true);
+        khDedTitle.setGravity(Gravity.CENTER);
+        khDedTitle.setPadding(0, px(10), 0, px(4));
+        khPanel.addView(khDedTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        khNames = Ui.vbox(this);
+        khPanel.addView(khNames, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        khGeneral = tv("", 20, false, CREAM, true);
+        khGeneral.setGravity(Gravity.CENTER);
+        khGeneral.setMaxLines(2);
+        khPanel.addView(khGeneral, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        parent.addView(khPanel, index, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    private void showMain() {
+        if (khPanel.getVisibility() != View.VISIBLE) return;
+        khPanel.setVisibility(View.GONE);
+        midV.setVisibility(View.VISIBLE);
+        colsV.setVisibility(View.VISIBLE);
+    }
+
+    private TextView chip(String t, int fill, int fg) {
+        TextView c = tv(t, 22, true, fg, false);
+        c.setGravity(Gravity.CENTER);
+        c.setSingleLine(true);
+        c.setBackground(box(fill, Color.argb(90, 233, 196, 106), 16));
+        c.setPadding(px(18), px(6), px(18), px(6));
+        return c;
+    }
+
+    /** يعرض الختمة: جدول الأجزاء الثلاثين، والعدّادات، وصفحة من أسماء المهدى إليهم بقدر ما يسع */
+    private void showKhatma(KD d, int shownCount) {
+        midV.setVisibility(View.GONE);
+        colsV.setVisibility(View.GONE);
+        khPanel.setVisibility(View.VISIBLE);
+        LocalTime lt = LocalTime.now();
+        khClock.setText(ar(Ui.hm(lt.getHour() * 60 + lt.getMinute(), Store.get(this).use24h)));
+        boolean ann = d.justDone > 0;
+        khTitle.setText(ann ? "📖 ختمة الجامع" : "📖 ختمة الجامع رقم " + ar(String.valueOf(d.month + 1)) + " لشهر " + d.monthName);
+        khSub.setText("أُنجز " + ar(String.valueOf(d.done)) + " جزءاً من ٣٠ · " + (30 - d.done > 0 ? "بقي " + ar(String.valueOf(30 - d.done)) : "اكتملت الأجزاء كلها"));
+        khBanner.setVisibility(ann ? View.VISIBLE : View.GONE);
+        if (ann) khBanner.setText("✦ تمّت بحمد الله الختمة رقم " + ar(String.valueOf(d.justDone)) + " لشهر " + d.monthName + " ✦");
+
+        // جدول الأجزاء: ٣ صفوف × ١٠
+        khGrid.removeAllViews();
+        int goldDark = Color.parseColor("#13261C");
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = Ui.hbox(this);
+            for (int j = 0; j < 10; j++) {
+                int i = r * 10 + j, st = d.st[i];
+                TextView c = tv(ar(String.valueOf(i + 1)), 28, true, st == 2 ? goldDark : st == 1 ? Color.argb(150, 244, 235, 211) : CREAM, false);
+                c.setGravity(Gravity.CENTER);
+                c.setIncludeFontPadding(false);
+                c.setBackground(st == 2 ? box(GOLD, GOLD_L, 14)
+                        : st == 1 ? box(Color.argb(70, 120, 120, 120), Color.argb(90, 200, 200, 200), 14)
+                        : box(Color.argb(15, 255, 255, 255), Color.argb(80, 233, 196, 106), 14));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(50), 1);
+                lp.setMargins(px(4), px(4), px(4), px(4));
+                row.addView(c, lp);
+            }
+            khGrid.addView(row);
+        }
+
+        khCounters.removeAllViews();
+        int fill = Color.argb(30, 233, 196, 106);
+        for (String t : new String[]{"■ مكتمل  ■ قيد القراءة  □ متاح",
+                "ختمات شهر " + d.monthName + ": " + ar(String.valueOf(d.month)),
+                "مجموع ختمات الجامع: " + ar(String.valueOf(d.total))}) {
+            TextView c = chip(t, fill, t.startsWith("■") ? CREAM : GOLD_L);
+            if (t.startsWith("■")) c.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(px(8), 0, px(8), 0);
+            khCounters.addView(c, lp);
+        }
+
+        String g = KhatmaActivity.GENERAL;
+        if (d.deds.isEmpty()) {
+            khDedTitle.setText(ann ? "وأُهدي ثوابها إلى" : "يُهدى ثوابها إلى");
+            khNames.removeAllViews();
+            TextView all = tv(g.substring(g.indexOf(' ') + 1), 30, true, Color.WHITE, true);
+            all.setGravity(Gravity.CENTER);
+            khNames.addView(all, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            khGeneral.setText("رحم الله من قرأ سورة الفاتحة");
+            return;
+        }
+        khGeneral.setText(g + " · رحم الله من قرأ سورة الفاتحة");
+        // تُحسب الصفحة بعد أن تأخذ اللوحة مقاسها الفعلي (والعنوان مكتوب قبل القياس)
+        khDedTitle.setText((ann ? "وأُهدي ثوابها إلى أرواح" : "يُهدى ثوابها إلى أرواح") + "   (١)");
+        khNames.post(() -> fillNames(d, ann, shownCount));
+    }
+
+    private static final int NAME_COLS = 3;
+
+    private void fillNames(KD d, boolean ann, int shownCount) {
+        int h = khNames.getHeight();
+        int rowH = px(46);
+        int rows = h > rowH ? Math.max(1, h / rowH) : 3;
+        int per = rows * NAME_COLS;
+        int n = d.deds.size();
+        int pages = Math.max(1, (n + per - 1) / per);
+        int page = shownCount % pages;
+        khDedTitle.setText((ann ? "وأُهدي ثوابها إلى أرواح" : "يُهدى ثوابها إلى أرواح")
+                + (pages > 1 ? "   (" + ar(String.valueOf(page + 1)) + " من " + ar(String.valueOf(pages)) + ")" : ""));
+        khNames.removeAllViews();
+        int from = page * per, to = Math.min(n, from + per);
+        int used = (int) Math.ceil((to - from) / (double) NAME_COLS);
+        for (int r = 0; r < used; r++) {
+            LinearLayout row = Ui.hbox(this);
+            for (int j = 0; j < NAME_COLS; j++) {
+                int i = from + r * NAME_COLS + j;
+                TextView t = tv(i < to ? ar(String.valueOf(i + 1)) + "- " + d.deds.get(i) : "", 26, true, Color.WHITE, true);
+                t.setGravity(Gravity.CENTER);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(t, new LinearLayout.LayoutParams(0, rowH, 1));
+            }
+            khNames.addView(row);
+        }
     }
 }

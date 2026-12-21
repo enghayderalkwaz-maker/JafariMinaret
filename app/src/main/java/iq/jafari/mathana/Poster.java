@@ -63,10 +63,14 @@ final class Poster {
     private static final String[] FONT_FILES = {"fonts/amiri_bold.ttf", "fonts/ruqaa.ttf", "fonts/kufi.ttf", "fonts/naskh.ttf", "fonts/amiri.ttf"};
 
     // ================================================================ القوالب
-    static final String[] TEMPLATES = {"أسود وذهبي", "أخضر حسيني", "فاتح بشريط حداد", "داكن عصري", "عنابي كربلائي", "كحلي متدرّج"};
+    static final String[] TEMPLATES = {"أسود وذهبي", "أخضر حسيني", "فاتح بشريط حداد", "داكن عصري", "عنابي كربلائي", "كحلي متدرّج",
+            "نجوم إسلامية ذهبية", "محراب أخضر", "أرابيسك عنابي", "شمسة كحلية", "فاتح بزخارف خضراء",
+            "أسود بصورة جانبية", "فيروزي بإطار العنوان"};
 
     /** ألوان القالب: خلفية1، خلفية2، النص، اللون المميز، الإطار */
     private static int[] palette(int t) {
+        if (t >= Ornament.RICH) return Ornament.richPalette(t);
+        if (t >= Ornament.FIRST) return Ornament.palette(t);
         switch (t) {
             case 1: return new int[]{0xFF0E4A2F, 0xFF041C12, 0xFFFFFFFF, 0xFFE9C46A, 0xFFE9C46A};
             case 2: return new int[]{0xFFFBF8F1, 0xFFEFE8D8, 0xFF1B1B1B, 0xFF8A6714, 0xFFB8962E};
@@ -81,7 +85,7 @@ final class Poster {
     static Poster naei(boolean female, String name, String place, String when, String days, String mosque) {
         Poster p = new Poster();
         p.kind = NAEI;
-        p.tpl = 0;
+        p.tpl = 12;
         String n = name == null || name.trim().isEmpty() ? "الحاج فلان الفلاني" : name.trim();
         p.lines.add(new Line("بسم الله الرحمن الرحيم", 40, 4, false));
         p.lines.add(new Line("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾", 64, 1, true));
@@ -98,7 +102,7 @@ final class Poster {
     static Poster majlis(String mosque) {
         Poster p = new Poster();
         p.kind = MAJLIS;
-        p.tpl = 1;
+        p.tpl = 11;
         p.lines.add(new Line("بسم الله الرحمن الرحيم", 40, 4, false));
         p.lines.add(new Line("دعوة عامة", 50, 2, true));
         p.lines.add(new Line("يتشرّف " + (mosque == null || mosque.isEmpty() ? "موكب …" : mosque) + " بدعوتكم لحضور", 44, 3, false));
@@ -150,11 +154,13 @@ final class Poster {
         int[] pal = palette(t);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         background(cv, p, t, pal, W, H);
+        if (t >= Ornament.RICH) { drawRich(c, cv, W, H, t, pal, p); return; }
 
         // منطقة المحتوى حسب القالب
-        float top = H * (t == 1 ? 0.15f : t == 2 ? 0.12f : 0.085f);
-        float bottom = H - H * (t == 1 ? 0.07f : 0.075f);
-        float maxW = W * (t == 3 ? 0.76f : 0.80f);
+        boolean orn = t >= Ornament.FIRST;
+        float top = H * (orn ? Ornament.top(t, W, H) : t == 1 ? 0.15f : t == 2 ? 0.12f : 0.085f);
+        float bottom = H - H * (orn ? (t == 6 ? 0.11f : t == 7 ? 0.08f : 0.095f) : t == 1 ? 0.07f : 0.075f);
+        float maxW = W * (orn ? (t == 6 ? 0.72f : t == 7 ? 0.74f : 0.76f) : t == 3 ? 0.76f : 0.80f);
         float cx = t == 3 ? W * 0.47f : W / 2f;
 
         // قياس الارتفاع الكلي
@@ -195,7 +201,7 @@ final class Poster {
             p.setTypeface(font(c, l.font));
             p.setTextSize(s);
             p.setColor(l.accent ? pal[3] : pal[2]);
-            p.setShadowLayer(t == 2 ? 0 : s * 0.06f, 0, s * 0.03f, 0x66000000);
+            p.setShadowLayer(t == 2 || Ornament.light(t) ? 0 : s * 0.06f, 0, s * 0.03f, 0x66000000);
             for (String w : wrapped.get(i)) {
                 y += s * 1.45f;
                 cv.drawText(w, cx, y - s * 0.38f, p);
@@ -235,8 +241,161 @@ final class Poster {
         }
     }
 
+
+    // ================================================================ التخطيط الغني (القالبان ١١ و١٢)
+    /** سطر جاهز للرسم */
+    private static final class Row { String text; float x, y, size; int font, color; boolean cart; }
+
+    /**
+     * ١١: صورة الخطيب/الفقيد جانبية في الأعلى والسطور بجانبها ثم بعرض البطاقة (مثل ملصقات المجالس).
+     * ١٢: صورة وسطية بإطار ذهبي، وأكبر سطر (العنوان) داخل إطار مزخرف.
+     * وفي الاثنين: أدوار الضيوف على أشرطة ملوّنة.
+     */
+    private void drawRich(Context c, Canvas cv, int W, int H, int t, int[] pal, Paint p) {
+        boolean side = t == 11;
+        float L = W * 0.08f, R = W * 0.92f, top = H * (t == 12 ? 0.075f : 0.06f), bottom = H * (t == 12 ? 0.93f : 0.945f);
+        Bitmap main = photo(mainPhoto);
+        float D = main == null ? 0 : W * (side ? 0.32f : 0.26f);
+        float gap = W * 0.03f;
+        // أكبر سطر = العنوان (يُؤطَّر في ١٢)
+        int titleIdx = -1;
+        if (t == 12) { int mx = 0; for (int i = 0; i < lines.size(); i++) if (lines.get(i).size > mx && !lines.get(i).text.trim().isEmpty()) { mx = lines.get(i).size; titleIdx = i; } }
+
+        int ng = guests.size();
+        int perRow = ng <= 3 ? Math.max(1, ng) : ng == 4 ? 4 : (ng + 1) / 2;
+        int gRows = ng == 0 ? 0 : (ng + perRow - 1) / perRow;
+        float gD0 = ng == 0 ? 0 : Math.min(W * 0.2f, (W * 0.84f) / perRow - W * 0.04f);
+
+        Paint m = new Paint(Paint.ANTI_ALIAS_FLAG);
+        List<Row> rows = new ArrayList<>();
+        float k = 1f, end = top;
+        for (int pass = 0; pass < 6; pass++) {
+            rows.clear();
+            float y = top + (!side && main != null ? D + gap : 0);
+            float photoBottom = top + D;
+            for (int i = 0; i < lines.size(); i++) {
+                Line l = lines.get(i);
+                float sz = l.size * k;
+                boolean cart = i == titleIdx;
+                if (cart) y += sz * 0.95f;
+                m.setTypeface(font(c, l.font));
+                m.setTextSize(sz);
+                // لفّ السطر صفاً صفاً: الصف الذي يحاذي الصورة الجانبية يأخذ العرض الضيق
+                for (String para : l.text.split("\n")) {
+                    String[] words = para.trim().split("\\s+");
+                    int wi = 0;
+                    while (wi < words.length) {
+                        boolean narrow = side && main != null && y < photoBottom;
+                        float x0 = narrow ? L + D + gap * 1.8f : L, w = (R - x0) * (cart ? 0.7f : 1f);
+                        StringBuilder cur = new StringBuilder();
+                        while (wi < words.length) {
+                            if (words[wi].isEmpty()) { wi++; continue; }
+                            String test = cur.length() == 0 ? words[wi] : cur + " " + words[wi];
+                            if (cur.length() > 0 && m.measureText(test) > w) break;
+                            cur.setLength(0); cur.append(test); wi++;
+                        }
+                        if (cur.length() == 0) break;
+                        y += sz * 1.42f;
+                        Row r = new Row();
+                        r.text = cur.toString(); r.size = sz; r.font = l.font; r.cart = cart;
+                        r.x = (x0 + R) / 2f; r.y = y;
+                        r.color = l.accent ? pal[3] : pal[2];
+                        rows.add(r);
+                    }
+                }
+                y += sz * (cart ? 0.6f : 0.16f);
+            }
+            if (side && main != null) y = Math.max(y, photoBottom + gap * 0.5f);
+            if (ng > 0) y += gap + gRows * (gD0 * k + 120 * k);
+            end = y;
+            if (end <= bottom) break;
+            k *= Math.max(0.5f, (bottom - top) / (end - top) * 0.98f);
+        }
+        float shift = side && main != null ? Math.max(0, (bottom - end) * 0.35f) : (bottom - end) / 2f;
+
+        // الصورة الرئيسية
+        if (main != null) {
+            float px = side ? L + D / 2f : W / 2f, py = top + shift + D / 2f;
+            if (side) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFFFFFFFF);
+                cv.drawCircle(px, py, D / 2f + D * 0.045f, p);
+            }
+            circlePhoto(cv, p, main, px, py, D, pal[4]);
+        }
+
+        // السطور
+        p.setTextAlign(Paint.Align.CENTER);
+        boolean cartDone = false;
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            if (r.cart && !cartDone) {
+                cartDone = true;
+                float first = r.y, last = r.y, wMax = 0;
+                p.setTypeface(font(c, r.font)); p.setTextSize(r.size);
+                for (Row q : rows) if (q.cart) { last = q.y; wMax = Math.max(wMax, p.measureText(q.text)); }
+                float hgt = last - first + r.size * 1.75f, cy = shift + (first + last) / 2f - r.size * 0.35f;
+                Ornament.cartouche(cv, p, W / 2f, cy, Math.min(W * 0.74f, wMax + r.size * 1.6f), hgt, pal[4], Ornament.alpha(pal[1], 0xCC));
+                p.setStyle(Paint.Style.FILL);
+            }
+            p.setTypeface(font(c, r.font));
+            p.setTextSize(r.size);
+            p.setColor(r.color);
+            p.setShadowLayer(r.size * 0.05f, 0, r.size * 0.03f, 0x88000000);
+            cv.drawText(r.text, r.x, r.y + shift - r.size * 0.36f, p);
+        }
+        p.clearShadowLayer();
+
+        // الضيوف: صور دائرية وأدوار على أشرطة
+        if (ng > 0) {
+            float y = end - gRows * (gD0 * k + 120 * k) + shift;
+            float d = gD0 * k;
+            int idx = 0;
+            for (int r = 0; r < gRows; r++) {
+                int inRow = Math.min(perRow, ng - idx);
+                float cell = (W * 0.86f) / inRow, x0 = W / 2f + cell * inRow / 2f;
+                for (int j = 0; j < inRow; j++, idx++) {
+                    Guest g = guests.get(idx);
+                    float gx = x0 - cell * (j + 0.5f);
+                    Bitmap gb = photo(g.photo);
+                    if (gb != null) circlePhoto(cv, p, gb, gx, y + d / 2f, d, pal[4]);
+                    else placeholder(cv, p, gx, y + d / 2f, d, pal);
+                    p.setTypeface(font(c, 3));
+                    p.setTextSize(30 * k);
+                    float rw = Math.min(cell * 0.92f, p.measureText(g.role) + 70 * k);
+                    Ornament.ribbon(cv, p, gx, y + d + 40 * k, rw, 46 * k, pal[4], pal[3]);
+                    p.setColor(pal[1]);
+                    p.setTextAlign(Paint.Align.CENTER);
+                    cv.drawText(g.role, gx, y + d + 50 * k, p);
+                    p.setTypeface(font(c, 0));
+                    p.setTextSize(40 * k);
+                    p.setColor(pal[3]);
+                    String nm = g.name;
+                    while (nm.length() > 2 && p.measureText(nm) > cell * 0.95f) nm = nm.substring(0, nm.length() - 1);
+                    cv.drawText(nm, gx, y + d + 108 * k, p);
+                }
+                y += d + 120 * k;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- الخلفيات
     private static void background(Canvas cv, Paint p, int t, int[] pal, int W, int H) {
+        if (t >= Ornament.RICH) {
+            p.setShader(new RadialGradient(W / 2f, H * 0.4f, Math.max(W, H) * 0.8f, pal[0], pal[1], Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, W, H, p);
+            p.setShader(null);
+            Ornament.richBackground(cv, p, t, pal, W, H);
+            return;
+        }
+        if (t >= Ornament.FIRST) {
+            p.setShader(Ornament.radial(t)
+                    ? new RadialGradient(W / 2f, H * 0.32f, Math.max(W, H) * 0.85f, pal[0], pal[1], Shader.TileMode.CLAMP)
+                    : new LinearGradient(0, 0, 0, H, pal[0], pal[1], Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, W, H, p);
+            Ornament.draw(cv, p, t, pal, W, H);
+            return;
+        }
         p.setShader(t == 5 || t == 0
                 ? new RadialGradient(W / 2f, H * 0.32f, Math.max(W, H) * 0.85f, pal[0], pal[1], Shader.TileMode.CLAMP)
                 : new LinearGradient(0, 0, 0, H, pal[0], pal[1], Shader.TileMode.CLAMP));

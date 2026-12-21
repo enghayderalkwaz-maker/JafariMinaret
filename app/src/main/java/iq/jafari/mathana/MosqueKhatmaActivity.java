@@ -94,7 +94,14 @@ public class MosqueKhatmaActivity extends BaseScreen {
             try { s = GlobalKhatmaActivity.load(app, p); MosqueNews.mosque(app, code); }
             catch (Exception e) { err = "noconfig".equals(e.getMessage()) ? "الخدمة غير مهيأة بعد." : "تعذّر الاتصال. ختمة الجامع تحتاج إنترنت."; }
             GlobalKhatmaActivity.State fs = s; String fe = err;
-            ui.post(() -> { if (fs != null) st = fs; error = fe; if (!isFinishing()) render(); });
+            ui.post(() -> {
+                // لا يُعاد رسم الشاشة إن لم يتغير شيء (حتى لا تقفز الصفحة كل دقيقة)
+                boolean same = fs != null && st != null && fs.raw != null && st.raw != null
+                        && fs.raw.toString().equals(st.raw.toString()) && java.util.Objects.equals(fe, error);
+                if (fs != null) st = fs;
+                error = fe;
+                if (!same && !isFinishing()) refresh();
+            });
         }).start();
     }
 
@@ -113,7 +120,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
         if (codes.size() > 1) name.setOnClickListener(v -> {
             String[] items = new String[codes.size()];
             for (int i = 0; i < items.length; i++) items[i] = MosqueNews.cachedName(this, codes.get(i));
-            new AlertDialog.Builder(this).setTitle("اختر الجامع").setItems(items, (d, w) -> { code = codes.get(w); st = null; render(); load(true); }).show();
+            new AlertDialog.Builder(this).setTitle("اختر الجامع").setItems(items, (d, w) -> { code = codes.get(w); st = null; refresh(); load(true); }).show();
         });
         head.addView(name);
         if (st == null) {
@@ -343,7 +350,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
                 if (isFinishing()) return;
                 if (fe != null) { Ui.info(this, "ختمة الجامع", fe); return; }
                 if (fr != null && fr.st != null) st = fr.st;
-                render();
+                refresh();
                 if (fr != null && fr.msg != null) Ui.info(this, "ختمة الجامع", fr.msg);
                 else if (after != null && fr != null) after.accept(fr);
                 load(true);

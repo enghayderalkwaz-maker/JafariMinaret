@@ -164,13 +164,20 @@ public final class Net {
         String url = hijriUrl(c);
         if (url == null || url.isEmpty()) return "لم يُحدَّد رابط ملف التقويم.";
         try {
-            JSONObject j = new JSONObject(get(url + (url.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis() / 60000));
+            JSONObject j;
+            Exception fileErr = null;
+            try { j = new JSONObject(get(url + (url.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis() / 60000)); }
+            catch (Exception fe) { j = new JSONObject(); fileErr = fe; }
             JSONObject months = j.optJSONObject("months");
             Map<String, String> map = new TreeMap<>();
             if (months != null) {
                 Iterator<String> it = months.keys();
                 while (it.hasNext()) { String k = it.next(); map.put(k, months.optString(k, "")); }
             }
+            // إعلانات المشرف الفورية (من بيان مكتب المرجع) لها الأولوية على الملف
+            Map<String, String> live = HijriLive.fetch(app);
+            if (fileErr != null && live.isEmpty()) throw fileErr;
+            map.putAll(live);
             final int[] changed = {0};
             CountDownLatch latch = new CountDownLatch(1);
             new Handler(Looper.getMainLooper()).post(() -> {

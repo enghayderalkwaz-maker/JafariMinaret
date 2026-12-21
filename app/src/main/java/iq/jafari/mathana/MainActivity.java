@@ -213,6 +213,11 @@ public class MainActivity extends Activity {
         super.onResume();
         Scheduler.scheduleNext(this);
         SyncJob.schedule(this);
+        // إعلان بداية الشهر من المشرف: فحص خفيف عند فتح التطبيق
+        new Thread(() -> {
+            if (HijriLive.check(getApplicationContext())) runOnUiThread(() -> { if (!isFinishing()) render(); });
+            TvLink.autoPublish(getApplicationContext());
+        }).start();
         MosqueNews.schedule(this);
         Notify.scheduleAll(this);
         Notify.refreshOngoing(this);
@@ -410,19 +415,28 @@ public class MainActivity extends Activity {
         if (nextIdx < 0) nextIdx = PrayerCalc.FAJR;
         LinearLayout strip = HomeUi.card(this);
         strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14));
-        for (int k : five) {
+        strip.setPadding(Ui.dp(this, 3), Ui.dp(this, 14), Ui.dp(this, 3), Ui.dp(this, 14));
+        // الشروق ومنتصف الليل بين الصلوات، بلون أهدأ لأنهما ليسا وقتي أذان
+        int[] seven = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA, PrayerCalc.MIDNIGHT};
+        for (int k : seven) {
             boolean on = k == nextIdx;
+            boolean minor = k == PrayerCalc.SUNRISE || k == PrayerCalc.MIDNIGHT;
             LinearLayout col = Ui.vbox(this);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView n = Ui.text(this, PrayerCalc.NAMES[k], 15, on, on ? HomeUi.ACCENT : Ui.MUTED);
+            TextView n = Ui.text(this, k == PrayerCalc.MIDNIGHT ? "منتصف الليل" : PrayerCalc.NAMES[k], 12, on, on ? HomeUi.ACCENT : Ui.MUTED);
             n.setGravity(Gravity.CENTER);
-            TextView t = Ui.text(this, HomeUi.ar(shortHm(tm[k], c.use24h)), 19, true, on ? HomeUi.ACCENT : Ui.INK);
+            n.setMaxLines(1);
+            n.setAutoSizeTextTypeUniformWithConfiguration(7, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            TextView t = Ui.text(this, HomeUi.ar(shortHm(tm[k], c.use24h)), 16, !minor, on ? HomeUi.ACCENT : minor ? Ui.MUTED : Ui.INK);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(1);
-            col.addView(n); col.addView(t);
+            t.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            col.addView(n, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 18)));
+            col.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 26)));
             col.setOnClickListener(v -> startActivity(new Intent(this, ImsakiyaActivity.class)));
-            strip.addView(col, Ui.weight(1));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            clp.setMargins(1, 3, 1, 3);
+            strip.addView(col, clp);
         }
         panel.addView(strip);
 
@@ -933,9 +947,16 @@ public class MainActivity extends Activity {
     /** شبكة الشهر الهجري: السبت أولاً، ونقطة ملوّنة للمناسبات (أخضر ولادة، أحمر وفاة، ذهبي مناسبة) */
     private View monthGrid(Planner pl, LocalDate first, int len) {
         LinearLayout card = Ui.card(this);
-        String[] wd = {"س", "ح", "ن", "ث", "ر", "خ", "ج"};
+        String[] wd = {"السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"};
         LinearLayout hr = Ui.hbox(this);
-        for (String w : wd) { TextView t = Ui.text(this, w, 13, true, Ui.MUTED); t.setGravity(Gravity.CENTER); hr.addView(t, Ui.weight(1)); }
+        for (String w : wd) {
+            TextView t = Ui.text(this, w, 10, true, Ui.MUTED);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(1);
+            t.setAutoSizeTextTypeUniformWithConfiguration(6, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            t.setPadding(1, 0, 1, Ui.dp(this, 2));
+            hr.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(this, 18), 1));
+        }
         card.addView(hr);
         int offset = (first.getDayOfWeek().getValue() % 7 + 1) % 7;
         LocalDate today = LocalDate.now();
@@ -1011,6 +1032,8 @@ public class MainActivity extends Activity {
             dp.setTitle("أول يوم من " + Hijri.MONTHS[viewM - 1] + " " + viewY);
             dp.show();
         }));
+        if (Admin.loggedIn(this))
+            ctl.addView(Ui.button(this, "📣 (مشرف) إعلان بداية " + Hijri.MONTHS[viewM - 1] + " لجميع المستخدمين", v -> announceMonth(first)));
         LinearLayout row2 = Ui.hbox(this);
         row2.addView(Ui.button(this, "تقديم يوم (−1)", v -> { shiftFromHere(c, hj, first, -1); }), Ui.weight(1));
         row2.addView(Ui.button(this, "تأخير يوم (+1)", v -> { shiftFromHere(c, hj, first, +1); }), Ui.weight(1));
@@ -1095,6 +1118,26 @@ public class MainActivity extends Activity {
             save();
         }
         else Ui.info(this, "تعذّر", "لا يمكن الإزاحة أكثر من ذلك.");
+    }
+
+    /** المشرف: تثبيت أول الشهر المعروض لكل المستخدمين بعد بيان مكتب المرجع */
+    private void announceMonth(LocalDate first) {
+        final int y = viewY, m = viewM;
+        DatePickerDialog dp = new DatePickerDialog(this, (dv, yy, mm, dd) -> {
+            LocalDate d = LocalDate.of(yy, mm + 1, dd);
+            if (Hijri.offsetForMonthStart(y, m, d) == null) { Ui.info(this, "تعذّر", "التاريخ بعيد جداً عن الحساب الفلكي لهذا الشهر."); return; }
+            Ui.confirm(this, "إعلان أن " + Ui.weekday(d.getDayOfWeek()) + " " + Ui.gdate(d) + " هو أول شهر " + Hijri.fullName(m) + " " + y
+                    + " لجميع مستخدمي التطبيق؟\n\nسيصلهم إشعار ويتحدّث تقويمهم خلال ساعتين تقريباً.", () -> {
+                android.content.Context app = getApplicationContext();
+                new Thread(() -> {
+                    String err = HijriLive.announce(app, y, m, d);
+                    if (err == null) Net.syncHijri(app);
+                    runOnUiThread(() -> { render(); Ui.info(this, err == null ? "تم الإعلان" : "لم يتم", err == null ? "ثُبّت أول شهر " + Hijri.fullName(m) + " لجميع المستخدمين." : err); });
+                }).start();
+            });
+        }, first.getYear(), first.getMonthValue() - 1, first.getDayOfMonth());
+        dp.setTitle("أول يوم من " + Hijri.MONTHS[m - 1] + " " + y + " (حسب بيان المكتب)");
+        dp.show();
     }
 
     private void syncNow(boolean showResult) {

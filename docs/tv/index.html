@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شاشة الجامع — المئذنة الجعفرية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* كل المقاسات بوحدة rem حيث ١rem = ١٠ بكسل من تصميم بعرض ١٢٨٠ (تُضبط بالسكربت حسب الشاشة) */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #06180F; }
+  body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; color: #F4EBD3; }
+  .serif { font-family: 'Amiri', 'Times New Roman', serif; }
+  #app { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
+         background: linear-gradient(135deg, #145C3A 0%, #0B3324 55%, #06180F 100%); }
+  #wrap { flex: 1; display: flex; flex-direction: column; padding: 3rem 4.8rem 0; min-height: 0; }
+  .row { display: flex; flex-direction: row; }
+  .col { display: flex; flex-direction: column; }
+  #top { justify-content: space-between; }
+  #name { font-size: 3.4rem; font-weight: 700; color: #F3DC9A; line-height: 1.3; }
+  #place, #greg { font-size: 1.6rem; opacity: .8; }
+  #hijri { font-size: 3rem; font-weight: 700; color: #fff; text-align: left; line-height: 1.3; }
+  #greg { text-align: left; }
+  #mid { flex: 1; align-items: stretch; min-height: 0; }
+  #clockBox { flex: 1.15; min-width: 0; min-height: 0; }
+  #clock { font-size: 14.8rem; font-weight: 700; color: #fff; line-height: 1.05; white-space: nowrap; }
+  #ampm { font-size: 5.2rem; font-weight: 700; color: #E9C46A; margin-right: 1rem; }
+  #ayah { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; font-size: 3rem; color: #F3DC9A; line-height: 1.6; }
+  #ref { font-size: 1.5rem; opacity: .75; padding-bottom: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cd { flex: 1; margin-right: 3.6rem; align-self: center; text-align: center; padding: 2.4rem 2.8rem; border-radius: 2.8rem;
+        background: rgba(233,196,106,.10); border: .1rem solid rgba(233,196,106,.45); }
+  #cdLabel { font-size: 2.2rem; color: #F3DC9A; }
+  #cdValue { font-size: 9.6rem; font-weight: 700; color: #fff; line-height: 1.1; }
+  #cdSub { font-size: 1.8rem; }
+  #cols { margin-bottom: 1.8rem; }
+  .pc { flex: 1; margin: 0 .6rem; padding: 1.2rem .6rem; text-align: center; border-radius: 2rem;
+        background: rgba(255,255,255,.06); border: .1rem solid rgba(255,255,255,.12); }
+  .pc.on { background: #E9C46A; border-color: #E9C46A; color: #13261C; }
+  .pn { font-size: 2rem; font-weight: 700; white-space: nowrap; }
+  .pt { font-size: 3.4rem; font-weight: 700; white-space: nowrap; }
+  .pi { font-size: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar { height: 5.8rem; background: #E9C46A; display: flex; align-items: center; padding: 0 4.8rem; overflow: hidden; }
+  #chip { font-size: 1.8rem; font-weight: 700; color: #F3DC9A; background: #0F5132; border-radius: 1rem; padding: .4rem 1.6rem; flex: none; position: relative; z-index: 2; }
+  #tick { flex: 1; overflow: hidden; white-space: nowrap; position: relative; height: 100%; }
+  #tickIn { position: absolute; top: 50%; transform: translateY(-50%); font-size: 2.1rem; font-weight: 700; color: #1F2A1E; white-space: nowrap; }
+  /* لوحة الختمة */
+  #kh { flex: 1; display: none; min-height: 0; padding: 1rem 0 .8rem; }
+  #khTitle { font-size: 3.8rem; font-weight: 700; color: #F3DC9A; }
+  #khSub { font-size: 1.8rem; opacity: .85; }
+  #khClock { font-size: 5.4rem; font-weight: 700; color: #fff; }
+  #khBanner { display: none; margin-top: .8rem; text-align: center; font-size: 3rem; font-weight: 700; color: #13261C; background: #E9C46A; border-radius: 1.8rem; padding: .8rem 2rem; }
+  .jr { display: flex; margin-top: .4rem; }
+  .jz { flex: 1; margin: .4rem; height: 5rem; line-height: 5rem; text-align: center; font-size: 2.8rem; font-weight: 700; border-radius: 1.4rem;
+        background: rgba(255,255,255,.06); border: .2rem solid rgba(233,196,106,.32); }
+  .jz.t { background: rgba(120,120,120,.28); border-color: rgba(200,200,200,.35); color: rgba(244,235,211,.6); }
+  .jz.d { background: #E9C46A; border-color: #F3DC9A; color: #13261C; }
+  #khCounters { justify-content: center; margin-top: 1rem; }
+  .kc { margin: 0 .8rem; font-size: 2.2rem; font-weight: 700; color: #F3DC9A; background: rgba(233,196,106,.12); border: .2rem solid rgba(233,196,106,.35);
+        border-radius: 1.6rem; padding: .6rem 1.8rem; white-space: nowrap; }
+  .kc.l { font-size: 1.7rem; color: #F4EBD3; }
+  #khDed { text-align: center; font-size: 2.4rem; font-weight: 700; color: #E9C46A; padding: 1rem 0 .4rem; }
+  #khNames { flex: 1; min-height: 0; overflow: hidden; }
+  .nr { display: flex; height: 4.6rem; align-items: center; }
+  .nm { flex: 1; text-align: center; font-size: 2.6rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .6rem; }
+  #khGen { text-align: center; font-size: 2rem; }
+  /* شاشة إدخال الرمز */
+  #setup { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center;
+           background: linear-gradient(135deg, #145C3A, #06180F); z-index: 10; }
+  #setup .card { text-align: center; padding: 4rem 6rem; border-radius: 3rem; background: rgba(0,0,0,.25); border: .2rem solid rgba(233,196,106,.5); }
+  #setup h1 { font-size: 4rem; color: #F3DC9A; margin: 0 0 1rem; }
+  #setup p { font-size: 2rem; margin: .6rem 0 2.4rem; }
+  #code { font-size: 5rem; width: 26rem; text-align: center; letter-spacing: .6rem; border-radius: 1.6rem; border: .3rem solid #E9C46A; padding: .8rem; direction: ltr; }
+  #go { font-size: 3rem; font-weight: 700; margin-top: 2.4rem; padding: 1rem 5rem; border: none; border-radius: 1.6rem; background: #E9C46A; color: #13261C; cursor: pointer; }
+  #go:focus, #code:focus, #gear:focus { outline: .4rem solid #fff; }
+  #err { color: #ffb4a8; font-size: 2rem; min-height: 3rem; margin-top: 1.4rem; }
+  #gear { position: absolute; left: 1rem; bottom: 6.6rem; font-size: 2.4rem; background: transparent; border: none; color: rgba(244,235,211,.35); cursor: pointer; z-index: 5; }
+  #msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; font-size: 3rem; color: #F3DC9A; display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="wrap">
+    <div id="top" class="row">
+      <div class="col"><div id="name" class="serif">المئذنة الجعفرية</div><div id="place"></div></div>
+      <div class="col"><div id="hijri" class="serif"></div><div id="greg"></div></div>
+    </div>
+    <div id="mid" class="row">
+      <div id="clockBox" class="col">
+        <div class="row" style="align-items:baseline"><span id="clock"></span><span id="ampm"></span></div>
+        <div id="ayah" class="serif"></div>
+        <div id="ref"></div>
+      </div>
+      <div id="cd"><div id="cdLabel"></div><div id="cdValue"></div><div id="cdSub"></div></div>
+    </div>
+    <div id="kh" class="col">
+      <div class="row" style="align-items:center">
+        <div class="col" style="flex:1"><div id="khTitle" class="serif"></div><div id="khSub"></div></div>
+        <div id="khClock"></div>
+      </div>
+      <div id="khBanner" class="serif"></div>
+      <div id="khGrid"></div>
+      <div id="khCounters" class="row"></div>
+      <div id="khDed" class="serif"></div>
+      <div id="khNames"></div>
+      <div id="khGen" class="serif"></div>
+    </div>
+    <div id="cols" class="row"></div>
+  </div>
+  <div id="bar"><span id="chip">إعلان</span><div id="tick"><span id="tickIn"></span></div></div>
+  <div id="msg"></div>
+  <button id="gear" title="تغيير الجامع">⚙</button>
+</div>
+<div id="setup">
+  <div class="card">
+    <h1>شاشة الجامع</h1>
+    <p>أدخل رمز الجامع (٦ أرقام)<br><span style="font-size:1.6rem;opacity:.8">يجده مسؤول الجامع في التطبيق: شاشة الجامع ← الإعدادات ← الربط اللاسلكي</span></p>
+    <input id="code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off"><br>
+    <button id="go">عرض</button>
+    <div id="err"></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var DB = 'https://jafariminaret-default-rtdb.europe-west1.firebasedatabase.app';
+  var NAMES = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'الغروب', 'المغرب', 'العشاء', 'منتصف الليل'];
+  var FAJR = 0, SUNRISE = 1, DHUHR = 2, ASR = 3, MAGHRIB = 5, ISHA = 6, MIDNIGHT = 7;
+  var PRAYERS = [FAJR, DHUHR, ASR, MAGHRIB, ISHA];
+  var COLS = [FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA, MIDNIGHT];
+  var MONTHS = ['محرم الحرام', 'صفر المظفّر', 'ربيع الأول', 'ربيع الثاني', 'جمادى الأولى', 'جمادى الآخرة', 'رجب الأصبّ', 'شعبان المعظّم', 'رمضان المبارك', 'شوال المكرّم', 'ذو القعدة الحرام', 'ذو الحجة الحرام'];
+  var GMONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  var WEEK = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var AYAH = '﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا﴾', AYAH_REF = 'سورة النساء · ١٠٣';
+  var GENERAL = 'وإلى جميع المؤمنين والمؤمنات، ومن لم يذكرهم ذاكر من شيعة أمير المؤمنين عليه السلام';
+  var PRAYING_MS = 10 * 60000, HOLD_MS = 24 * 3600000;
+
+  var code = '', data = null, kh = null, lastAnn = '', dataAt = 0, khShown = 0, lastSlot = -1, critical = false, renderedDay = '', built = false;
+  function $(id) { return document.getElementById(id); }
+  function ar(s) { return String(s).replace(/[0-9]/g, function (d) { return String.fromCharCode(0x0660 + (+d)); }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  // المقياس: ١rem = ١٠ بكسل تصميم
+  function scale() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    document.documentElement.style.fontSize = (10 * s) + 'px';
+  }
+  window.addEventListener('resize', function () { scale(); fitAyah(); });
+  scale();
+
+  function get(path, cb) {
+    var x = new XMLHttpRequest();
+    x.open('GET', DB + path + (path.indexOf('?') < 0 ? '?' : '&') + 'x=' + Date.now(), true);
+    x.timeout = 20000;
+    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) { } cb(x.status === 200 ? j : undefined); };
+    x.onerror = x.ontimeout = function () { cb(undefined); };
+    x.send();
+  }
+
+  function dkey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function day(d) { return data && data.days ? data.days[dkey(d)] : null; }
+  function at(d, min) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime(); }
+  function hm(min, h24) {
+    var m = ((min % 1440) + 1440) % 1440, h = Math.floor(m / 60), mm = m % 60;
+    if (h24) return ar(pad(h) + ':' + pad(mm));
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return ar(h12 + ':' + pad(mm));
+  }
+  function iq(k) { var v = data && data.iqama ? data.iqama[String(k)] : null; return typeof v === 'number' ? v : (k === FAJR ? 15 : (k === DHUHR || k === MAGHRIB) ? 10 : 0); }
+  function countdown(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+    return h > 0 ? h + ':' + pad(m) + ':' + pad(ss) : pad(m) + ':' + pad(ss);
+  }
+
+  // ---------------------------------------------------------------- البناء
+  function build() {
+    var cols = $('cols');
+    cols.innerHTML = '';
+    for (var i = 0; i < COLS.length; i++) {
+      var c = document.createElement('div');
+      c.className = 'pc';
+      c.id = 'pc' + i;
+      c.innerHTML = '<div class="pn">' + NAMES[COLS[i]] + '</div><div class="pt" id="pt' + i + '"></div><div class="pi" id="pi' + i + '"></div>';
+      cols.appendChild(c);
+    }
+    built = true;
+  }
+
+  function iqLine(k, adhan, h24) {
+    if (k === SUNRISE || k === MIDNIGHT) return 'لا أذان';
+    var m = iq(k);
+    if (m > 0) return 'الإقامة ' + hm(adhan + m, h24);
+    if (k === ASR) return 'جمعاً مع الظهر';
+    if (k === ISHA) return 'جمعاً مع المغرب';
+    return '—';
+  }
+
+  function renderDay(now) {
+    var d = day(now);
+    var h24 = data && data.h24;
+    $('name').textContent = data && data.name ? data.name : 'المئذنة الجعفرية';
+    $('place').textContent = (data && data.city ? data.city + ' · ' : '') + 'بالمواقيت الجعفرية';
+    $('hijri').textContent = d && d.h ? ar(d.h) : '';
+    $('greg').textContent = WEEK[now.getDay()] + ' ' + ar(now.getDate()) + ' ' + GMONTHS[now.getMonth()] + ' ' + ar(now.getFullYear());
+    for (var i = 0; i < COLS.length; i++) {
+      var k = COLS[i];
+      $('pt' + i).textContent = d ? hm(d.t[k], h24) : '--';
+      $('pi' + i).textContent = d ? iqLine(k, d.t[k], h24) : '';
+    }
+    var t = [];
+    if (data && data.announce) t.push(data.announce);
+    if (lastAnn) t.push(lastAnn);
+    setTicker(t.join('   ✦   '));
+  }
+
+  var tickText = '', tickX = 0, tickW = 0;
+  function setTicker(s) {
+    $('bar').style.display = s ? 'flex' : 'none';
+    if (s === tickText) return;
+    tickText = s;
+    $('tickIn').textContent = s;
+    tickX = -1e9;
+  }
+  function moveTicker() {
+    if (!tickText) return;
+    var box = $('tick').offsetWidth, el = $('tickIn');
+    tickW = el.offsetWidth;
+    if (tickX < -tickW || tickX === -1e9) tickX = box;
+    tickX -= Math.max(1, box / 900);
+    el.style.left = tickX + 'px';
+  }
+
+  function fitAyah() {
+    var a = $('ayah');
+    if (!a.offsetHeight) return;
+    var size = parseFloat(a.getAttribute('data-size') || '30');
+    var root = parseFloat(document.documentElement.style.fontSize) || 10;
+    a.style.fontSize = (size / 10) + 'rem';
+    var guard = 0;
+    while (a.scrollHeight > a.clientHeight + 2 && guard++ < 30) { size *= 0.92; a.style.fontSize = (size / 10) + 'rem'; if (size * root / 10 < 11) break; }
+  }
+
+  // ---------------------------------------------------------------- الختمة
+  function khData(now) {
+    if (!kh) return null;
+    var d = day(now), mk = d && d.k ? d.k : '';
+    var st = [], done = 0, t = Date.now();
+    for (var i = 0; i < 30; i++) {
+      var e = kh.juz ? kh.juz['j' + (i + 1)] : null, s = e ? (e.s || 0) : 0;
+      if (s === 1 && t - (e.t || 0) > HOLD_MS) s = 0;
+      st.push(s);
+      if (s === 2) done++;
+    }
+    var deds = [];
+    String(kh.deds || '').split('\n').forEach(function (x) { x = x.replace(/^\s+|\s+$/g, ''); if (x) deds.push(x); });
+    var month = kh.months && mk && kh.months[mk] ? kh.months[mk] : 0;
+    var just = kh.last && kh.last.at && t - kh.last.at < 12 * 3600000 ? kh.last.id : -1;
+    var mName = mk ? MONTHS[(+mk.split('-')[1] - 1 + 12) % 12] : '';
+    if (!done && !deds.length && !month && !(kh.count > 0)) return null;
+    return { st: st, done: done, month: month, total: kh.count || 0, deds: deds, just: just, mName: mName };
+  }
+
+  function showMain() {
+    $('kh').style.display = 'none';
+    $('mid').style.display = 'flex';
+    $('cols').style.display = 'flex';
+  }
+
+  function showKhatma(k, shown) {
+    $('mid').style.display = 'none';
+    $('cols').style.display = 'none';
+    $('kh').style.display = 'flex';
+    var ann = k.just > 0;
+    $('khTitle').textContent = ann ? '📖 ختمة الجامع' : '📖 ختمة الجامع رقم ' + ar(k.month + 1) + (k.mName ? ' لشهر ' + k.mName : '');
+    $('khSub').textContent = 'أُنجز ' + ar(k.done) + ' جزءاً من ٣٠ · ' + (30 - k.done > 0 ? 'بقي ' + ar(30 - k.done) : 'اكتملت الأجزاء كلها');
+    $('khBanner').style.display = ann ? 'block' : 'none';
+    if (ann) $('khBanner').textContent = '✦ تمّت بحمد الله الختمة رقم ' + ar(k.just) + (k.mName ? ' لشهر ' + k.mName : '') + ' ✦';
+    var g = '';
+    for (var r = 0; r < 3; r++) {
+      g += '<div class="jr">';
+      for (var j = 0; j < 10; j++) { var i = r * 10 + j, s = k.st[i]; g += '<div class="jz' + (s === 2 ? ' d' : s === 1 ? ' t' : '') + '">' + ar(i + 1) + '</div>'; }
+      g += '</div>';
+    }
+    $('khGrid').innerHTML = g;
+    $('khCounters').innerHTML = '<span class="kc l">■ مكتمل  ■ قيد القراءة  □ متاح</span>'
+      + '<span class="kc">ختمات شهر ' + k.mName + ': ' + ar(k.month) + '</span>'
+      + '<span class="kc">مجموع ختمات الجامع: ' + ar(k.total) + '</span>';
+    var names = $('khNames');
+    names.innerHTML = '';
+    if (!k.deds.length) {
+      $('khDed').textContent = ann ? 'وأُهدي ثوابها إلى' : 'يُهدى ثوابها إلى';
+      names.innerHTML = '<div class="nr" style="height:100%"><div class="nm serif" style="white-space:normal;font-size:3rem">' + GENERAL.substring(GENERAL.indexOf(' ') + 1) + '</div></div>';
+      $('khGen').textContent = 'رحم الله من قرأ سورة الفاتحة';
+      return;
+    }
+    $('khGen').textContent = GENERAL + ' · رحم الله من قرأ سورة الفاتحة';
+    // يُكتب العنوان قبل القياس حتى يُحسب ارتفاع مساحة الأسماء صحيحاً
+    $('khDed').textContent = (ann ? 'وأُهدي ثوابها إلى أرواح' : 'يُهدى ثوابها إلى أرواح') + '   (١)';
+    setTimeout(function () {
+      var root = parseFloat(document.documentElement.style.fontSize) || 10;
+      var rowH = 4.6 * root;
+      var rows = Math.max(1, Math.floor(names.clientHeight / rowH)), per = rows * 3;
+      var pages = Math.max(1, Math.ceil(k.deds.length / per)), page = shown % pages;
+      $('khDed').textContent = (ann ? 'وأُهدي ثوابها إلى أرواح' : 'يُهدى ثوابها إلى أرواح') + (pages > 1 ? '   (' + ar(page + 1) + ' من ' + ar(pages) + ')' : '');
+      var h = '', from = page * per, to = Math.min(k.deds.length, from + per);
+      for (var i = from; i < to; i += 3) {
+        h += '<div class="nr">';
+        for (var j = 0; j < 3; j++) { var x = i + j; h += '<div class="nm serif">' + (x < to ? ar(x + 1) + '- ' + esc(k.deds[x]) : '') + '</div>'; }
+        h += '</div>';
+      }
+      names.innerHTML = h;
+    }, 30);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ---------------------------------------------------------------- التحديث كل ثانية
+  function tick() {
+    var now = new Date(), ms = now.getTime(), h24 = data && data.h24;
+    if (!built) build();
+    var dk = dkey(now) + '|' + dataAt;
+    if (dk !== renderedDay) { renderedDay = dk; renderDay(now); }
+
+    var mins = now.getHours() * 60 + now.getMinutes();
+    var clock = hm(mins, true);
+    if (h24) { $('clock').textContent = clock; $('ampm').textContent = ''; }
+    else { $('clock').textContent = hm(mins, false); $('ampm').textContent = now.getHours() < 12 ? 'ص' : 'م'; }
+    $('khClock').textContent = $('clock').textContent;
+
+    // الحالة: أذان قادم أو إقامة أو صلاة قائمة
+    var label = '', value = '', sub = '', hi = -1, found = false;
+    for (var dd = 0; dd < 2 && !found; dd++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd), x = day(d);
+      if (!x) continue;
+      for (var p = 0; p < PRAYERS.length; p++) {
+        var k = PRAYERS[p], adhan = at(d, x.t[k]), m = iq(k), iqa = adhan + m * 60000, end = (m > 0 ? iqa : adhan) + PRAYING_MS;
+        if (ms < adhan) { label = 'أذان ' + NAMES[k] + ' بعد'; value = countdown(adhan - ms); }
+        else if (m > 0 && ms < iqa) { label = 'إقامة صلاة ' + NAMES[k] + ' بعد'; value = countdown(iqa - ms); sub = 'استووا وأقيموا صفوفكم'; }
+        else if (ms < end) { label = 'صلاة ' + NAMES[k]; value = m > 0 ? 'قائمة' : 'حان وقتها'; sub = 'تقبّل الله أعمالكم'; }
+        else continue;
+        hi = COLS.indexOf(k); found = true;
+        critical = label.indexOf('إقامة') === 0 || label.indexOf('صلاة') === 0 || (label.indexOf('أذان') === 0 && value.length <= 5 && value <= '05:00');
+        break;
+      }
+    }
+    if (!found) critical = false;
+    $('cdLabel').textContent = label;
+    $('cdValue').textContent = ar(value);
+    $('cdSub').textContent = sub;
+    $('cdSub').style.display = sub ? 'block' : 'none';
+    for (var i = 0; i < COLS.length; i++) $('pc' + i).className = 'pc' + (i === hi ? ' on' : '');
+
+    // كل عشر ثوانٍ: المواقيت ثم الختمة
+    var slot = Math.floor(ms / 10000);
+    if (slot !== lastSlot) {
+      lastSlot = slot;
+      var k2 = khData(now);
+      if (k2 && !critical && slot % 2 === 1) showKhatma(k2, khShown++);
+      else {
+        showMain();
+        if ($('ayah').getAttribute('data-set') !== '1') {
+          $('ayah').textContent = AYAH; $('ayah').setAttribute('data-size', '30'); $('ayah').setAttribute('data-set', '1');
+          $('ref').textContent = AYAH_REF;
+        }
+        fitAyah();
+      }
+    }
+    $('msg').style.display = data ? 'none' : 'block';
+  }
+
+  function load() {
+    if (!code) return;
+    get('/tv/' + code + '.json', function (j) {
+      if (j === undefined) { if (!data) msg('تعذّر الاتصال بالإنترنت… ستُعاد المحاولة'); return; }
+      if (j === null) { msg('لم يُرسل مسؤول الجامع ' + ar(code) + ' بيانات الشاشة بعد.\nمن التطبيق: شاشة الجامع ← الإعدادات ← الربط اللاسلكي ← إرسال'); return; }
+      data = j; dataAt = Date.now();
+    });
+    get('/mk/' + code + '.json', function (j) { if (j !== undefined) kh = j; });
+    get('/ann/' + code + '.json?orderBy=%22t%22&limitToLast=1', function (j) {
+      if (!j) return;
+      for (var key in j) if (j.hasOwnProperty(key) && j[key] && Date.now() - (j[key].t || 0) < 3 * 24 * 3600000) { lastAnn = j[key].txt || ''; renderedDay = ''; }
+    });
+  }
+  function msg(s) { var m = $('msg'); m.style.whiteSpace = 'pre-line'; m.textContent = s; }
+
+  // ---------------------------------------------------------------- إدخال الرمز
+  function digits(s) { return String(s || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); }).replace(/[^0-9]/g, ''); }
+  function start(c) {
+    code = c; store('mosque', c);
+    $('setup').style.display = 'none';
+    data = null; kh = null; lastAnn = ''; renderedDay = '';
+    msg('جارٍ التحميل…');
+    load();
+  }
+  function askCode(e) {
+    $('setup').style.display = 'flex';
+    $('err').textContent = e || '';
+    $('code').value = code || '';
+    setTimeout(function () { $('code').focus(); }, 50);
+  }
+  $('go').onclick = function () {
+    var c = digits($('code').value);
+    if (c.length !== 6) { $('err').textContent = 'الرمز ٦ أرقام'; return; }
+    start(c);
+  };
+  $('code').onkeydown = function (e) { if (e.keyCode === 13) $('go').onclick(); };
+  $('gear').onclick = function (e) { e.stopPropagation(); askCode(); };
+  $('app').onclick = function () {
+    var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    try { if (f && !(document.fullscreenElement || document.webkitFullscreenElement)) f.call(el); } catch (e) { }
+  };
+
+  // إبقاء الشاشة مضاءة إن سمح المتصفح
+  function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function () { }, function () { }); } catch (e) { } }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+  wake();
+
+  var q = (location.search.match(/[?&]m=([^&]+)/) || [])[1];
+  var c0 = digits(q ? decodeURIComponent(q) : store('mosque'));
+  if (c0.length === 6) start(c0); else askCode();
+  setInterval(tick, 1000);
+  setInterval(moveTicker, 30);
+  setInterval(load, 60000);
+  // تحديث كامل للصفحة مرة يومياً بعد منتصف الليل (لتنظيف الذاكرة في أجهزة التلفاز)
+  setInterval(function () { var n = new Date(); if (n.getHours() === 3 && n.getMinutes() === 30) location.reload(); }, 60000);
+  tick();
+})();
+</script>
+</body>
+</html>
