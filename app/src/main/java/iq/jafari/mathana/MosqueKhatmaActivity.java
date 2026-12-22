@@ -91,13 +91,14 @@ public class MosqueKhatmaActivity extends BaseScreen {
         String p = path(code);
         new Thread(() -> {
             GlobalKhatmaActivity.State s = null; String err = null;
-            try { s = GlobalKhatmaActivity.load(app, p); MosqueNews.mosque(app, code); }
+            boolean gch = GlobalDeds.refreshIfStale(app);
+            try { s = GlobalKhatmaActivity.load(app, p); MosqueNews.mosque(app, code); Race.enabled(app, code); Race.syncK(app, code, s); }
             catch (Exception e) { err = "noconfig".equals(e.getMessage()) ? "الخدمة غير مهيأة بعد." : "تعذّر الاتصال. ختمة الجامع تحتاج إنترنت."; }
             GlobalKhatmaActivity.State fs = s; String fe = err;
             ui.post(() -> {
                 // لا يُعاد رسم الشاشة إن لم يتغير شيء (حتى لا تقفز الصفحة كل دقيقة)
                 boolean same = fs != null && st != null && fs.raw != null && st.raw != null
-                        && fs.raw.toString().equals(st.raw.toString()) && java.util.Objects.equals(fe, error);
+                        && fs.raw.toString().equals(st.raw.toString()) && java.util.Objects.equals(fe, error) && !gch;
                 if (fs != null) st = fs;
                 error = fe;
                 if (!same && !isFinishing()) refresh();
@@ -143,14 +144,14 @@ public class MosqueKhatmaActivity extends BaseScreen {
             LinearLayout ann = Ui.card(this);
             ann.setBackgroundColor(Color.parseColor("#FBF3DC"));
             ann.addView(Ui.text(this, "✦ تمّت بحمد الله الختمة رقم " + ar(jc), 17, true, Ui.GOLD));
-            ann.addView(Ui.text(this, "وأُهدي ثوابها إلى " + dedicationText(deds(st), false) + ". تقبّل الله من القرّاء.", 15, false, Ui.INK));
+            ann.addView(Ui.text(this, "وأُهدي ثوابها إلى " + dedicationText(GlobalDeds.with(this, deds(st)), false) + ". تقبّل الله من القرّاء.", 15, false, Ui.INK));
             box.addView(ann);
         }
 
         // الإهداء
         LinearLayout ded = Ui.card(this);
         ded.addView(Ui.text(this, "يُهدى ثوابها إلى:", 15, true, Ui.INK));
-        TextView dt = Ui.text(this, dedicationText(deds(st), true), 15, false, Ui.INK);
+        TextView dt = Ui.text(this, dedicationText(GlobalDeds.with(this, deds(st)), true), 15, false, Ui.INK);
         dt.setLineSpacing(0, 1.3f);
         ded.addView(dt);
         if (owner()) ded.addView(Ui.button(this, "تعديل أسماء الإهداء", v -> editDeds()));
@@ -232,7 +233,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
             }
             Ui.confirm(this, "هل أكملت قراءة الجزء " + ar(m + 1) + "؟", () -> run(() -> GlobalKhatmaActivity.complete(getApplicationContext(), path(code), m, id, st.n[m]), r -> {
                 ReaderActivity.trackReset(this, key);
-                if (r.whole) Ui.info(this, "تمّت الختمة ✦", "بجزئك اكتملت الأجزاء الثلاثون، وأُهدي ثوابها إلى " + dedicationText(deds(st), false) + ". تقبّل الله.");
+                if (r.whole) Ui.info(this, "تمّت الختمة ✦", "بجزئك اكتملت الأجزاء الثلاثون، وأُهدي ثوابها إلى " + dedicationText(GlobalDeds.with(this, deds(st)), false) + ". تقبّل الله.");
                 else Ui.info(this, "تقبّل الله", "أضاء الجزء " + ar(m + 1) + " في جدول الجامع. جزاك الله خيراً.");
             }));
         }));
@@ -372,6 +373,8 @@ public class MosqueKhatmaActivity extends BaseScreen {
             String url = Counter.db(c) + path(code) + sub + ".json?auth=" + MosqueNews.token(c);
             MosqueNews.Resp w = MosqueNews.http(json == null ? "DELETE" : "PUT", url, json);
             if (w.code != 200) throw new Exception("HTTP " + w.code);
+            // رقم التغيير حتى تلتقط الشاشات التعديل
+            MosqueNews.http("PUT", Counter.db(c) + path(code) + "/v.json?auth=" + MosqueNews.token(c), "{\".sv\":\"timestamp\"}");
             GlobalKhatmaActivity.Result r = new GlobalKhatmaActivity.Result();
             r.st = GlobalKhatmaActivity.load(c, path(code));
             return r;

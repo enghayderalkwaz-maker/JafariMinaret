@@ -54,6 +54,7 @@ public class KhatmaActivity extends Activity {
         /** نص الإهداء كاملاً: الأسماء مرقّمة ثم الإهداء العام */
         String dedicationText(boolean numbered) {
             StringBuilder b = new StringBuilder();
+            java.util.List<String> deds = GlobalDeds.merge(GlobalDeds.cached(), this.deds); // العامة من المشرف أولاً
             for (int i = 0; i < deds.size(); i++) {
                 if (numbered) b.append(MosqueTvActivity.ar(String.valueOf(i + 1))).append("- ").append(deds.get(i)).append('\n');
                 else b.append(i > 0 ? "، " : "").append(deds.get(i));
@@ -141,6 +142,9 @@ public class KhatmaActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        GlobalDeds.get(this);
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> { if (GlobalDeds.refreshIfStale(app)) runOnUiThread(() -> { if (!isFinishing()) render(); }); }).start();
         Ui.theme(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = Ui.vbox(this);
@@ -168,14 +172,17 @@ public class KhatmaActivity extends Activity {
         head.addView(Ui.text(this, "الختمة رقم " + MosqueTvActivity.ar(String.valueOf(k.number(mk)))
                 + "  ·  المكتملة هذا الشهر: " + MosqueTvActivity.ar(String.valueOf(k.monthCompleted(mk))), 17, true, Ui.GREEN));
         head.addView(Ui.text(this, "يُهدى ثوابها إلى:", 15, true, Ui.INK));
+        java.util.List<String> gd = GlobalDeds.get(this);
+        for (int i = 0; i < gd.size(); i++)
+            head.addView(Ui.text(this, MosqueTvActivity.ar(String.valueOf(i + 1)) + "- " + gd.get(i), 16, false, Ui.INK));
         for (int i = 0; i < k.deds.size(); i++) {
             int fi = i;
-            TextView t = Ui.text(this, MosqueTvActivity.ar(String.valueOf(i + 1)) + "- " + k.deds.get(i), 16, false, Ui.INK);
+            TextView t = Ui.text(this, MosqueTvActivity.ar(String.valueOf(gd.size() + i + 1)) + "- " + k.deds.get(i), 16, false, Ui.INK);
             t.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
             t.setOnClickListener(v -> dedMenu(k, fi));
             head.addView(t);
         }
-        head.addView(Ui.text(this, k.deds.isEmpty() ? k.dedicationText(true) : GENERAL, 15, false, Ui.GOLD));
+        head.addView(Ui.text(this, k.deds.isEmpty() && gd.isEmpty() ? k.dedicationText(true) : GENERAL, 15, false, Ui.GOLD));
         head.addView(Ui.button(this, "+ إضافة اسم للإهداء", v -> Ui.input(this, "اسم المهدى إليه (مثال: روح المرحوم الحاج فلان)", "", false, s -> {
             String x = s.replaceAll("\\s+", " ").trim();
             if (x.isEmpty()) return;

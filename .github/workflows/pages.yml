@@ -1,0 +1,50 @@
+name: Pages (screen + race board)
+
+# ينشر مجلد docs على GitHub Pages (صفحة شاشة الجامع) ومعه لوحة «سباق الخير» محسوبة كل ربع ساعة،
+# فتقرأ الشاشات والهواتف اللوحة من GitHub دون استهلاك Firebase.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [ main ]
+    paths:
+      - 'docs/**'
+      - 'tools/race_board.py'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build race board
+        run: |
+          DB=$(python3 -c "import json;print(json.load(open('app-config.json')).get('counterUrl',''))")
+          if [ -n "$DB" ]; then
+            python3 tools/race_board.py "$DB" docs/board.json || echo '{"t":0,"months":{}}' > docs/board.json
+          else
+            echo '{"t":0,"months":{}}' > docs/board.json
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

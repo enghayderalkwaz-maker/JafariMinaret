@@ -104,7 +104,7 @@ public class MosqueNewsActivity extends BaseScreen {
             c.addView(Ui.text(this, "الرمز " + MosqueTvActivity.ar(code) + " · اضغط مطوّلاً على اسم الجامع لإلغاء المتابعة", 11, false, Ui.MUTED));
             if (l == null) { /* فشل */ }
             else if (l.isEmpty()) c.addView(Ui.text(this, "لا توجد إعلانات.", 14, false, Ui.MUTED));
-            else for (MosqueNews.Ann a : l) c.addView(annView(a, false));
+            else for (MosqueNews.Ann a : l) c.addView(annView(a, code.equals(MosqueNews.myCode(this))));
             feed.addView(c);
         }
     }
@@ -132,6 +132,14 @@ public class MosqueNewsActivity extends BaseScreen {
 
     /** أزرار الرد الثابتة مع عددها؛ مسؤول الجامع يرى العدد فقط */
     private View reactionsRow(MosqueNews.Ann a, boolean own) {
+        if (own) {
+            // مسؤول الجامع لا تظهر له أزرار الرد، بل الردود التي وصلت فعلاً وعدد كل منها
+            String sm = MosqueNews.summary(a);
+            TextView t = Ui.text(this, sm.isEmpty() ? "لم تصل ردود من المصلين بعد" : "ردود المصلين:  " + sm,
+                    13, !sm.isEmpty(), sm.isEmpty() ? Ui.MUTED : Ui.GREEN);
+            t.setPadding(0, Ui.dp(this, 6), 0, 0);
+            return t;
+        }
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = Ui.hbox(this);
@@ -149,15 +157,28 @@ public class MosqueNewsActivity extends BaseScreen {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 6), Ui.dp(this, 3), 0);
             row.addView(b, lp);
-            if (!own) b.setOnClickListener(x -> {
+            b.setOnClickListener(x -> {
                 boolean on = !a.mine[fi];
+                Runnable paint = () -> {
+                    b.setText(MosqueNews.REACTIONS[fi] + (a.rc[fi] > 0 ? "  " + MosqueTvActivity.ar(String.valueOf(a.rc[fi])) : ""));
+                    b.setTextColor(a.mine[fi] ? Color.WHITE : Ui.GREEN);
+                    g.setColor(a.mine[fi] ? Ui.GREEN : Color.TRANSPARENT);
+                };
                 a.mine[fi] = on;
                 a.rc[fi] = Math.max(0, a.rc[fi] + (on ? 1 : -1));
-                b.setText(MosqueNews.REACTIONS[fi] + (a.rc[fi] > 0 ? "  " + MosqueTvActivity.ar(String.valueOf(a.rc[fi])) : ""));
-                b.setTextColor(on ? Color.WHITE : Ui.GREEN);
-                g.setColor(on ? Ui.GREEN : Color.TRANSPARENT);
+                paint.run();
                 Context app = getApplicationContext();
-                new Thread(() -> { try { MosqueNews.react(app, a, fi, on); } catch (Exception ignored) { } }).start();
+                new Thread(() -> {
+                    boolean ok;
+                    try { ok = MosqueNews.react(app, a, fi, on); } catch (Exception e) { ok = false; }
+                    if (!ok) runOnUiThread(() -> {
+                        // لم يصل الرد: نُرجع الزر كما كان ونخبر المستخدم
+                        a.mine[fi] = !on;
+                        a.rc[fi] = Math.max(0, a.rc[fi] + (on ? -1 : 1));
+                        paint.run();
+                        android.widget.Toast.makeText(this, "تعذّر إرسال الرد. تحقق من الإنترنت.", android.widget.Toast.LENGTH_SHORT).show();
+                    });
+                }).start();
             });
         }
         return hs;

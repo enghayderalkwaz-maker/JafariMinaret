@@ -101,6 +101,18 @@ public class MosqueTvActivity extends Activity {
     private TextView khTitle, khSub, khClock, khBanner, khDedTitle, khGeneral;
     private int khShown;
     private volatile boolean critical;
+    /** شاشات إضافية (نعي، سباق الخير، تكريم) تأخذ الشاشة كاملة عشر ثوانٍ */
+    private LinearLayout exPanel;
+    private TextView exMini;
+    private int extraShown;
+    private volatile boolean raceOn;
+    private volatile Race.Board boardNow, boardPrev;
+    private volatile long boardAt, mkV = -1, linkUpd = -1;
+    private volatile String raceMk = "";
+    /** وضع الليل: من ساعة بعد العشاء إلى ساعة قبل الفجر تقل طلبات الإنترنت إلى مرة كل نصف ساعة */
+    private volatile boolean night;
+
+    private long every(long normalMs) { return night ? 30 * 60_000L : normalMs; }
     private final TextView[] colName = new TextView[COLS.length], colTime = new TextView[COLS.length], colIq = new TextView[COLS.length];
     private final LinearLayout[] col = new LinearLayout[COLS.length];
     private LocalDate rendered;
@@ -127,9 +139,11 @@ public class MosqueTvActivity extends Activity {
     static void settings(Activity a, Runnable done) {
         SharedPreferences sp = Store.state(a);
         String nm = mosqueName(a), an = announce(a);
-        final int X = 5; // أول بند للإقامة
+        final int X = 6; // أول بند للإقامة
         String[] items = new String[X + PRAYERS.length];
         String lk = TvLink.linked(a);
+        String myc = MosqueNews.myCode(a);
+        items[5] = "🏆 سباق الخير بين الجوامع (ختمات وصلوات): " + (myc.isEmpty() ? "لمسؤول جامع مسجّل" : Race.enabledCached(a, myc) ? "✓ مشارك ويظهر" : "مخفي");
         items[4] = "📡 الربط اللاسلكي بشاشة الجامع" + (lk.isEmpty() ? "" : " (هذا الجهاز مربوط بالجامع " + lk + ")");
         items[0] = "اسم الجامع: " + (nm.isEmpty() ? "(لم يُحدَّد)" : nm);
         items[1] = "نص الإعلان: " + (an.isEmpty() ? "(لا يوجد)" : an);
@@ -164,6 +178,8 @@ public class MosqueTvActivity extends Activity {
                         }
                     } else if (w == 4) {
                         wireless(a, again);
+                    } else if (w == 5) {
+                        raceToggle(a, again);
                     } else {
                         int k = PRAYERS[w - X];
                         Ui.input(a, "دقائق الإقامة بعد أذان " + PrayerCalc.NAMES[k] + " (0 = بلا إقامة منفصلة)", String.valueOf(iqama(a, k)), true, v -> {
@@ -357,6 +373,26 @@ public class MosqueTvActivity extends Activity {
         return v;
     }
 
+    /** مسؤول الجامع: المشاركة في سباق الخير أو الإخفاء */
+    static void raceToggle(Activity a, Runnable back) {
+        String my = MosqueNews.myCode(a);
+        if (my.isEmpty()) { Ui.info(a, "سباق الخير", "هذه الميزة لمسؤول جامع مسجّل. سجّل جامعك من «إعلانات الجامع» أولاً."); return; }
+        boolean on = Race.enabledCached(a, my);
+        new AlertDialog.Builder(a).setTitle("🏆 سباق الخير بين الجوامع")
+                .setMessage(on
+                        ? "جامعك مشارك الآن: يظهر في ترتيب الجوامع بعدد ختماته وصلواته، وتظهر لوحة السباق وشاشة تكريم الجامع الأول على شاشتك.\n\nعند الإخفاء يختفي جامعك من الترتيب وتختفي اللوحة من شاشتك."
+                        : "عند المشاركة يظهر جامعك في ترتيب كل الجوامع المشاركة بعدد ختمات الجامع المشتركة والصلوات على محمد وآل محمد لهذا الشهر الهجري، "
+                        + "وتظهر لوحة السباق على شاشتك، وفي أول ثلاثة أيام من كل شهر شاشة تكريم الجامع الأول للشهر الماضي.")
+                .setPositiveButton(on ? "إخفاء" : "مشاركة", (d, w) -> {
+                    android.content.Context app = a.getApplicationContext();
+                    new Thread(() -> {
+                        String err = Race.setEnabled(app, !on);
+                        a.runOnUiThread(() -> { if (err != null) Ui.info(a, "سباق الخير", err); back.run(); });
+                    }).start();
+                })
+                .setNegativeButton("رجوع", (d, w) -> back.run()).show();
+    }
+
     // ---------------------------------------------------------------- الربط اللاسلكي
     /** خيارات الربط: إرسال من هاتف المسؤول، أو ربط هذا الجهاز (أندرويد TV) برمز الجامع */
     static void wireless(Activity a, Runnable back) {
@@ -426,6 +462,26 @@ public class MosqueTvActivity extends Activity {
     private volatile boolean linkBusy;
     private static final class JSONObjectHolder { org.json.JSONObject j; }
 
+    /** نعي الجامع كما أرسله هاتف المسؤول (للجهاز المربوط لاسلكياً) */
+    private java.util.List<Naei> linkedNaei(LocalDate today) {
+        java.util.List<Naei> l = new java.util.ArrayList<>();
+        org.json.JSONArray a = link.j == null ? null : link.j.optJSONArray("naei");
+        if (a == null) return l;
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            Naei n = new Naei();
+            n.female = x.optBoolean("f");
+            n.name = x.optString("t").replaceFirst("^(المرحومة|المرحوم) ", "");
+            n.place = x.optString("p");
+            n.when = x.optString("w");
+            n.start = x.optLong("s", today.toEpochDay());
+            n.days = Math.max(1, x.optInt("n", 1));
+            if (n.activeOn(today)) l.add(n);
+        }
+        return l;
+    }
+
     /** مواقيت اليوم: من هاتف المسؤول إن كان الجهاز مربوطاً، وإلا من حساب الجهاز */
     private int[] dayT(Planner pl, LocalDate d) {
         int[] t = TvLink.linked(this).isEmpty() ? null : TvLink.times(link.j, d);
@@ -435,12 +491,16 @@ public class MosqueTvActivity extends Activity {
     /** يجلب بيانات الجامع المربوط كل دقيقة ويطبّق الاسم والإعلان والإقامة */
     private void pollLink(long now) {
         String lk = TvLink.linked(this);
-        if (lk.isEmpty() || linkBusy || now - linkAt < 60_000L) return;
+        if (lk.isEmpty() || linkBusy || now - linkAt < (link.j == null ? 60_000L : every(10 * 60_000L))) return;
         linkBusy = true;
         android.content.Context app = getApplicationContext();
         new Thread(() -> {
+            // ترشيد: رقم صغير يبيّن هل أرسل المسؤول جديداً، والبيانات كاملة لا تُنزَّل إلا عند التغيير
+            long u = TvLink.upd(app, lk);
+            if (link.j != null && u > 0 && u == linkUpd) { linkAt = System.currentTimeMillis(); linkBusy = false; return; }
             org.json.JSONObject j = TvLink.fetch(app, lk);
-            linkAt = System.currentTimeMillis() - (j == null ? 30_000L : 0);
+            linkAt = System.currentTimeMillis();
+            if (j != null) linkUpd = j.optLong("upd", u);
             if (j != null) {
                 SharedPreferences sp = Store.state(app);
                 SharedPreferences.Editor e = sp.edit();
@@ -469,6 +529,8 @@ public class MosqueTvActivity extends Activity {
         long now = System.currentTimeMillis();
         pollLink(now);
         int[] tm = dayT(pl, today);
+        int nowMin = LocalTime.now().getHour() * 60 + LocalTime.now().getMinute();
+        night = nowMin > tm[PrayerCalc.ISHA] + 60 || nowMin < tm[PrayerCalc.FAJR] - 60;
 
         if (!today.equals(rendered)) {
             rendered = today;
@@ -495,39 +557,68 @@ public class MosqueTvActivity extends Activity {
         long slot = now / 10_000L;
         if (slot != lastRot) {
             lastRot = slot;
-            java.util.List<Naei> ns = Naei.forTv(this, today);
+            java.util.List<Naei> ns = TvLink.linked(this).isEmpty() || link.j == null ? Naei.forTv(this, today) : linkedNaei(today);
+            GlobalDeds.get(this);
             KhatmaActivity.K kh = KhatmaActivity.load(this);
             String mk = KhatmaActivity.monthKey(this);
             String mine = MosqueNews.myCode(this);
             final String myMosque = mine.isEmpty() ? TvLink.linked(this) : mine;
-            if (!myMosque.isEmpty() && now - onlineAt > 60_000L && !onlineBusy) {
-                // ختمة الجامع المشتركة: تُجلب كل دقيقة
+            if (!myMosque.isEmpty() && now - onlineAt > every(3 * 60_000L) && !onlineBusy) {
+                // ترشيد: يُفحص رقم تغيير الختمة كل ٣ دقائق ولا يُنزَّل الجدول إلا إن تغيّر،
+                // ولوحة السباق تُقرأ من GitHub كل ربع ساعة (لا من Firebase)
                 onlineBusy = true;
                 android.content.Context app = getApplicationContext();
                 new Thread(() -> {
-                    try { onlineSt = GlobalKhatmaActivity.load(app, MosqueKhatmaActivity.path(myMosque)); onlineAt = System.currentTimeMillis(); }
-                    catch (Exception ignored) { onlineAt = System.currentTimeMillis() - 30_000L; }
+                    GlobalDeds.refreshIfStale(app);
+                    String p = MosqueKhatmaActivity.path(myMosque);
+                    try {
+                        MosqueNews.Resp vr = MosqueNews.http("GET", Counter.db(app) + p + "/v.json", null);
+                        long v = vr.code == 200 && !"null".equals(vr.body.trim()) ? (long) Double.parseDouble(vr.body.trim()) : 0;
+                        if (onlineSt == null || v == 0 || v != mkV) {
+                            onlineSt = GlobalKhatmaActivity.load(app, p);
+                            mkV = v;
+                            Race.syncK(app, myMosque, onlineSt);
+                        }
+                        onlineAt = System.currentTimeMillis();
+                    } catch (Exception ignored) { onlineAt = System.currentTimeMillis() - every(3 * 60_000L) + 60_000L; }
+                    try {
+                        boolean ro = Race.enabled(app, myMosque);
+                        if (ro && System.currentTimeMillis() - boardAt > 15 * 60_000L) {
+                            org.json.JSONObject root = Race.fetchBoard();
+                            String m = Race.mk(app);
+                            boardNow = Race.board(root, m);
+                            boardPrev = Race.board(root, Race.prev(m));
+                            raceMk = m;
+                            boardAt = System.currentTimeMillis();
+                        }
+                        raceOn = ro;
+                    } catch (Exception ignored) { }
                     onlineBusy = false;
                 }).start();
             }
             GlobalKhatmaActivity.State on = myMosque.isEmpty() ? null : onlineSt;
             KD kd = on != null ? KD.of(this, on, mk)
                     : (kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty()) ? KD.of(kh, mk) : null;
-            boolean showKh = kd != null && !critical && slot % 2 == 1;
-            long mainSlot = kd == null ? slot : slot / 2;
-            if (showKh) {
-                showKhatma(kd, khShown++);
+            // الشاشات الإضافية بالتناوب مع المواقيت: الختمة، ثم كل نعي، ثم صفحات سباق الخير، ثم التكريم
+            java.util.List<Object[]> extras = new java.util.ArrayList<>();
+            if (kd != null) extras.add(new Object[]{"kh"});
+            for (int i = 0; i < ns.size(); i++) extras.add(new Object[]{"naei", i});
+            Race.Board bn = boardNow, bp = boardPrev;
+            if (raceOn && bn != null && !bn.empty()) extras.add(new Object[]{"race"});
+            if (raceOn && bp != null && !bp.topK.isEmpty() && Race.hijriDay(this) <= Race.HONOR_DAYS) extras.add(new Object[]{"honor"});
+            boolean showEx = !extras.isEmpty() && !critical && slot % 2 == 1;
+            if (showEx) {
+                Object[] x = extras.get(extraShown++ % extras.size());
+                switch ((String) x[0]) {
+                    case "kh": showKhatma(kd, khShown++); break;
+                    case "naei": showNaei(ns.get((Integer) x[1]), (Integer) x[1], ns.size()); break;
+                    case "race": showRace(bn, myMosque); break;
+                    default: showHonor(bp);
+                }
             } else {
                 showMain();
-                int phase = (int) (mainSlot % (ns.size() + 1));
-                if (phase >= ns.size()) {
-                    setAyah(AYAH, 30);
-                    refTv.setText(AYAH_REF);
-                } else {
-                    Naei n = ns.get(phase);
-                    setAyah("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾\n" + ar(n.tvText()), 26);
-                    refTv.setText("رحم الله من قرأ سورة الفاتحة");
-                }
+                setAyah(AYAH, 30);
+                refTv.setText(AYAH_REF);
             }
             KhatmaActivity.K k = KhatmaActivity.load(this);
             String radio = QuranRadioActivity.tvLine(this);
@@ -580,6 +671,7 @@ public class MosqueTvActivity extends Activity {
                 || (label.startsWith("أذان") && value.length() <= 5 && value.compareTo("05:00") <= 0));
         if (crit != critical) { critical = crit; if (crit) { lastRot = -1; } }
         if (khPanel.getVisibility() == View.VISIBLE) khClock.setText(ar(hm));
+        updateMini();
         cdLabel.setText(label);
         cdValue.setText(ar(value));
         cdSub.setText(sub);
@@ -681,7 +773,7 @@ public class MosqueTvActivity extends Activity {
             KD d = new KD();
             System.arraycopy(on.s, 0, d.st, 0, 30);
             d.done = on.done(); d.month = on.month(mk); d.total = on.count;
-            d.deds = MosqueKhatmaActivity.deds(on);
+            d.deds = GlobalDeds.with(c, MosqueKhatmaActivity.deds(on));
             d.justDone = MosqueKhatmaActivity.justCompleted(c, on);
             d.monthName = mName(mk);
             return d;
@@ -691,7 +783,7 @@ public class MosqueTvActivity extends Activity {
             KD d = new KD();
             System.arraycopy(k.state, 0, d.st, 0, 30);
             d.done = k.done(); d.month = k.monthCompleted(mk); d.total = k.completed();
-            d.deds = new java.util.ArrayList<>(k.deds);
+            d.deds = GlobalDeds.merge(GlobalDeds.cached(), k.deds);
             d.monthName = mName(mk);
             if (d.done == 30) d.justDone = d.month;
             return d;
@@ -757,14 +849,224 @@ public class MosqueTvActivity extends Activity {
         khPanel.addView(khGeneral, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         parent.addView(khPanel, index, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        exPanel = Ui.vbox(this);
+        exPanel.setVisibility(View.GONE);
+        parent.addView(exPanel, index + 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
     }
 
     private void showMain() {
-        if (khPanel.getVisibility() != View.VISIBLE) return;
+        exMini = null;
+        if (khPanel.getVisibility() != View.VISIBLE && exPanel.getVisibility() != View.VISIBLE) return;
         khPanel.setVisibility(View.GONE);
+        exPanel.setVisibility(View.GONE);
         midV.setVisibility(View.VISIBLE);
         colsV.setVisibility(View.VISIBLE);
     }
+
+    // ---------------------------------------------------------------- الشاشات الإضافية
+    private static final String[] ORD = {"الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"};
+
+    private void openExtra() {
+        exMini = null;
+        midV.setVisibility(View.GONE);
+        colsV.setVisibility(View.GONE);
+        khPanel.setVisibility(View.GONE);
+        exPanel.removeAllViews();
+        exPanel.setVisibility(View.VISIBLE);
+    }
+
+    /** لوح بإطار ذهبي مزدوج وزخارف في الزوايا، يعيد الحاوية الداخلية */
+    private LinearLayout framed(int bg1, int bg2) {
+        android.widget.FrameLayout fr = new android.widget.FrameLayout(this);
+        GradientDrawable outer = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{bg1, bg2});
+        outer.setCornerRadius(px(26));
+        outer.setStroke(Math.max(2, px(3)), GOLD);
+        fr.setBackground(outer);
+        int ip = px(10);
+        LinearLayout inner = Ui.vbox(this);
+        inner.setGravity(Gravity.CENTER);
+        GradientDrawable ib = new GradientDrawable();
+        ib.setCornerRadius(px(18));
+        ib.setStroke(Math.max(1, px(2)), Color.argb(150, 233, 196, 106));
+        inner.setBackground(ib);
+        inner.setPadding(px(40), px(16), px(40), px(16));
+        android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        ilp.setMargins(ip, ip, ip, ip);
+        fr.addView(inner, ilp);
+        int[] gs = {Gravity.TOP | Gravity.RIGHT, Gravity.TOP | Gravity.LEFT, Gravity.BOTTOM | Gravity.RIGHT, Gravity.BOTTOM | Gravity.LEFT};
+        for (int g : gs) {
+            TextView o = tv("۞", 40, false, GOLD, false);
+            android.widget.FrameLayout.LayoutParams olp = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, g);
+            olp.setMargins(px(22), px(14), px(22), px(14));
+            fr.addView(o, olp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        lp.setMargins(0, px(12), 0, px(14));
+        exPanel.addView(fr, lp);
+        return inner;
+    }
+
+    private TextView centered(String t, float size, boolean bold, int color) {
+        TextView v = tv(t, size, bold, color, true);
+        v.setGravity(Gravity.CENTER);
+        return v;
+    }
+
+    /** شاشة النعي الكاملة */
+    private void showNaei(Naei n, int idx, int total) {
+        openExtra();
+        LinearLayout in = framed(Color.parseColor("#1C1C1C"), Color.parseColor("#050505"));
+        in.addView(centered("بسم الله الرحمن الرحيم", 20, false, Color.parseColor("#CFC6B0")));
+        in.addView(centered("﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾", 40, true, Color.parseColor("#E3BE5C")));
+        in.addView(centered(n.female ? "انتقلت إلى رحمة الله تعالى" : "انتقل إلى رحمة الله تعالى", 24, false, Color.parseColor("#E8E2D2")));
+        TextView nm = centered(n.title(), 64, true, Color.WHITE);
+        nm.setMaxLines(2);
+        nm.setShadowLayer(px(6), 0, px(3), Color.BLACK);
+        nm.setPadding(0, px(4), 0, px(8));
+        in.addView(nm);
+        in.addView(centered("وتُقام الفاتحة على " + (n.female ? "روحها" : "روحه") + " الطاهرة", 24, false, Color.parseColor("#E8E2D2")));
+        String where = (n.place.isEmpty() ? "" : "في " + n.place) + (n.when.isEmpty() ? "" : (n.place.isEmpty() ? "" : " · ") + n.when);
+        if (!where.isEmpty()) in.addView(centered(where, 30, true, GOLD_L));
+        long dayIdx = LocalDate.now().toEpochDay() - n.start;
+        if (n.days > 1 && dayIdx >= 0 && dayIdx < n.days) {
+            TextView dc = centered("اليوم " + (dayIdx < ORD.length ? ORD[(int) dayIdx] : ar(String.valueOf(dayIdx + 1))) + " من " + n.daysText(), 22, true, Color.parseColor("#13261C"));
+            dc.setBackground(box(Color.parseColor("#E3BE5C"), 0, 14));
+            dc.setPadding(px(22), px(4), px(22), px(4));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.setMargins(0, px(12), 0, 0);
+            in.addView(dc, lp);
+        }
+        TextView f = centered("رحم الله من قرأ سورة الفاتحة", 22, false, Color.parseColor("#E3BE5C"));
+        f.setPadding(0, px(12), 0, 0);
+        in.addView(f);
+        LinearLayout bottom = Ui.hbox(this);
+        exMini = tv("", 18, false, Color.parseColor("#CFC6B0"), false);
+        bottom.addView(exMini, Ui.weight(1));
+        if (total > 1) bottom.addView(tv("نعي " + ar(String.valueOf(idx + 1)) + " من " + ar(String.valueOf(total)), 16, false, Color.parseColor("#9B937F"), false));
+        in.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        updateMini();
+    }
+
+    /** يحدّث سطر الوقت الصغير في الشاشات الإضافية */
+    private void updateMini() {
+        if (exMini == null) return;
+        LocalTime lt = LocalTime.now();
+        exMini.setText(ar(cdLabel.getText() + " " + cdValue.getText() + "  ·  الساعة " + Ui.hm(lt.getHour() * 60 + lt.getMinute(), Store.get(this).use24h)));
+    }
+
+    private static String num(long v) { return ar(String.format(java.util.Locale.US, "%,d", v)); }
+
+    private static String khatmat(int n) { return ar(String.valueOf(n)) + (n >= 3 && n <= 10 ? " ختمات" : " ختمة"); }
+
+    /** لوحة سباق الخير: أول عشرة بالختمات وأول عشرة بالصلوات وجامعنا معهم، وعدد الجوامع المشاركة */
+    private void showRace(Race.Board b, String myCode) {
+        openExtra();
+        LinearLayout head = Ui.hbox(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ht = Ui.vbox(this);
+        ht.addView(tv("🏆 سباق الخير بين الجوامع — شهر " + Race.monthName(raceMk), 30, true, GOLD_L, true));
+        int left = 30 - Race.hijriDay(this);
+        ht.addView(tv("الجوامع المشاركة: " + ar(String.valueOf(b.count)) + " جامعاً · مجموع الختمات: " + ar(String.valueOf(b.sk))
+                + " · مجموع الصلوات: " + num(Math.max(b.ss, b.salg))
+                + (left > 0 ? " · بقي على نهاية الشهر نحو " + ar(String.valueOf(left)) + " أيام" : ""), 16, false, CREAM, true));
+        head.addView(ht, Ui.weight(1));
+        exMini = tv("", 17, false, CREAM, false);
+        head.addView(exMini);
+        exPanel.addView(head);
+        String myName = mosqueName(this), myCity = Store.get(this).city == null ? "" : Store.get(this).city;
+        LinearLayout cols = Ui.hbox(this);
+        cols.addView(raceColumn("📖 الأعلى بالختمات", Race.withMine(b.topK, b, myCode, myName, myCity, true), myCode, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        cols.addView(new View(this), new LinearLayout.LayoutParams(px(24), 1));
+        cols.addView(raceColumn("💚 الأعلى بالصلوات على محمد وآله", Race.withMine(b.topS, b, myCode, myName, myCity, false), myCode, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        clp.setMargins(0, px(8), 0, px(4));
+        exPanel.addView(cols, clp);
+        TextView ay = tv("﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾", 18, false, GOLD, true);
+        ay.setGravity(Gravity.CENTER);
+        exPanel.addView(ay, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        updateMini();
+    }
+
+    /** عمود من لوحة السباق: عنوان ثم حتى ١١ صفاً (العشرة الأوائل وجامعنا) */
+    private LinearLayout raceColumn(String title, java.util.List<Object[]> rows, String myCode, boolean byK) {
+        LinearLayout col = Ui.vbox(this);
+        TextView t = tv(title, 20, true, GOLD, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, 0, 0, px(4));
+        col.addView(t);
+        for (Object[] x : rows) {
+            int rank = (Integer) x[0];
+            Race.Entry e = (Race.Entry) x[1];
+            boolean me = e.code.equals(myCode);
+            LinearLayout r = Ui.hbox(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(px(10), 0, px(12), 0);
+            r.setBackground(box(me ? Color.argb(56, 233, 196, 106) : Color.argb(15, 255, 255, 255), me ? GOLD : Color.argb(50, 233, 196, 106), 12));
+            String medal = rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : ar(String.valueOf(rank));
+            TextView rk = tv(medal, 20, true, GOLD, false);
+            rk.setGravity(Gravity.CENTER);
+            r.addView(rk, new LinearLayout.LayoutParams(px(46), ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView nm = tv(e.name + (e.city.isEmpty() ? "" : " · " + e.city) + (me ? "  ← جامعنا" : ""), 19, true, Color.WHITE, true);
+            nm.setSingleLine(true);
+            nm.setEllipsize(TextUtils.TruncateAt.END);
+            r.addView(nm, Ui.weight(1));
+            TextView v = tv(byK ? khatmat(e.k) : num(e.s), 20, true, byK ? GOLD_L : Color.WHITE, false);
+            r.addView(v);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+            lp.setMargins(0, px(3), 0, px(3));
+            if (rank > Race.TOP) {
+                // جامعنا خارج العشرة: فاصل صغير قبله
+                TextView dots = tv("⋯", 14, false, CREAM, false);
+                dots.setGravity(Gravity.CENTER);
+                col.addView(dots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            col.addView(r, lp);
+        }
+        // صفوف فارغة حتى لا تتمدد الصفوف القليلة
+        for (int i = rows.size(); i < Race.TOP; i++) col.addView(new View(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        return col;
+    }
+
+    /** تكريم الجامع الأول في الشهر الماضي (أول ثلاثة أيام من الشهر) */
+    private void showHonor(Race.Board prev) {
+        Race.Entry top = prev.topK.get(0), topS = prev.topS.isEmpty() ? null : prev.topS.get(0);
+        String pm = Race.prev(raceMk);
+        openExtra();
+        LinearLayout in = framed(Color.parseColor("#2A5A3C"), Color.parseColor("#0B2418"));
+        in.addView(centered("🏆", 64, false, GOLD));
+        in.addView(centered("﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾", 24, false, GOLD));
+        in.addView(centered("تهنئة وتكريم · الجامع الأول في سباق الخير لشهر " + Race.monthName(pm) + " " + ar(pm.split("-")[0]) + " هـ", 22, false, Color.parseColor("#E8E2D2")));
+        TextView w = centered(top.name, 58, true, Color.WHITE);
+        w.setMaxLines(2);
+        w.setShadowLayer(px(8), 0, px(3), Color.BLACK);
+        in.addView(w);
+        if (!top.city.isEmpty()) in.addView(centered(top.city, 24, false, Color.parseColor("#CFC6B0")));
+        String cnt = top.k > 0 ? khatmat(top.k) + " كاملة" : "";
+        if (topS != null && topS.code.equals(top.code)) cnt += (cnt.isEmpty() ? "" : " · ") + num(topS.s) + " صلاة على محمد وآله";
+        if (!cnt.isEmpty()) {
+            TextView c = centered(cnt, 28, true, Color.parseColor("#13261C"));
+            c.setBackground(box(GOLD, 0, 16));
+            c.setPadding(px(28), px(6), px(28), px(6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.setMargins(0, px(12), 0, 0);
+            in.addView(c, lp);
+        }
+        TextView du = centered("بارك الله في القائمين عليه والمشاركين، وجعله في ميزان حسناتهم", 24, false, GOLD_L);
+        du.setPadding(0, px(14), 0, 0);
+        in.addView(du);
+        StringBuilder next = new StringBuilder();
+        if (topS != null && !topS.code.equals(top.code))
+            next.append("والأول في الصلوات على محمد وآل محمد: ").append(topS.name).append(" (").append(num(topS.s)).append(")");
+        else for (int i = 1; i < Math.min(3, prev.topK.size()); i++) {
+            Race.Entry e = prev.topK.get(i);
+            if (e.k == 0 && e.s == 0) break;
+            next.append(next.length() == 0 ? "ويليه: " : " · ").append(e.name).append(" ").append(khatmat(e.k));
+        }
+        if (next.length() > 0) { TextView nx = centered(next.toString(), 18, false, Color.parseColor("#9FB5A5")); nx.setPadding(0, px(10), 0, 0); in.addView(nx); }
+    }
+
 
     private TextView chip(String t, int fill, int fg) {
         TextView c = tv(t, 22, true, fg, false);
@@ -777,6 +1079,8 @@ public class MosqueTvActivity extends Activity {
 
     /** يعرض الختمة: جدول الأجزاء الثلاثين، والعدّادات، وصفحة من أسماء المهدى إليهم بقدر ما يسع */
     private void showKhatma(KD d, int shownCount) {
+        exMini = null;
+        exPanel.setVisibility(View.GONE);
         midV.setVisibility(View.GONE);
         colsV.setVisibility(View.GONE);
         khPanel.setVisibility(View.VISIBLE);

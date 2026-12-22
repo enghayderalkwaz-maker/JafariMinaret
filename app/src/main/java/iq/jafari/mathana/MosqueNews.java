@@ -46,7 +46,11 @@ public class MosqueNews extends JobService {
 
     static Resp http(String method, String url, String body) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setRequestMethod(method);
+        if ("PATCH".equals(method)) {
+            // HttpURLConnection لا يدعم PATCH؛ وFirebase يقبله عبر هذا الترويس
+            con.setRequestMethod("POST");
+            con.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+        } else con.setRequestMethod(method);
         con.setConnectTimeout(15000);
         con.setReadTimeout(20000);
         con.setUseCaches(false);
@@ -214,25 +218,40 @@ public class MosqueNews extends JobService {
         try {
             Resp r = http("GET", db(c) + "/annr/" + code + ".json", null);
             if (r.code != 200 || "null".equals(r.body.trim())) return;
-            JSONObject j = new JSONObject(r.body);
-            String me = GlobalKhatmaActivity.me(c);
-            for (Ann a : l) {
-                JSONObject x = j.optJSONObject(a.id);
-                if (x == null) continue;
+            parseReactions(new JSONObject(r.body), GlobalKhatmaActivity.me(c), l);
+        } catch (Exception ignored) { }
+    }
+
+    /** يملأ العدد وردودي من بيانات /annr/{code} */
+    static void parseReactions(JSONObject j, String me, List<Ann> l) {
+        for (Ann a : l) {
+                // تنبيه: مفاتيح الردود أرقام (0..3)، فـ Firebase يعيدها أحياناً مصفوفة [..] لا كائناً {..}
+                Object x = j.opt(a.id);
                 for (int i = 0; i < REACTIONS.length; i++) {
-                    JSONObject who = x.optJSONObject(String.valueOf(i));
-                    if (who == null) continue;
+                    Object w = x instanceof JSONObject ? ((JSONObject) x).opt(String.valueOf(i))
+                            : x instanceof org.json.JSONArray ? ((org.json.JSONArray) x).opt(i) : null;
+                    if (!(w instanceof JSONObject)) continue;
+                    JSONObject who = (JSONObject) w;
                     a.rc[i] = who.length();
                     a.mine[i] = who.has(me);
                 }
-            }
-        } catch (Exception ignored) { }
+        }
     }
 
     /** إضافة ردّي أو إلغاؤه */
     static boolean react(Context c, Ann a, int i, boolean on) throws Exception {
         String url = db(c) + "/annr/" + a.code + "/" + a.id + "/" + i + "/" + GlobalKhatmaActivity.me(c) + ".json";
         return http(on ? "PUT" : "DELETE", url, on ? "true" : null).code == 200;
+    }
+
+    /** ملخص الردود التي وصلت فعلاً (لمسؤول الجامع): "🤲 تقبّل الله ٣ · ✋ سأحضر ١" أو "" */
+    static String summary(Ann a) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < REACTIONS.length; i++) if (a.rc[i] > 0) {
+            if (b.length() > 0) b.append("  ·  ");
+            b.append(REACTIONS[i]).append(" ").append(MosqueTvActivity.ar(String.valueOf(a.rc[i])));
+        }
+        return b.toString();
     }
 
     /** معلومات الجامع، أو null إن لم يوجد */
@@ -273,6 +292,7 @@ public class MosqueNews extends JobService {
     // ---------------------------------------------------------------- الفحص الدوري والإشعار
     static void poll(Context c) {
         if (!Notify.on(c, "n_mnews")) return;
+        pollMyReplies(c);
         for (String code : followed(c)) {
             try {
                 long seen = sp(c).getLong("seen_" + code, 0);
@@ -289,8 +309,28 @@ public class MosqueNews extends JobService {
         }
     }
 
+    /** لمسؤول الجامع: إشعار عند وصول ردود جديدة من المصلين على إعلاناته */
+    static void pollMyReplies(Context c) {
+        String code = myCode(c);
+        if (code.isEmpty()) return;
+        try {
+            List<Ann> l = anns(c, code, 5);
+            int total = 0;
+            for (Ann a : l) for (int n : a.rc) total += n;
+            int seen = sp(c).getInt("rcSeen_" + code, -1);
+            sp(c).edit().putInt("rcSeen_" + code, total).apply();
+            if (seen < 0 || total <= seen || l.isEmpty()) return;
+            Ann top = null;
+            for (Ann a : l) if (!summary(a).isEmpty()) { top = a; break; }
+            if (top == null) return;
+            String t = top.txt.length() > 40 ? top.txt.substring(0, 40) + "…" : top.txt;
+            Notify.post(c, 590, "💬 ردود المصلين على إعلانك", summary(top) + "\n«" + t + "»",
+                    new Intent(c, MosqueNewsActivity.class), false);
+        } catch (Exception ignored) { }
+    }
+
     static void schedule(Context c) {
-        if (followed(c).isEmpty()) return;
+        if (followed(c).isEmpty() && myCode(c).isEmpty()) return;
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
         JobInfo old = js.getPendingJob(JOB_ID);

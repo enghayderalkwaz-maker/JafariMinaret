@@ -217,6 +217,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             if (HijriLive.check(getApplicationContext())) runOnUiThread(() -> { if (!isFinishing()) render(); });
             TvLink.autoPublish(getApplicationContext());
+            GlobalDeds.refreshIfStale(getApplicationContext());
         }).start();
         MosqueNews.schedule(this);
         Notify.scheduleAll(this);
@@ -440,6 +441,20 @@ public class MainActivity extends Activity {
         }
         panel.addView(strip);
 
+        // في شهر رمضان: بطاقة عدّاد الصلوات في الأعلى
+        if (hd.m == 9) {
+            LinearLayout sc = HomeUi.card(this);
+            sc.setOrientation(LinearLayout.HORIZONTAL);
+            sc.setGravity(Gravity.CENTER_VERTICAL);
+            int sp = Ui.dp(this, 14);
+            sc.setPadding(sp, sp, sp, sp);
+            TextView st = Ui.text(this, "💚 الصلاة على محمد وآل محمد\nصلواتك اليوم: " + HomeUi.ar(String.valueOf(Race.today(this))) + " · شارك جامعك في سباق الخير", 15, true, Ui.GREEN);
+            sc.addView(st, Ui.weight(1));
+            sc.addView(Ui.primary(this, "صلِّ", v -> startActivity(new Intent(this, SalawatActivity.class))));
+            sc.setOnClickListener(v -> startActivity(new Intent(this, SalawatActivity.class)));
+            panel.addView(sc);
+        }
+
         warnings(panel, c);
 
         String np = PlayerService.nowPlaying;
@@ -576,6 +591,7 @@ public class MainActivity extends Activity {
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
                 {"users", "الختمة الجماعية", go(GlobalKhatmaActivity.class)},
+                {"heart", "الصلاة على محمد وآل محمد", go(SalawatActivity.class)},
                 {"info", "الاستفتاءات الشرعية", go(IstiftaActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
                 {"dua", "الأدعية", (View.OnClickListener) v -> startActivity(sec("dua", "الأدعية"))},

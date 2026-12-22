@@ -89,6 +89,9 @@ final class Naei {
             for (Naei n : l) a.put(n.toJson());
             Store.state(c).edit().putString("naei", a.toString()).apply();
         } catch (Exception ignored) { }
+        // يصل النعي لصفحة شاشة الجامع في متصفح التلفاز إن كان الربط اللاسلكي مفعّلاً
+        Context app = c.getApplicationContext();
+        new Thread(() -> TvLink.autoPublish(app)).start();
     }
 
     /** النعي المعروض على الشاشة اليوم */

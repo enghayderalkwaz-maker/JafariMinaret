@@ -46,12 +46,23 @@ final class TvLink {
             JSONArray a = new JSONArray();
             for (int k = 0; k < PrayerCalc.COUNT; k++) a.put(tm[k]);
             iq.jafari.mathana.core.Hijri.HDate h = pl.hijri().of(d);
-            days.put(d.toString(), new JSONObject().put("t", a).put("h", h.toString()).put("k", h.y + "-" + h.m));
+            days.put(d.toString(), new JSONObject().put("t", a).put("h", h.toString()).put("k", h.y + "-" + h.m).put("d", h.d));
         }
         j.put("days", days);
+        // النعي الفعّال (لشاشة متصفح التلفاز) ومشاركة الجامع في سباق الخير
+        JSONArray na = new JSONArray();
+        for (Naei n : Naei.all(c)) {
+            if (!n.onTv || n.ended() || na.length() >= 10) continue;
+            na.put(new JSONObject().put("t", cut(n.title(), 80)).put("f", n.female).put("p", cut(n.place, 80)).put("w", cut(n.when, 60)).put("s", n.start).put("n", Math.max(1, Math.min(40, n.days))));
+        }
+        if (na.length() > 0) j.put("naei", na);
+        String my = MosqueNews.myCode(c);
+        j.put("race", !my.isEmpty() && Race.enabledCached(c, my));
         j.put("upd", new JSONObject().put(".sv", "timestamp"));
         return j;
     }
+
+    private static String cut(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
 
     /** إرسال البيانات (لمسؤول الجامع فقط). @return null عند النجاح أو رسالة خطأ */
     static String publish(Context c) {
@@ -96,6 +107,16 @@ final class TvLink {
             return new JSONObject(s);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** وقت آخر إرسال من هاتف المسؤول (رقم صغير يُفحص بدل تنزيل البيانات كلها)، أو 0 */
+    static long upd(Context c, String code) {
+        try {
+            String s = Net.get(Counter.db(c) + "/tv/" + code + "/upd.json").trim();
+            return s.isEmpty() || "null".equals(s) ? 0 : (long) Double.parseDouble(s);
+        } catch (Exception e) {
+            return 0;
         }
     }
 

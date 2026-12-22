@@ -170,6 +170,8 @@ public class GlobalKhatmaActivity extends Activity {
             Result res = new Result();
             String err = edit.apply(st, next, res);
             if (err != null) { res.msg = err; res.st = st; return res; }
+            // ختمة الجامع: رقم تغيير صغير تفحصه الشاشات بدل تنزيل الجدول كله كل مرة
+            if (path.startsWith("/mk/")) next.put("v", sv());
             Resp w = http("PUT", base + path + ".json", next.toString(), st.etag == null ? "null_etag" : st.etag, false);
             if (w.code == 200) { res.st = load(c, path); return res; }
             if (w.code != 412) throw new Exception("HTTP " + w.code);
@@ -360,6 +362,7 @@ public class GlobalKhatmaActivity extends Activity {
         Context app = getApplicationContext();
         new Thread(() -> {
             State s = null; List<String[]> d = null; java.util.Map<String, Integer> rp = null; String err = null;
+            GlobalDeds.refreshIfStale(app);
             try { s = load(app); d = names(app); try { rp = reports(app); } catch (Exception ignored) { } }
             catch (Exception e) { err = "noconfig".equals(e.getMessage()) ? "الختمة الجماعية غير مهيأة بعد." : "تعذّر الاتصال. الختمة الجماعية تحتاج إنترنت."; }
             State fs = s; List<String[]> fd = d; String fe = err;
@@ -460,6 +463,22 @@ public class GlobalKhatmaActivity extends Activity {
         deadTitle.setOnLongClickListener(v -> { adminMenu(); return true; });
         dead.addView(deadTitle);
         boolean admin = Admin.loggedIn(this);
+        // أسماء الإهداء العامة (من المشرف) تُهدى إليها كل الختمات في كل الجوامع
+        List<String> gd = GlobalDeds.get(this);
+        if (!gd.isEmpty() || admin) {
+            LinearLayout gbox = Ui.vbox(this);
+            gbox.setBackgroundColor(Color.parseColor("#FBF3DC"));
+            int gp = Ui.dp(this, 10);
+            gbox.setPadding(gp, gp, gp, gp);
+            gbox.addView(Ui.text(this, "🌐 يُهدى إليهم ثواب كل الختمات في كل الجوامع:", 14, true, Ui.GOLD));
+            for (int i = 0; i < gd.size(); i++)
+                gbox.addView(Ui.text(this, MosqueTvActivity.ar(String.valueOf(i + 1)) + "- " + gd.get(i), 15, false, Ui.INK));
+            if (gd.isEmpty()) gbox.addView(Ui.text(this, "لا توجد أسماء عامة بعد.", 13, false, Ui.MUTED));
+            if (admin) gbox.addView(Ui.button(this, "🛡 تعديل أسماء الإهداء العامة", v -> editGlobalDeds()));
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            glp.setMargins(0, Ui.dp(this, 6), 0, Ui.dp(this, 8));
+            dead.addView(gbox, glp);
+        }
         if (admin) {
             LinearLayout ab = Ui.hbox(this);
             ab.addView(Ui.text(this, "🛡 أنت مسجّل كمشرف — اضغط على أي اسم لحذفه أو إبقائه. الأسماء المُبلّغ عنها تظهر أولاً.", 13, true, Ui.RED), Ui.weight(1));
@@ -563,6 +582,30 @@ public class GlobalKhatmaActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- المشرف
+    /** المشرف: أسماء تُهدى إليها كل الختمات (سطر لكل اسم) */
+    private void editGlobalDeds() {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(String.join("\n", GlobalDeds.get(this)));
+        e.setHint("سطر لكل اسم، بالترتيب\nمثال: روح المرحوم الحاج فلان");
+        e.setMinLines(5);
+        e.setGravity(Gravity.TOP | Gravity.START);
+        LinearLayout f = Ui.vbox(this);
+        int p = Ui.dp(this, 20);
+        f.setPadding(p, Ui.dp(this, 8), p, 0);
+        f.addView(Ui.text(this, "تظهر هذه الأسماء أولاً في إهداء كل الختمات: ختمات الجوامع والختمة الجماعية وشاشات الجوامع، لكل المستخدمين.", 13, false, Ui.MUTED));
+        f.addView(e);
+        new AlertDialog.Builder(this).setTitle("أسماء الإهداء العامة").setView(f)
+                .setPositiveButton("حفظ للجميع", (d, w) -> {
+                    List<String> names = GlobalDeds.parse(e.getText().toString());
+                    Context app = getApplicationContext();
+                    new Thread(() -> {
+                        String err = GlobalDeds.save(app, names);
+                        ui.post(() -> { if (isFinishing()) return; Ui.info(this, "أسماء الإهداء العامة", err == null ? "تم الحفظ، وستظهر لكل المستخدمين." : err); render(); });
+                    }).start();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
     private void adminMenu() {
         if (Admin.loggedIn(this)) {
             Ui.confirm(this, "أنت مسجّل كمشرف. تسجيل الخروج من هذا الهاتف؟", () -> { Admin.logout(this); render(); });

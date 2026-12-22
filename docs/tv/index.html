@@ -63,6 +63,40 @@
   .nr { display: flex; height: 4.6rem; align-items: center; }
   .nm { flex: 1; text-align: center; font-size: 2.6rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .6rem; }
   #khGen { text-align: center; font-size: 2rem; }
+  /* الشاشات الإضافية: النعي وسباق الخير والتكريم */
+  #ex { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .fr { flex: 1; position: relative; margin: 1.2rem 0 1.4rem; border-radius: 2.6rem; border: .3rem solid #D4AF37;
+        box-shadow: inset 0 0 0 1rem rgba(0,0,0,0), inset 0 0 0 1.2rem rgba(212,175,55,.55);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; padding: 1.6rem 4rem; }
+  .fr.black { background: radial-gradient(ellipse at 50% 35%, #1c1c1c 0%, #050505 80%); }
+  .fr.green { background: radial-gradient(ellipse at 50% 30%, #2a5a3c 0%, #0b2418 75%); }
+  .orn { position: absolute; font-size: 4rem; color: #D4AF37; }
+  .o1 { top: 1rem; right: 2rem; } .o2 { top: 1rem; left: 2rem; } .o3 { bottom: 1rem; right: 2rem; } .o4 { bottom: 1rem; left: 2rem; }
+  .x20 { font-size: 2rem; color: #cfc6b0; } .x24 { font-size: 2.4rem; color: #e8e2d2; } .x22 { font-size: 2.2rem; color: #E3BE5C; }
+  .verse { font-size: 4rem; color: #E3BE5C; font-weight: 700; margin: .6rem 0 1rem; }
+  .big { font-size: 6.2rem; font-weight: 700; color: #fff; margin: .4rem 0 1rem; text-shadow: 0 .3rem .8rem #000; line-height: 1.25; }
+  .plc { font-size: 3rem; color: #F3DC9A; font-weight: 700; }
+  .pill { display: inline-block; margin-top: 1.4rem; font-size: 2.2rem; font-weight: 700; color: #13261C; background: #E3BE5C; border-radius: 1.4rem; padding: .4rem 2.2rem; }
+  .mini { position: absolute; bottom: 2.6rem; left: 11rem; font-size: 1.8rem; color: #cfc6b0; }
+  .idx { position: absolute; bottom: 3.4rem; right: 11rem; font-size: 1.6rem; color: #9b937f; }
+  .rt { font-size: 3.2rem; font-weight: 700; color: #F3DC9A; margin-top: 1rem; } .rs { font-size: 1.7rem; opacity: .85; }
+  .rh, .rr { display: flex; align-items: center; padding: 0 2rem; }
+  .rh { font-size: 1.7rem; color: #E9C46A; margin-top: .8rem; }
+  .rr { height: 5rem; border-radius: 1.6rem; background: rgba(255,255,255,.06); border: .2rem solid rgba(233,196,106,.25); margin-top: .8rem; }
+  .rr.me { background: rgba(233,196,106,.22); border-color: #E9C46A; }
+  .rk { width: 5.6rem; font-size: 2.8rem; font-weight: 700; color: #E9C46A; text-align: center; }
+  .rn { flex: 1; font-size: 2.5rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rkh { width: 19rem; text-align: center; font-size: 2.7rem; font-weight: 700; color: #F3DC9A; }
+  .rsa { width: 24rem; text-align: center; font-size: 2.7rem; font-weight: 700; color: #fff; }
+  .rtot { display: flex; justify-content: center; margin-top: 1.2rem; }
+  .rcT { text-align: center; font-size: 2rem; font-weight: 700; color: #E9C46A; padding-bottom: .4rem; }
+  .rr2 { flex: 1; display: flex; align-items: center; min-height: 0; margin: .3rem 0; padding: 0 1.2rem 0 1rem; border-radius: 1.2rem;
+         background: rgba(255,255,255,.06); border: .2rem solid rgba(233,196,106,.2); }
+  .rr2.me { background: rgba(233,196,106,.22); border-color: #E9C46A; }
+  .rr2.empty { background: transparent; border-color: transparent; }
+  .rk2 { width: 4.6rem; text-align: center; font-size: 2rem; font-weight: 700; color: #E9C46A; }
+  .rn2 { flex: 1; font-size: 1.9rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rv2 { font-size: 2rem; font-weight: 700; color: #fff; white-space: nowrap; } .rv2.k { color: #F3DC9A; }
   /* شاشة إدخال الرمز */
   #setup { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center;
            background: linear-gradient(135deg, #145C3A, #06180F); z-index: 10; }
@@ -104,6 +138,7 @@
       <div id="khNames"></div>
       <div id="khGen" class="serif"></div>
     </div>
+    <div id="ex"></div>
     <div id="cols" class="row"></div>
   </div>
   <div id="bar"><span id="chip">إعلان</span><div id="tick"><span id="tickIn"></span></div></div>
@@ -134,7 +169,7 @@
   var GENERAL = 'وإلى جميع المؤمنين والمؤمنات، ومن لم يذكرهم ذاكر من شيعة أمير المؤمنين عليه السلام';
   var PRAYING_MS = 10 * 60000, HOLD_MS = 24 * 3600000;
 
-  var code = '', data = null, kh = null, lastAnn = '', dataAt = 0, khShown = 0, lastSlot = -1, critical = false, renderedDay = '', built = false;
+  var code = '', data = null, kh = null, gded = [], exShown = 0, lastAnn = '', dataAt = 0, khShown = 0, lastSlot = -1, critical = false, renderedDay = '', built = false;
   function $(id) { return document.getElementById(id); }
   function ar(s) { return String(s).replace(/[0-9]/g, function (d) { return String.fromCharCode(0x0660 + (+d)); }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -251,8 +286,9 @@
       st.push(s);
       if (s === 2) done++;
     }
-    var deds = [];
-    String(kh.deds || '').split('\n').forEach(function (x) { x = x.replace(/^\s+|\s+$/g, ''); if (x) deds.push(x); });
+    // أسماء الإهداء العامة من مشرف التطبيق أولاً
+    var deds = gded.slice(0);
+    String(kh.deds || '').split('\n').forEach(function (x) { x = x.replace(/^\s+|\s+$/g, ''); if (x && deds.indexOf(x) < 0) deds.push(x); });
     var month = kh.months && mk && kh.months[mk] ? kh.months[mk] : 0;
     var just = kh.last && kh.last.at && t - kh.last.at < 12 * 3600000 ? kh.last.id : -1;
     var mName = mk ? MONTHS[(+mk.split('-')[1] - 1 + 12) % 12] : '';
@@ -261,12 +297,14 @@
   }
 
   function showMain() {
+    $('ex').style.display = 'none';
     $('kh').style.display = 'none';
     $('mid').style.display = 'flex';
     $('cols').style.display = 'flex';
   }
 
   function showKhatma(k, shown) {
+    $('ex').style.display = 'none';
     $('mid').style.display = 'none';
     $('cols').style.display = 'none';
     $('kh').style.display = 'flex';
@@ -313,6 +351,86 @@
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+
+  // ---------------------------------------------------------------- النعي وسباق الخير
+  var ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
+  var DAYS = ['', 'يوماً واحداً', 'يومين', 'ثلاثة أيام', 'أربعة أيام', 'خمسة أيام', 'ستة أيام', 'سبعة أيام'];
+  function epochDay(d) { return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+  function activeNaei(now) {
+    var out = [], l = data && data.naei ? data.naei : [], e = epochDay(now);
+    for (var i = 0; i < l.length; i++) { var n = l[i]; if (n && e >= n.s && e <= n.s + Math.max(1, n.n) - 1) out.push(n); }
+    return out;
+  }
+  function openEx() {
+    $('mid').style.display = 'none'; $('cols').style.display = 'none'; $('kh').style.display = 'none';
+    var ex = $('ex'); ex.innerHTML = ''; ex.style.display = 'flex'; return ex;
+  }
+  function frame(cls) { return '<div class="fr ' + cls + '"><span class="orn o1">۞</span><span class="orn o2">۞</span><span class="orn o3">۞</span><span class="orn o4">۞</span>'; }
+  function showNaei(n, idx, total) {
+    var ex = openEx(), di = epochDay(new Date()) - n.s;
+    var h = frame('black') + '<div class="x20">بسم الله الرحمن الرحيم</div>'
+      + '<div class="verse serif">﴿إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ﴾</div>'
+      + '<div class="x24">' + (n.f ? 'انتقلت إلى رحمة الله تعالى' : 'انتقل إلى رحمة الله تعالى') + '</div>'
+      + '<div class="big serif">' + esc(n.t) + '</div>'
+      + '<div class="x24">وتُقام الفاتحة على ' + (n.f ? 'روحها' : 'روحه') + ' الطاهرة</div>';
+    var where = (n.p ? 'في ' + n.p : '') + (n.w ? (n.p ? ' · ' : '') + n.w : '');
+    if (where) h += '<div class="plc">' + esc(where) + '</div>';
+    if (n.n > 1 && di >= 0 && di < n.n) h += '<div class="pill">اليوم ' + (di < ORD.length ? ORD[di] : ar(di + 1)) + ' من ' + (n.n < DAYS.length ? DAYS[n.n] : ar(n.n) + ' أيام') + '</div>';
+    h += '<div class="x22" style="margin-top:1.2rem">رحم الله من قرأ سورة الفاتحة</div><div class="mini" id="mini"></div>';
+    if (total > 1) h += '<div class="idx">نعي ' + ar(idx + 1) + ' من ' + ar(total) + '</div>';
+    ex.innerHTML = h + '</div>';
+  }
+  function prevMk(mk) { var p = mk.split('-'), y = +p[0], m = +p[1]; return m === 1 ? (y - 1) + '-12' : y + '-' + (m - 1); }
+  function monthBoard(mk) { return board && board.months && board.months[mk] ? board.months[mk] : null; }
+  function rowObj(r) { return { code: r[0], n: r[1], c: r[2], k: r[3], s: r[4] }; }
+  function num(v) { return ar(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')); }
+  function mName(mk) { return MONTHS[(+mk.split('-')[1] - 1 + 12) % 12]; }
+  function kh3(n) { return ar(n) + (n >= 3 && n <= 10 ? ' ختمات' : ' ختمة'); }
+  function withMine(list, b, byK) {
+    var out = [], inTop = false, i;
+    for (i = 0; i < list.length && i < 10; i++) { var e = rowObj(list[i]); out.push([i + 1, e]); if (e.code === code) inTop = true; }
+    var r = b.rk ? b.rk[code] : null;
+    if (!inTop && r) out.push([byK ? r[0] : r[1], { code: code, n: data && data.name ? data.name : '', c: data && data.city ? data.city : '', k: r[2], s: r[3] }]);
+    return out;
+  }
+  function raceCol(title, rows, byK) {
+    var h = '<div class="col" style="flex:1;min-width:0"><div class="rcT">' + title + '</div>';
+    for (var i = 0; i < rows.length; i++) {
+      var rank = rows[i][0], e = rows[i][1], me = e.code === code;
+      if (rank > 10) h += '<div style="text-align:center;font-size:1.4rem;line-height:1.2">⋯</div>';
+      h += '<div class="rr2' + (me ? ' me' : '') + '"><span class="rk2">' + (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : ar(rank)) + '</span>'
+        + '<span class="rn2">' + esc(e.n) + (e.c ? ' · ' + esc(e.c) : '') + (me ? '  ← جامعنا' : '') + '</span>'
+        + '<span class="rv2' + (byK ? ' k' : '') + '">' + (byK ? kh3(e.k) : num(e.s)) + '</span></div>';
+    }
+    for (i = rows.length; i < 10; i++) h += '<div class="rr2 empty"></div>';
+    return h + '</div>';
+  }
+  function showRace(b, mk, hd) {
+    var ex = openEx(), left = hd ? 30 - hd : 0;
+    ex.innerHTML = '<div class="row" style="align-items:center"><div class="col" style="flex:1"><div class="rt serif">🏆 سباق الخير بين الجوامع — شهر ' + mName(mk) + '</div>'
+      + '<div class="rs">الجوامع المشاركة: ' + ar(b.count) + ' جامعاً · مجموع الختمات: ' + ar(b.sk) + ' · مجموع الصلوات: ' + num(Math.max(b.ss, b.salg || 0))
+      + (left > 0 ? ' · بقي على نهاية الشهر نحو ' + ar(left) + ' أيام' : '') + '</div></div><div id="mini" style="font-size:1.7rem"></div></div>'
+      + '<div class="row" style="flex:1;min-height:0;margin-top:.8rem">' + raceCol('📖 الأعلى بالختمات', withMine(b.k || [], b, true), true)
+      + '<div style="width:2.4rem"></div>' + raceCol('💚 الأعلى بالصلوات على محمد وآله', withMine(b.s || [], b, false), false) + '</div>'
+      + '<div class="serif" style="text-align:center;font-size:1.8rem;color:#E9C46A">﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾</div>';
+  }
+  function showHonor(b, pm) {
+    var ex = openEx(), l = (b.k || []).map(rowObj), top = l[0], ts = b.s && b.s.length ? rowObj(b.s[0]) : null, i;
+    var cnt = top.k > 0 ? kh3(top.k) + ' كاملة' : '';
+    if (ts && ts.code === top.code) cnt += (cnt ? ' · ' : '') + num(ts.s) + ' صلاة على محمد وآله';
+    var h = frame('green') + '<div style="font-size:6.4rem;line-height:1">🏆</div>'
+      + '<div class="x24 serif" style="color:#E9C46A">﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾</div>'
+      + '<div class="x22" style="color:#e8e2d2">تهنئة وتكريم · الجامع الأول في سباق الخير لشهر ' + mName(pm) + ' ' + ar(pm.split('-')[0]) + ' هـ</div>'
+      + '<div class="big serif" style="font-size:5.8rem">' + esc(top.n) + '</div>' + (top.c ? '<div class="x24">' + esc(top.c) + '</div>' : '')
+      + (cnt ? '<div class="pill" style="font-size:2.8rem">' + cnt + '</div>' : '')
+      + '<div class="x24" style="color:#F3DC9A;margin-top:1.4rem">بارك الله في القائمين عليه والمشاركين، وجعله في ميزان حسناتهم</div>';
+    var nx = '';
+    if (ts && ts.code !== top.code) nx = 'والأول في الصلوات على محمد وآل محمد: ' + esc(ts.n) + ' (' + num(ts.s) + ')';
+    else for (i = 1; i < Math.min(3, l.length); i++) { if (!l[i].k && !l[i].s) break; nx += (nx ? ' · ' : 'ويليه: ') + esc(l[i].n) + ' ' + kh3(l[i].k); }
+    if (nx) h += '<div style="font-size:1.8rem;color:#9fb5a5;margin-top:1rem">' + nx + '</div>';
+    ex.innerHTML = h + '</div>';
+  }
+
   // ---------------------------------------------------------------- التحديث كل ثانية
   function tick() {
     var now = new Date(), ms = now.getTime(), h24 = data && data.h24;
@@ -321,10 +439,14 @@
     if (dk !== renderedDay) { renderedDay = dk; renderDay(now); }
 
     var mins = now.getHours() * 60 + now.getMinutes();
+    var td = day(now);
+    night = !!(td && (mins > td.t[ISHA] + 60 || mins < td.t[FAJR] - 60));
     var clock = hm(mins, true);
     if (h24) { $('clock').textContent = clock; $('ampm').textContent = ''; }
     else { $('clock').textContent = hm(mins, false); $('ampm').textContent = now.getHours() < 12 ? 'ص' : 'م'; }
     $('khClock').textContent = $('clock').textContent;
+    var mi = document.getElementById('mini');
+    if (mi) mi.textContent = ($('cdLabel').textContent + ' ' + $('cdValue').textContent + '  ·  الساعة ' + $('clock').textContent + ' ' + $('ampm').textContent).replace(/\s+$/, '');
 
     // الحالة: أذان قادم أو إقامة أو صلاة قائمة
     var label = '', value = '', sub = '', hi = -1, found = false;
@@ -354,7 +476,24 @@
     if (slot !== lastSlot) {
       lastSlot = slot;
       var k2 = khData(now);
-      if (k2 && !critical && slot % 2 === 1) showKhatma(k2, khShown++);
+      // الشاشات الإضافية بالتناوب مع المواقيت: الختمة، ثم كل نعي، ثم صفحات سباق الخير، ثم التكريم
+      var ex = [], i2;
+      if (k2) ex.push(['kh']);
+      var nl = activeNaei(now);
+      for (i2 = 0; i2 < nl.length; i2++) ex.push(['naei', i2]);
+      var dd = day(now), mkNow = dd && dd.k ? dd.k : '';
+      if (data && data.race && board && mkNow) {
+        var bn = monthBoard(mkNow), bp = monthBoard(prevMk(mkNow));
+        if (bn && bn.count > 0) ex.push(['race']);
+        if (bp && bp.k && bp.k.length && dd.d && dd.d <= 3) ex.push(['honor']);
+      }
+      if (ex.length && !critical && slot % 2 === 1) {
+        var x = ex[exShown++ % ex.length];
+        if (x[0] === 'kh') showKhatma(k2, khShown++);
+        else if (x[0] === 'naei') showNaei(nl[x[1]], x[1], nl.length);
+        else if (x[0] === 'race') showRace(monthBoard(mkNow), mkNow, dd.d);
+        else showHonor(monthBoard(prevMk(mkNow)), prevMk(mkNow));
+      }
       else {
         showMain();
         if ($('ayah').getAttribute('data-set') !== '1') {
@@ -367,18 +506,56 @@
     $('msg').style.display = data ? 'none' : 'block';
   }
 
+  // ---------------------------------------------------------------- الجلب المرشَّد
+  // كل طلب لـ Firebase يُحسب عليه، فنفحص أرقام تغيير صغيرة ولا ننزّل البيانات إلا إن تغيّرت،
+  // ولوحة السباق تُقرأ من GitHub (board.json) لا من Firebase. وفي الليل تقل الطلبات إلى مرة كل نصف ساعة.
+  var lastAt = { tv: 0, mk: 0, ann: 0, gd: 0, bd: 0 }, tvUpd = -1, mkV = -1, board = null, night = false;
+  function due(key, ms) { var n = Date.now(); if (n - lastAt[key] < (night ? Math.max(ms, 30 * 60000) : ms)) return false; lastAt[key] = n; return true; }
+  function num0(j) { return typeof j === 'number' ? j : 0; }
+  function loadTv(force) {
+    get('/tv/' + code + '/upd.json', function (u) {
+      if (u === undefined) { if (!data) msg('تعذّر الاتصال بالإنترنت… ستُعاد المحاولة'); lastAt.tv = 0; return; }
+      if (!force && data && num0(u) === tvUpd && tvUpd > 0) return;
+      get('/tv/' + code + '.json', function (j) {
+        if (j === undefined) { lastAt.tv = 0; return; }
+        if (j === null) { msg('لم يُرسل مسؤول الجامع ' + ar(code) + ' بيانات الشاشة بعد.\nمن التطبيق: شاشة الجامع ← الإعدادات ← الربط اللاسلكي ← إرسال'); return; }
+        data = j; dataAt = Date.now(); tvUpd = num0(j.upd) || num0(u);
+        if (data.race) { lastAt.bd = 0; loadBoard(); }
+      });
+    });
+  }
+  function loadMk() {
+    get('/mk/' + code + '/v.json', function (v) {
+      if (v === undefined) { lastAt.mk = 0; return; }
+      if (kh && num0(v) === mkV && mkV > 0) return;
+      get('/mk/' + code + '.json', function (j) { if (j !== undefined) { kh = j; mkV = num0(v); } });
+    });
+  }
   function load() {
     if (!code) return;
-    get('/tv/' + code + '.json', function (j) {
-      if (j === undefined) { if (!data) msg('تعذّر الاتصال بالإنترنت… ستُعاد المحاولة'); return; }
-      if (j === null) { msg('لم يُرسل مسؤول الجامع ' + ar(code) + ' بيانات الشاشة بعد.\nمن التطبيق: شاشة الجامع ← الإعدادات ← الربط اللاسلكي ← إرسال'); return; }
-      data = j; dataAt = Date.now();
+    if (!data) { lastAt.tv = Date.now(); loadTv(true); } else if (due('tv', 10 * 60000)) loadTv(false);
+    if (!kh) { lastAt.mk = Date.now(); loadMk(); } else if (due('mk', 3 * 60000)) loadMk();
+    if (due('gd', 60 * 60000)) get('/gded.json', function (j) {
+      if (j === undefined) { lastAt.gd = 0; return; }
+      gded = [];
+      String(j || '').split('\n').forEach(function (x) { x = x.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''); if (x) gded.push(x); });
     });
-    get('/mk/' + code + '.json', function (j) { if (j !== undefined) kh = j; });
-    get('/ann/' + code + '.json?orderBy=%22t%22&limitToLast=1', function (j) {
+    if (due('ann', 10 * 60000)) get('/ann/' + code + '.json?orderBy=%22t%22&limitToLast=1', function (j) {
       if (!j) return;
       for (var key in j) if (j.hasOwnProperty(key) && j[key] && Date.now() - (j[key].t || 0) < 3 * 24 * 3600000) { lastAnn = j[key].txt || ''; renderedDay = ''; }
     });
+    loadBoard();
+    if (data && !data.race) board = null;
+  }
+  // لوحة السباق من GitHub (مجانية) كل ربع ساعة
+  function loadBoard() {
+    if (!(data && data.race && due('bd', 15 * 60000))) return;
+    var x = new XMLHttpRequest();
+    x.open('GET', '../board.json?t=' + Math.floor(Date.now() / 300000), true);
+    x.timeout = 20000;
+    x.onload = function () { try { if (x.status === 200) board = JSON.parse(x.responseText); } catch (e) { } };
+    x.onerror = x.ontimeout = function () { lastAt.bd = 0; };
+    x.send();
   }
   function msg(s) { var m = $('msg'); m.style.whiteSpace = 'pre-line'; m.textContent = s; }
 
@@ -387,7 +564,8 @@
   function start(c) {
     code = c; store('mosque', c);
     $('setup').style.display = 'none';
-    data = null; kh = null; lastAnn = ''; renderedDay = '';
+    data = null; kh = null; lastAnn = ''; renderedDay = ''; board = null; tvUpd = -1; mkV = -1;
+    lastAt = { tv: 0, mk: 0, ann: 0, gd: 0, bd: 0 };
     msg('جارٍ التحميل…');
     load();
   }
