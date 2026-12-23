@@ -213,6 +213,27 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putInt("tab", tab); }
 
     @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
+
+    /**
+     * لنسخة التجربة (debug) فقط — لا تعمل في نسخة المتجر: تفتح صفحة معيّنة بأمر من أداة تصوير الواجهات
+     * (tools/screens.py)، لأن أداة قراءة الأزرار تتعثر مع العدّاد الذي يتحدّث كل ثانية في الرئيسية.
+     */
+    private void debugShot() {
+        if (!BuildConfig.DEBUG) return;
+        Intent i = getIntent();
+        if (i == null || !i.hasExtra("shotTab")) return;
+        String role = i.getStringExtra("shotRole");
+        if (role != null) Role.set(this, "m".equals(role));
+        tab = i.getIntExtra("shotTab", 0);
+        String dlg = i.getStringExtra("shotDlg");
+        i.removeExtra("shotTab"); i.removeExtra("shotRole"); i.removeExtra("shotDlg");
+        render();
+        if ("dua".equals(dlg)) duaMenu();
+        else if ("role".equals(dlg)) Role.ask(this, true, this::render);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         Scheduler.scheduleNext(this);
@@ -229,6 +250,7 @@ public class MainActivity extends Activity {
         PrayerWidget.updateAll(this);
         if (pendingTab >= 0) { tab = pendingTab; pendingTab = -1; }
         render();
+        debugShot();
         autoLocate();
         if (Store.state(this).getBoolean("setupDone", false) && DefaultAdhan.missing(cfg())) DefaultAdhan.ensure(this, this::render);
         new Thread(() -> QuranRadioActivity.prefetch(getApplicationContext())).start();

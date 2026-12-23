@@ -123,113 +123,138 @@ def step(fn):
         say('  ✗ خطأ:', e)
 
 
+def open_tab(tab, role=None, dlg=None, wait_s=4):
+    """يفتح صفحة من صفحات الرئيسية مباشرة (نسخة التجربة فقط) بلا حاجة لقراءة الأزرار"""
+    cmd = 'am start -n %s/.MainActivity --ei shotTab %d' % (PKG, tab)
+    if role:
+        cmd += ' --es shotRole ' + role
+    if dlg:
+        cmd += ' --es shotDlg ' + dlg
+    sh(cmd)
+    time.sleep(wait_s)
+
+
+def open_act(name, extra=''):
+    sh('am start -n %s/.%s %s' % (PKG, name, extra))
+    time.sleep(4)
+
+
+def shot_safe(name, title):
+    """تصوير مع التأكد أن الصورة ليست فارغة (إعادة المحاولة إن انقطع الاتصال بالمحاكي)"""
+    for _ in range(3):
+        before = len(shots)
+        shot(name, title)
+        p = shots[-1][0]
+        if os.path.getsize(p) > 1000:
+            return
+        shots.pop()
+        say('  ↻ صورة فارغة، إعادة المحاولة')
+        adb('wait-for-device')
+        time.sleep(3)
+
+
 def main():
     adb('wait-for-device')
     sh('pm grant %s android.permission.POST_NOTIFICATIONS' % PKG)
-    sh('settings put system time_12_24 12')
     sh('am start -n %s/.MainActivity' % PKG)
-    time.sleep(8)
+    time.sleep(9)
 
-    # ١) أول فتح: سؤال طريقة الاستخدام
+    # ١) أول فتح: النافذتان (هنا فقط تُقرأ الأزرار، والرئيسية خلف النافذة)
     def first():
         wait('كيف ستستخدم التطبيق')
-        shot('role', 'أول فتح: كيف ستستخدم التطبيق؟')
+        shot_safe('role', 'أول فتح: كيف ستستخدم التطبيق؟')
         tap('مصلٍّ')
         if wait('أهلاً بك', timeout=8):
-            shot('setup', 'بعد الاختيار: إعداد الموقع والمواقيت')
+            shot_safe('setup', 'بعد الاختيار: إعداد الموقع والمواقيت')
             tap('لاحقاً')
     step(first)
 
+    W = 'w'
+    M = 'm'
     # ٢) الرئيسية «يومي» للمصلّي
     def home():
-        wait('الأذان على هاتفي')
-        shot('home', 'الرئيسية «يومي» (مصلٍّ)')
-        scroll(); shot('home-2', 'الرئيسية — تكملة الصفحة')
-        scroll(); shot('home-3', 'الرئيسية — الأقسام الستة')
+        open_tab(0, W)
+        shot_safe('home', 'الرئيسية «يومي» (مصلٍّ): الصور والشمس والمواقيت')
+        scroll(); shot_safe('home-2', 'الرئيسية — اليوم وسطر «الأذان على هاتفي»')
+        scroll(); shot_safe('home-3', 'الرئيسية — الأقسام الستة')
+        open_tab(0, W, 'dua')
+        shot_safe('dua-menu', 'زر «الأدعية والزيارات»')
+        back()
     step(home)
-
-    def dua():
-        top(); scroll(); scroll()
-        if tap('الأدعية والزيارات'):
-            shot('dua-menu', 'زر «الأدعية والزيارات»')
-            back()
-    step(dua)
-
-    def adhan():
-        top()
-        if tap('الأذان على هاتفي', exact=False):
-            shot('adhan', 'سطر «الأذان على هاتفي»')
-            back()
-            nav('يومي')
-    step(adhan)
 
     # ٣) جامعي للمصلّي
     def jw():
-        nav('جامعي')
-        shot('jami-w', '«جامعي» للمصلّي')
-        scroll(); shot('jami-w-2', '«جامعي» للمصلّي — تكملة')
+        open_tab(1, W)
+        shot_safe('jami-w', '«جامعي» للمصلّي')
+        scroll(); shot_safe('jami-w-2', '«جامعي» للمصلّي — تكملة')
     step(jw)
 
     # ٤) المزيد
     def more():
-        nav('المزيد')
-        shot('more', '«المزيد»')
-        scroll(); shot('more-2', '«المزيد» — تكملة')
-        scroll(); shot('more-3', '«المزيد» — تكملة')
-        scroll(); shot('more-4', '«المزيد» — آخر الصفحة')
+        open_tab(2, W)
+        shot_safe('more', '«المزيد» — الأذان والبرنامج والقرآن')
+        scroll(); shot_safe('more-2', '«المزيد» — الأدعية والذكر')
+        scroll(); shot_safe('more-3', '«المزيد» — المواقيت والعبادات')
+        scroll(); shot_safe('more-4', '«المزيد» — آخر الصفحة')
     step(more)
 
     def program():
-        top()
-        if tap('برنامج التشغيل'):
-            shot('program', '«الأذان والبرنامج» على الهاتف')
-            back()
+        open_tab(6, W)
+        shot_safe('program', '«الأذان والبرنامج» على هاتفي')
+        scroll(); shot_safe('program-2', '«الأذان والبرنامج» — البرامج')
     step(program)
+
+    def sounds():
+        open_tab(5, W)
+        shot_safe('sounds', '«الأصوات والمؤذنون»')
+    step(sounds)
 
     # ٥) الضبط وتغيير طريقة الاستخدام
     def settings():
-        nav('الضبط')
-        shot('settings', '«الضبط» — طريقة الاستخدام في أعلاها')
-        if tap('أستخدم التطبيق بصفتي', exact=False):
-            shot('role-change', 'تغيير طريقة الاستخدام')
-            tap('مسؤول جامع')
+        open_tab(3, W)
+        shot_safe('settings', '«الضبط» — طريقة الاستخدام في أعلاها')
+        open_tab(3, W, 'role')
+        shot_safe('role-change', 'تغيير طريقة الاستخدام')
+        back()
     step(settings)
 
     # ٦) جامعي للمسؤول
     def jm():
-        nav('جامعي')
-        shot('jami-m', '«جامعي» لمسؤول الجامع (قبل تسجيل الجامع)')
-        scroll(); shot('jami-m-2', '«جامعي» للمسؤول — ماذا تريد أن تفعل؟')
-        scroll(); shot('jami-m-3', '«جامعي» للمسؤول — تكملة')
+        open_tab(1, M)
+        shot_safe('jami-m', '«جامعي» لمسؤول الجامع (قبل تسجيل الجامع)')
+        scroll(); shot_safe('jami-m-2', '«جامعي» للمسؤول — ماذا تريد أن تفعل؟')
+        scroll(); shot_safe('jami-m-3', '«جامعي» للمسؤول — تكملة')
     step(jm)
 
     def wizard():
-        top(); scroll()
-        if tap('عرض الشاشة'):
-            shot('wizard-1', 'عرض الشاشة على التلفاز — الخطوة ١')
-            if tap('تلفاز ذكي'):
-                shot('wizard-2', 'الخطوة ٢ (قبل تسجيل الجامع)')
-            back()
+        open_act('TvWizardActivity')
+        shot_safe('wizard-1', 'عرض الشاشة على التلفاز — الخطوة ١')
+        if tap('تلفاز ذكي', timeout=10):
+            shot_safe('wizard-2', 'الخطوة ٢ (قبل تسجيل الجامع)')
+        back(); back()
+        open_act('TvWizardActivity', '--ez here true')
+        shot_safe('here', 'عرض شاشة الجامع على هذا الجهاز (برقم الجامع)')
+        back()
     step(wizard)
 
     def cards():
-        nav('جامعي'); top(); scroll()
-        if tap('بطاقة دعوة'):
-            shot('cards', 'بطاقات الدعوة والنعي')
-            back()
+        open_act('PosterListActivity')
+        shot_safe('cards', 'بطاقات الدعوة والنعي')
+        back()
     step(cards)
 
-    def here():
-        nav('جامعي'); scroll(); scroll()
-        if tap('عرض شاشة الجامع على هذا الجهاز', exact=False):
-            shot('here', 'عرض شاشة الجامع على هذا الجهاز')
-            back()
-    step(here)
-
     def mhome():
-        nav('يومي'); top()
-        shot('home-m', 'الرئيسية «يومي» (مسؤول جامع)')
+        open_tab(0, M)
+        shot_safe('home-m', 'الرئيسية «يومي» (مسؤول جامع)')
+        scroll(); scroll(); shot_safe('home-m-2', 'الرئيسية للمسؤول — الأقسام')
     step(mhome)
+
+    def tvscreen():
+        open_act('MosqueTvActivity')
+        time.sleep(4)
+        shot_safe('tv', 'شاشة الجامع على هذا الجهاز')
+        back()
+    step(tvscreen)
 
     # ملف PDF واحد بالترتيب
     try:
@@ -241,6 +266,7 @@ def main():
                 font = ImageFont.truetype(f, 46)
                 break
         pages = []
+        shots[:] = [x for x in shots if os.path.getsize(x[0]) > 1000]
         for i, (p, t) in enumerate(shots):
             im = Image.open(p).convert('RGB')
             w, h = im.size
