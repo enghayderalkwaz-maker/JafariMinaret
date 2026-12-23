@@ -91,7 +91,16 @@ public class PosterActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putInt("pg", pendingGuest); }
 
-    @Override protected void onPause() { super.onPause(); if (po != null) Poster.save(this, po); }
+    @Override protected void onPause() {
+        super.onPause();
+        if (po == null) return;
+        Poster.save(this, po);
+        // تعديل بطاقة معروضة يصل للشاشة اللاسلكية
+        if (po.tv && Store.state(this).getLong("tvPubAt", 0) != 0) {
+            android.content.Context app = getApplicationContext();
+            new Thread(() -> TvLink.autoPublish(app)).start();
+        }
+    }
 
     /** تحديث المعاينة والحفظ بلا إعادة بناء الصفحة */
     private void changed() { preview.invalidate(); Poster.save(this, po); }
@@ -108,6 +117,8 @@ public class PosterActivity extends Activity {
         act.addView(Ui.button(this, "⧉ نسخة", v -> duplicate()), Ui.weight(0.8f));
         act.addView(Ui.button(this, "🗑 حذف", v -> Ui.confirm(this, "حذف هذا التصميم؟", () -> { Poster.delete(this, po); po = null; finish(); })), Ui.weight(0.8f));
         box.addView(act);
+        String tvLbl = po.tv ? "📺 معروضة على شاشة الجامع ✓ — اضغط للتعديل أو الإيقاف" : "📺 عرض على شاشة الجامع (شاشة كاملة ضمن التناوب)";
+        box.addView(po.tv ? Ui.primary(this, tvLbl, v -> tvDialog()) : Ui.button(this, tvLbl, v -> tvDialog()));
         box.addView(Ui.text(this, "يُحفظ التصميم تلقائياً. المشاركة تتيح الإرسال بالواتساب أو الحفظ في الصور.", 12, false, Ui.MUTED));
 
         // ---------------- القالب
@@ -370,6 +381,7 @@ public class PosterActivity extends Activity {
         try {
             Poster c = Poster.fromJson(po.toJson());
             c.id = iq.jafari.mathana.core.Models.newId();
+            c.tv = false;   // النسخة لا تظهر على الشاشة حتى تختار ذلك
             // الصور تُنسخ حتى لا يحذفها حذف الأصل
             c.mainPhoto = copyFile(c.mainPhoto);
             for (Poster.Guest g : c.guests) g.photo = copyFile(g.photo);
@@ -392,6 +404,47 @@ public class PosterActivity extends Activity {
             while ((n = in.read(b)) > 0) o.write(b, 0, n);
             return out.getAbsolutePath();
         } catch (Exception e) { return ""; }
+    }
+
+    // ---------------------------------------------------------------- العرض على شاشة الجامع
+    /** عرض البطاقة (دعوة المجلس أو النعي) على شاشة الجامع بشاشة كاملة لعدد من الأيام */
+    private void tvDialog() {
+        if (po.tv) {
+            String when = "من " + Ui.gdate(java.time.LocalDate.ofEpochDay(po.tvStart)) + " لمدة " + (po.tvDays == 1 ? "يوم واحد" : po.tvDays == 2 ? "يومين" : MosqueTvActivity.ar(String.valueOf(po.tvDays)) + " أيام");
+            new android.app.AlertDialog.Builder(this).setTitle("📺 معروضة على شاشة الجامع").setMessage(MosqueTvActivity.ar(when))
+                    .setPositiveButton("تغيير الموعد", (d, w) -> pickTvDate())
+                    .setNegativeButton("إيقاف العرض", (d, w) -> { po.tv = false; tvSaved("أُوقف عرض البطاقة على الشاشة."); })
+                    .setNeutralButton("رجوع", null).show();
+        } else pickTvDate();
+    }
+
+    private void pickTvDate() {
+        java.time.LocalDate d0 = po.tv ? java.time.LocalDate.ofEpochDay(po.tvStart) : java.time.LocalDate.now();
+        android.app.DatePickerDialog dp = new android.app.DatePickerDialog(this, (v, y, m, dd) -> {
+            long start = java.time.LocalDate.of(y, m + 1, dd).toEpochDay();
+            String[] items = new String[10];
+            items[0] = "يوم واحد";
+            items[1] = "يومان";
+            for (int i = 2; i < items.length; i++) items[i] = MosqueTvActivity.ar(String.valueOf(i + 1)) + " أيام";
+            new android.app.AlertDialog.Builder(this).setTitle("كم يوماً تبقى على الشاشة؟")
+                    .setItems(items, (d, w) -> {
+                        po.tv = true; po.tvStart = start; po.tvDays = w + 1;
+                        tvSaved("ستظهر البطاقة على شاشة الجامع بصفحة كاملة ضمن التناوب، بأسطرها وأسماء القرّاء والرواديد.\n"
+                                + "لا تُرسل الصور إلى الشاشة توفيراً للإنترنت، وتبقى في الصورة التي تشاركها.");
+                    }).setNegativeButton("رجوع", null).show();
+        }, d0.getYear(), d0.getMonthValue() - 1, d0.getDayOfMonth());
+        dp.setTitle("من أي يوم تظهر على الشاشة؟");
+        dp.show();
+    }
+
+    private void tvSaved(String msg) {
+        Poster.save(this, po);
+        render();
+        android.content.Context app = getApplicationContext();
+        boolean linked = Store.state(this).getLong("tvPubAt", 0) != 0;
+        if (linked) new Thread(() -> TvLink.autoPublish(app)).start();
+        else msg += "\n\nللشاشة اللاسلكية: اعرض الشاشة أول مرة من «جامعي» ← «عرض الشاشة».";
+        Ui.info(this, "شاشة الجامع", msg);
     }
 
     private void share() {

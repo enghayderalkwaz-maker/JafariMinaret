@@ -18,6 +18,13 @@ public final class Scheduler {
 
     public static void scheduleNext(Context c) {
         try { Notify.scheduleAll(c); } catch (Exception ignored) { }
+        // تعديل البرنامج اليومي يصل لشاشة الجامع (إن كان المسؤول قد ربطها) — في الخلفية ولا يُرسل إلا عند التغيير
+        try {
+            if (Store.state(c).getLong("tvPubAt", 0) != 0) {
+                Context app = c.getApplicationContext();
+                new Thread(() -> TvLink.autoPublish(app)).start();
+            }
+        } catch (Exception ignored) { }
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);

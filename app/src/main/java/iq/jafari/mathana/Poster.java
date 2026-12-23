@@ -54,6 +54,49 @@ final class Poster {
     List<Line> lines = new ArrayList<>();
     List<Guest> guests = new ArrayList<>();
     long updated = System.currentTimeMillis();
+    /** العرض على شاشة الجامع: من يوم tvStart (رقم اليوم) ولمدة tvDays يوماً */
+    boolean tv = false;
+    long tvStart = java.time.LocalDate.now().toEpochDay();
+    int tvDays = 1;
+
+    long tvUntil() { return tvStart + Math.max(1, tvDays) - 1; }
+    boolean tvActiveOn(java.time.LocalDate d) { long e = d.toEpochDay(); return tv && e >= tvStart && e <= tvUntil(); }
+
+    /** البطاقات المعروضة على الشاشة في اليوم d */
+    static List<Poster> forTv(Context c, java.time.LocalDate d) {
+        List<Poster> r = new ArrayList<>();
+        for (Poster p : all(c)) if (p.tvActiveOn(d)) r.add(p);
+        return r;
+    }
+
+    /** البطاقات التي لم ينته عرضها بعد (تُرسل للشاشة اللاسلكية) */
+    static List<Poster> forTvUpcoming(Context c) {
+        long today = java.time.LocalDate.now().toEpochDay();
+        List<Poster> r = new ArrayList<>();
+        for (Poster p : all(c)) if (p.tv && p.tvUntil() >= today && r.size() < 6) r.add(p);
+        return r;
+    }
+
+    private static String cut(String s, int n) { s = s == null ? "" : s.trim(); return s.length() <= n ? s : s.substring(0, n); }
+
+    /** نص البطاقة للشاشة: الأسطر (بحجمها وتمييزها) والضيوف بلا صور، لتوفير الإنترنت */
+    JSONObject tvJson() throws Exception {
+        JSONObject j = new JSONObject();
+        j.put("k", kind).put("s", tvStart).put("n", Math.max(1, Math.min(40, tvDays)));
+        JSONArray l = new JSONArray();
+        for (Line x : lines) {
+            if (x.text == null || x.text.trim().isEmpty() || l.length() >= 12) continue;
+            l.put(new JSONObject().put("t", cut(x.text, 120)).put("z", Math.max(16, Math.min(200, x.size))).put("a", x.accent));
+        }
+        j.put("l", l);
+        JSONArray g = new JSONArray();
+        for (Guest x : guests) {
+            if ((x.name == null || x.name.trim().isEmpty()) || g.length() >= 4) continue;
+            g.put(new JSONObject().put("r", cut(x.role, 40)).put("n", cut(x.name, 60)));
+        }
+        if (g.length() > 0) j.put("g", g);
+        return j;
+    }
 
     static final String[] RATIOS = {"منشور ٤:٥", "حالة واتساب ٩:١٦", "مربّع ١:١"};
     static int width() { return 1080; }
@@ -576,6 +619,7 @@ final class Poster {
         JSONArray g = new JSONArray();
         for (Guest x : guests) { JSONObject o = new JSONObject(); o.put("p", x.photo); o.put("r", x.role); o.put("n", x.name); g.put(o); }
         j.put("guests", g);
+        j.put("tv", tv); j.put("ts", tvStart); j.put("td", tvDays);
         return j;
     }
 
@@ -583,6 +627,7 @@ final class Poster {
         Poster p = new Poster();
         p.id = j.optString("id", p.id); p.kind = j.optInt("kind"); p.tpl = j.optInt("tpl"); p.ratio = j.optInt("ratio");
         p.mainPhoto = j.optString("main"); p.updated = j.optLong("u", p.updated);
+        p.tv = j.optBoolean("tv"); p.tvStart = j.optLong("ts", p.tvStart); p.tvDays = j.optInt("td", 1);
         JSONArray a = j.optJSONArray("lines");
         if (a != null) for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);

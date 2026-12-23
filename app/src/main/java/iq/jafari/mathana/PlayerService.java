@@ -143,6 +143,13 @@ public class PlayerService extends Service {
             else updateNotif("المئذنة الجعفرية", "بانتظار الموعد…");
             return;
         }
+        if (cur.kind != TEST_KIND && TvProgram.screenPlays(this, cur)) {
+            // اختار المسؤول «الصوت من الشاشة»: شاشة الجامع تشغّل هذا البرنامج والهاتف يسكت حتى لا يتكرر الصوت
+            updateNotif("المئذنة الجعفرية", "«" + cur.title + "» يُشغَّل من شاشة الجامع");
+            cur = null;
+            playNext();
+            return;
+        }
         Config c = Store.get(this);
         long now = System.currentTimeMillis();
         long stop = cur.stopAt;

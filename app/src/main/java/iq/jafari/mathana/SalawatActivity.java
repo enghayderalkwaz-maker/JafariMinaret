@@ -112,7 +112,7 @@ public class SalawatActivity extends BaseScreen {
         String my = MosqueNews.myCode(this);
         if (!my.isEmpty() && !codes.contains(my)) codes.add(0, my);
         if (codes.isEmpty()) {
-            Ui.info(this, "اختيار الجامع", "تابع جامعك أولاً من «إعلانات الجوامع» برمزه، ثم ارجع هنا.");
+            Ui.info(this, "اختيار الجامع", "تابع جامعك أولاً من «جامعي» ← «إدخال رقم الجامع»، ثم ارجع هنا.");
             return;
         }
         String[] items = new String[codes.size() + 1];

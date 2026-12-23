@@ -121,6 +121,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".TvWizardActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MosqueNewsActivity"
             android:exported="false" />
 

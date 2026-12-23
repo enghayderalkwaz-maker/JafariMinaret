@@ -174,7 +174,7 @@ final class Race {
     /** تفعيل المشاركة أو إخفاؤها. @return null عند النجاح أو رسالة خطأ */
     static String setEnabled(Context c, boolean on) {
         String code = MosqueNews.myCode(c);
-        if (code.isEmpty()) return "سجّل جامعك أولاً من «إعلانات الجامع».";
+        if (code.isEmpty()) return "سجّل جامعك أولاً من «جامعي» ← «إعلان للمصلّين».";
         try {
             String db = Counter.db(c), auth = "?auth=" + MosqueNews.token(c);
             MosqueNews.Resp r = MosqueNews.http("PUT", db + "/mosques/" + code + "/race.json" + auth, on ? "true" : "false");

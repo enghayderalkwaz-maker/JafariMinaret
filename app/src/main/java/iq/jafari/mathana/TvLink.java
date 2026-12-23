@@ -58,6 +58,17 @@ final class TvLink {
         if (na.length() > 0) j.put("naei", na);
         String my = MosqueNews.myCode(c);
         j.put("race", !my.isEmpty() && Race.enabledCached(c, my));
+        // بطاقات المصمّم (دعوة مجلس بالقارئ والرادود، أو بطاقة نعي) المختارة للعرض على الشاشة
+        JSONArray cards = new JSONArray();
+        for (Poster p : Poster.forTvUpcoming(c)) { try { cards.put(p.tvJson()); } catch (Exception ignored) { } }
+        if (cards.length() > 0) j.put("cards", cards);
+        // البرنامج اليومي (الأذان والأدعية والقرآن) لعرضه وتشغيله على الشاشة
+        int pm = TvProgram.mode(c);
+        j.put("pm", pm);
+        if (pm != TvProgram.OFF) {
+            JSONArray pg = TvProgram.build(c, android.os.Looper.myLooper() != android.os.Looper.getMainLooper());
+            if (pg.length() > 0) j.put("prog", pg);
+        }
         j.put("upd", new JSONObject().put(".sv", "timestamp"));
         return j;
     }
@@ -67,11 +78,17 @@ final class TvLink {
     /** إرسال البيانات (لمسؤول الجامع فقط). @return null عند النجاح أو رسالة خطأ */
     static String publish(Context c) {
         String code = MosqueNews.myCode(c);
-        if (code.isEmpty()) return "سجّل جامعك أولاً من «إعلانات الجامع» حتى يكون له رمز.";
+        if (code.isEmpty()) return "سجّل جامعك أولاً من «جامعي» ← «إعلان للمصلّين» حتى يكون له رقم.";
         try {
             JSONObject j = build(c);
             String sig = j.toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
-            MosqueNews.Resp r = MosqueNews.http("PUT", Counter.db(c) + "/tv/" + code + ".json?auth=" + MosqueNews.token(c), j.toString());
+            String url = Counter.db(c) + "/tv/" + code + ".json?auth=" + MosqueNews.token(c);
+            MosqueNews.Resp r = MosqueNews.http("PUT", url, j.toString());
+            if ((r.code == 401 || r.code == 403) && (j.has("prog") || j.has("pm") || j.has("cards"))) {
+                // قواعد القاعدة القديمة لا تعرف البرنامج اليومي والبطاقات: نرسل الباقي حتى لا تتوقف الشاشة
+                j.remove("prog"); j.remove("pm"); j.remove("cards");
+                r = MosqueNews.http("PUT", url, j.toString());
+            }
             if (r.code != 200) return r.code == 401 || r.code == 403
                     ? "رفضت القاعدة الإرسال. تأكد أن قواعد Firebase محدّثة (مسار tv) وأنك مسؤول هذا الجامع."
                     : "خطأ " + r.code;
@@ -82,16 +99,20 @@ final class TvLink {
         }
     }
 
-    /** إرسال تلقائي في الخلفية: إن تغيّرت الإعدادات أو مضى يومان (لتبقى المواقيت ممتدة أمام الشاشة) */
+    /** إرسال تلقائي في الخلفية: إن تغيّرت الإعدادات أو البرنامج أو مضى يوم (لتبقى المواقيت ممتدة أمام الشاشة) */
+    private static final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
+
     static void autoPublish(Context c) {
         if (MosqueNews.myCode(c).isEmpty()) return;
+        if (!busy.compareAndSet(false, true)) return;
         try {
             long at = Store.state(c).getLong("tvPubAt", 0);
             if (at == 0) return; // لم يُفعّل المسؤول الربط بعد
             String sig = build(c).toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
             boolean changed = !(sig.hashCode() + "").equals(Store.state(c).getString("tvPubSig", ""));
-            if (changed || System.currentTimeMillis() - at > 2 * 24 * 3600_000L) publish(c);
-        } catch (Exception ignored) { }
+            if (changed || System.currentTimeMillis() - at > 24 * 3600_000L) publish(c);
+        } catch (Exception ignored) {
+        } finally { busy.set(false); }
     }
 
     // ---------------------------------------------------------------- جهة الشاشة (أندرويد TV)

@@ -24,7 +24,7 @@ public class MosqueNewsActivity extends BaseScreen {
         LinearLayout top = Ui.card(this);
         top.addView(Ui.text(this, "تابع جامعك ليصلك كل إعلان منه (فاتحة، مجلس، تغيير موعد…) كإشعار على هاتفك.", 14, false, Ui.INK));
         LinearLayout row = Ui.hbox(this);
-        row.addView(Ui.primary(this, "متابعة جامع بالرمز", v -> askFollow()), Ui.weight(1));
+        row.addView(Ui.primary(this, "متابعة جامع برقمه", v -> askFollow()), Ui.weight(1));
         row.addView(Ui.button(this, "تحديث", v -> load()), Ui.weight(1));
         top.addView(row);
         top.addView(Ui.toggle(this, "إشعار عند وصول إعلان جديد", Notify.on(this, "n_mnews"), on -> {
@@ -42,16 +42,16 @@ public class MosqueNewsActivity extends BaseScreen {
 
     // ---------------------------------------------------------------- المتابَعة
     private void askFollow() {
-        Ui.input(this, "رمز الجامع (٦ أرقام، تجده عند مسؤول الجامع)", "", true, s -> {
+        Ui.input(this, "رقم الجامع (٦ أرقام، تجده عند مسؤول الجامع)", "", true, s -> {
             String code = s.replaceAll("[^0-9٠-٩]", "");
             StringBuilder b = new StringBuilder();
             for (char ch : code.toCharArray()) b.append(ch >= '٠' && ch <= '٩' ? (char) ('0' + (ch - '٠')) : ch);
             String cd = b.toString();
-            if (cd.length() != 6) { Ui.info(this, "متابعة جامع", "الرمز ٦ أرقام."); return; }
+            if (cd.length() != 6) { Ui.info(this, "متابعة جامع", "رقم الجامع ٦ خانات."); return; }
             Context app = getApplicationContext();
             new Thread(() -> {
                 String err = null; MosqueNews.Mosque m = null;
-                try { m = MosqueNews.mosque(app, cd); if (m == null) err = "لا يوجد جامع بهذا الرمز."; }
+                try { m = MosqueNews.mosque(app, cd); if (m == null) err = "لا يوجد جامع بهذا الرقم."; }
                 catch (Exception e) { err = "تعذّر الاتصال. تحقق من الإنترنت."; }
                 String fe = err; MosqueNews.Mosque fm = m;
                 runOnUiThread(() -> {
@@ -101,7 +101,7 @@ public class MosqueNewsActivity extends BaseScreen {
             TextView h = Ui.text(this, "🕌 " + name, 16, true, Ui.GREEN);
             h.setOnLongClickListener(v -> { Ui.confirm(this, "إلغاء متابعة " + name + "؟", () -> { MosqueNews.unfollow(this, code); load(); }); return true; });
             c.addView(h);
-            c.addView(Ui.text(this, "الرمز " + MosqueTvActivity.ar(code) + " · اضغط مطوّلاً على اسم الجامع لإلغاء المتابعة", 11, false, Ui.MUTED));
+            c.addView(Ui.text(this, "رقم الجامع " + MosqueTvActivity.ar(code) + " · اضغط مطوّلاً على اسم الجامع لإلغاء المتابعة", 11, false, Ui.MUTED));
             if (l == null) { /* فشل */ }
             else if (l.isEmpty()) c.addView(Ui.text(this, "لا توجد إعلانات.", 14, false, Ui.MUTED));
             else for (MosqueNews.Ann a : l) c.addView(annView(a, code.equals(MosqueNews.myCode(this))));
@@ -203,17 +203,17 @@ public class MosqueNewsActivity extends BaseScreen {
         mine.addView(Ui.text(this, "لمسؤول الجامع", 16, true, Ui.GREEN));
         String code = MosqueNews.myCode(this);
         if (code.isEmpty()) {
-            mine.addView(Ui.text(this, "سجّل جامعك لتحصل على رمز تعطيه للمصلين، ثم انشر إعلاناتك فتصلهم إشعاراً.", 14, false, Ui.INK));
+            mine.addView(Ui.text(this, "سجّل جامعك لتحصل على رقم تعطيه للمصلين، ثم انشر إعلاناتك فتصلهم إشعاراً.", 14, false, Ui.INK));
             mine.addView(Ui.primary(this, "تسجيل جامعي", v -> askRegister()));
             mine.addView(Ui.button(this, "عندي جامع مسجّل: نقله إلى هذا الهاتف", v -> askRecover()));
             return;
         }
         String name = MosqueNews.cachedName(this, code);
-        mine.addView(Ui.text(this, name + " — الرمز: " + MosqueTvActivity.ar(code), 16, true, Ui.INK));
+        mine.addView(Ui.text(this, name + " — الرقم: " + MosqueTvActivity.ar(code), 16, true, Ui.INK));
         LinearLayout r = Ui.hbox(this);
         r.addView(Ui.primary(this, "نشر إعلان", v -> askPublish()), Ui.weight(1));
-        r.addView(Ui.button(this, "مشاركة الرمز", v -> MosqueReport.sendWhatsApp(this,
-                "📢 تابعوا إعلانات " + name + " على تطبيق «المئذنة الجعفرية»:\nإعلانات الجوامع ← متابعة جامع بالرمز ← " + code
+        r.addView(Ui.button(this, "مشاركة الرقم", v -> MosqueReport.sendWhatsApp(this,
+                "📢 تابعوا إعلانات " + name + " على تطبيق «المئذنة الجعفرية»:\nإعلانات الجوامع ← متابعة جامع برقمه ← " + code
                         + "\nhttps://play.google.com/store/apps/details?id=iq.jafari.mathana")), Ui.weight(1));
         mine.addView(r);
         String rk = MosqueNews.recoveryKey(this);
@@ -221,10 +221,10 @@ public class MosqueNewsActivity extends BaseScreen {
         if (!rk.isEmpty()) {
             keyBox.addView(Ui.text(this, "🔑 رمز الاسترجاع: " + MosqueNews.pretty(rk), 16, true, Ui.RED));
             keyBox.addView(Ui.text(this, "احفظه في مكان آمن ولا تعطه لأحد. إذا غيّرت هاتفك، تنقل به جامعك إلى الهاتف الجديد من «نقله إلى هذا الهاتف».", 12, false, Ui.MUTED));
-            keyBox.addView(Ui.button(this, "حفظ الرمز في رسالة لنفسي", v -> {
+            keyBox.addView(Ui.button(this, "حفظ الرقم في رسالة لنفسي", v -> {
                 try {
                     android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, "رمز " + name + " في تطبيق المئذنة الجعفرية: " + code
+                            .putExtra(android.content.Intent.EXTRA_TEXT, "رقم " + name + " في تطبيق المئذنة الجعفرية: " + code
                                     + "\nرمز الاسترجاع (سري): " + MosqueNews.pretty(rk));
                     startActivity(android.content.Intent.createChooser(i, "حفظ رمز الاسترجاع"));
                 } catch (Exception ignored) { }
@@ -280,7 +280,7 @@ public class MosqueNewsActivity extends BaseScreen {
                     try { wait.dismiss(); } catch (Exception ignored) { }
                     if (isFinishing()) return;
                     if (fe != null) Ui.info(this, "تسجيل الجامع", fe);
-                    else { Ui.info(this, "تسجيل الجامع", "تم التسجيل. رمز جامعك: " + MosqueTvActivity.ar(fc) + "\nأعطه للمصلين ليتابعوا إعلاناتك."); refresh(); }
+                    else { Ui.info(this, "تسجيل الجامع", "تم التسجيل. رقم جامعك: " + MosqueTvActivity.ar(fc) + "\nأعطه للمصلين ليتابعوا إعلاناتك."); refresh(); }
                 });
             }).start();
         });
@@ -288,7 +288,7 @@ public class MosqueNewsActivity extends BaseScreen {
 
     private void askRecover() {
         EditText c1 = new EditText(this);
-        c1.setHint("رمز الجامع (٦ أرقام)");
+        c1.setHint("رقم الجامع (٦ أرقام)");
         c1.setInputType(InputType.TYPE_CLASS_NUMBER);
         c1.setSingleLine(true);
         EditText c2 = new EditText(this);

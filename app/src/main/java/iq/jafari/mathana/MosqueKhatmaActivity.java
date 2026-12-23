@@ -131,7 +131,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
         }
         int monthDone = st.month(mk);
         head.addView(Ui.text(this, "الختمة رقم " + ar(monthDone + 1) + " لشهر " + mName, 17, true, Ui.INK));
-        head.addView(Ui.text(this, "أُنجز " + ar(st.done()) + " من ٣٠ · غير متاح " + ar(st.reading()) + " · متاح " + ar(30 - st.done() - st.reading()), 14, true, Ui.GREEN));
+        head.addView(Ui.text(this, "أُنجز " + ar(st.done()) + " من ٣٠ · محجوز " + ar(st.reading()) + " · متاح " + ar(30 - st.done() - st.reading()), 14, true, Ui.GREEN));
         LinearLayout counters = Ui.hbox(this);
         counters.addView(counterBox("ختمات شهر " + mName, monthDone), Ui.weight(1));
         counters.addView(counterBox("مجموع ختمات الجامع", st.count), Ui.weight(1));
@@ -178,7 +178,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
             }
             grid.addView(row);
         }
-        if (owner()) grid.addView(Ui.text(this, "مسؤول الجامع: اضغط مطوّلاً على جزء «غير متاح» لإرجاعه متاحاً.", 12, false, Ui.MUTED));
+        if (owner()) grid.addView(Ui.text(this, "مسؤول الجامع: اضغط مطوّلاً على جزء «محجوز» لإرجاعه متاحاً.", 12, false, Ui.MUTED));
         box.addView(grid);
 
         LinearLayout btns = Ui.hbox(this);
@@ -192,7 +192,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
 
     private void renderNoMosque() {
         LinearLayout c = Ui.card(this);
-        c.addView(Ui.text(this, "ختمة الجامع المشتركة تعمل مع جامع مسجّل: مسؤول الجامع يسجّل جامعه، والمصلّون يتابعونه برمزه، فيستلم كلٌّ منهم جزءاً من هاتفه.", 15, false, Ui.INK));
+        c.addView(Ui.text(this, "ختمة الجامع المشتركة تعمل مع جامع مسجّل: مسؤول الجامع يسجّل جامعه، والمصلّون يتابعونه برقمه، فيستلم كلٌّ منهم جزءاً من هاتفه.", 15, false, Ui.INK));
         c.addView(Ui.primary(this, "إعلانات الجوامع: تسجيل جامع أو متابعته", v -> startActivity(new android.content.Intent(this, MosqueNewsActivity.class))));
         c.addView(Ui.button(this, "ختمة محلية على هذا الهاتف (بدون إنترنت)", v -> startActivity(new android.content.Intent(this, KhatmaActivity.class))));
         box.addView(c);
@@ -250,8 +250,9 @@ public class MosqueKhatmaActivity extends BaseScreen {
         boolean mine = s == 1 && me.equals(st.u[i]);
         int fg;
         String sub;
-        if (s == 2) { g.setColor(Color.parseColor("#E8B923")); fg = Color.parseColor("#3A2A00"); sub = "✓ تمّ"; }
-        else if (s == 1) { g.setColor(Color.parseColor("#E4E4E4")); g.setStroke(Ui.dp(this, mine ? 2 : 1), mine ? Ui.GREEN : Color.parseColor("#BDBDBD")); fg = Color.parseColor("#616161"); sub = mine ? "جزؤك" : "غير متاح"; }
+        // أخضر = مكتمل، برتقالي = محجوز (وجزؤك بإطار أزرق)، أبيض بإطار = متاح
+        if (s == 2) { g.setColor(MosqueTvActivity.DONE); fg = Color.WHITE; sub = "✓ تمّ"; }
+        else if (s == 1) { g.setColor(MosqueTvActivity.TAKEN); if (mine) g.setStroke(Ui.dp(this, 3), Color.parseColor("#1565C0")); fg = Color.WHITE; sub = mine ? "جزؤك" : "محجوز"; }
         else { g.setColor(Color.WHITE); g.setStroke(Ui.dp(this, 1), Ui.GREEN); fg = Ui.GREEN; sub = "متاح"; }
         v.setBackground(g);
         TextView n = Ui.text(this, ar(i + 1), 18, true, fg);
@@ -329,7 +330,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
     private String invite() {
         return "📖 ختمة " + MosqueNews.cachedName(this, code) + " في تطبيق «المئذنة الجعفرية»\n"
                 + "أُنجز " + st.done() + " من ٣٠ جزءاً. اختر جزءاً متاحاً واقرأه داخل التطبيق.\n"
-                + "إعلانات الجوامع ← متابعة جامع بالرمز ← " + code + " ثم: ختمة الجامع\n"
+                + "إعلانات الجوامع ← متابعة جامع برقمه ← " + code + " ثم: ختمة الجامع\n"
                 + "https://play.google.com/store/apps/details?id=iq.jafari.mathana";
     }
 

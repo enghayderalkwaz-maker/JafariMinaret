@@ -103,6 +103,50 @@ final class HomeUi {
         if (row != null && rest != 0) for (int k = rest; k < perRow; k++) row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
     }
 
+    /**
+     * أزرار الرئيسية الكبيرة: زرّان في كل صف، أيقونة واسم وسطر صغير تحته (اختياري).
+     * العناصر: {أيقونة، اسم، سطر صغير أو null، OnClickListener، Boolean مميّز}
+     */
+    static void bigGrid(Context c, LinearLayout parent, Object[][] items) {
+        LinearLayout row = null;
+        for (int i = 0; i < items.length; i++) {
+            if (i % 2 == 0) {
+                row = Ui.hbox(c);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rl.setMargins(0, i == 0 ? 0 : Ui.dp(c, 10), 0, 0);
+                parent.addView(row, rl);
+            }
+            boolean hl = items[i].length > 4 && Boolean.TRUE.equals(items[i][4]);
+            LinearLayout t = Ui.vbox(c);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(rounded(c, hl ? Ui.GREEN : Ui.CARD, 20));
+            t.setElevation(Ui.dp(c, 2));
+            int p = Ui.dp(c, 12);
+            t.setPadding(p, Ui.dp(c, 16), p, Ui.dp(c, 14));
+            t.addView(icon(c, (String) items[i][0], hl ? Color.WHITE : Ui.GREEN, 34), new LinearLayout.LayoutParams(Ui.dp(c, 34), Ui.dp(c, 34)));
+            TextView lb = Ui.text(c, (String) items[i][1], 18, true, hl ? Color.WHITE : Ui.INK);
+            lb.setGravity(Gravity.CENTER);
+            lb.setMaxLines(2);
+            lb.setPadding(0, Ui.dp(c, 8), 0, 0);
+            t.addView(lb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            String sub = (String) items[i][2];
+            if (sub != null && !sub.isEmpty()) {
+                TextView sb = Ui.text(c, sub, 13, false, hl ? Color.argb(220, 255, 255, 255) : Ui.MUTED);
+                sb.setGravity(Gravity.CENTER);
+                sb.setMaxLines(1);
+                sb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.addView(sb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            t.setClickable(true);
+            t.setFocusable(true);
+            t.setOnClickListener((View.OnClickListener) items[i][3]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            lp.setMargins(Ui.dp(c, 5), 0, Ui.dp(c, 5), 0);
+            row.addView(t, lp);
+        }
+        if (row != null && items.length % 2 == 1) row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+    }
+
     /** مجموعة أبواب: بطاقة مستقلة فيها عنوان المجموعة ثم المربعات، مع مسافة واضحة بين المجاميع */
     static void group(Context c, LinearLayout parent, String title, Object[][] items) {
         LinearLayout g = card(c);
@@ -193,7 +237,7 @@ final class HomeUi {
     }
 
     // ---------------------------------------------------------------- شريط التنقل السفلي
-    static final String[][] NAV = {{"home", "يومي"}, {"dome", "الجامع"}, {"grid", "الأبواب"}, {"sliders", "الضبط"}};
+    static final String[][] NAV = {{"home", "يومي"}, {"dome", "جامعي"}, {"grid", "المزيد"}, {"sliders", "الضبط"}};
 
     static void nav(Context c, LinearLayout bar, int active, java.util.function.IntConsumer onTab) {
         bar.removeAllViews();

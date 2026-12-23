@@ -503,7 +503,7 @@ public class GlobalKhatmaActivity extends Activity {
                 String k = en.getKey();
                 if (!k.startsWith("a") || k.indexOf('_') < 2) continue;
                 String code = k.substring(1, k.indexOf('_')), aid = k.substring(k.indexOf('_') + 1);
-                TextView t = Ui.text(this, "⚠ " + MosqueTvActivity.ar(String.valueOf(en.getValue())) + " بلاغ — إعلان من جامع رمزه " + code + " (اضغط للمراجعة)", 14, true, Ui.RED);
+                TextView t = Ui.text(this, "⚠ " + MosqueTvActivity.ar(String.valueOf(en.getValue())) + " بلاغ — إعلان من جامع رقمه " + code + " (اضغط للمراجعة)", 14, true, Ui.RED);
                 t.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
                 t.setOnClickListener(v -> reviewAnn(k, code, aid));
                 dead.addView(t);

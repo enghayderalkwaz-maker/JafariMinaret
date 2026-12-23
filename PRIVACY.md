@@ -33,7 +33,7 @@
 - **الرد على الإعلانات**: عند الضغط على عبارة رد ثابتة (مثل «تقبّل الله») يُحفظ الرد مع المعرّف العشوائي للجهاز فقط، ويظهر عدد الردود للجميع.
 - **ختمة الجامع المشتركة**: عند استلام جزء من ختمة جامع تتابعه، يُحفظ في Firebase رقم الجزء ووقت الاستلام والإكمال واسمك إن كتبته (اختياري) والمعرّف العشوائي للجهاز، ويراها متابعو الجامع وشاشة الجامع. ويُحسب وقت قراءة الجزء داخل الهاتف فقط ولا يُرسل.
 - **عدّاد الصلاة على محمد وآل محمد وسباق الخير**: يُرسل العدّاد أعداد الصلوات فقط (بلا اسم ولا معرّف للجهاز) لتُضاف إلى مجموع جامعك المختار ومجموع كل المستخدمين. وإذا فعّل مسؤول الجامع المشاركة في «سباق الخير» يظهر اسم الجامع ومدينته وعدد ختماته وصلواته الشهرية لكل المستخدمين وعلى شاشات الجوامع المشاركة، ويختفي إذا أخفاها.
-- **الربط اللاسلكي لشاشة الجامع**: يرسل هاتف مسؤول الجامع إلى Firebase اسم الجامع ومدينته والإعلان ودقائق الإقامة والمواقيت والنعي الفعّال، لتعرضها شاشة الجامع المربوطة برمزه، وهي متاحة لمن يعرف الرمز.
+- **الربط اللاسلكي لشاشة الجامع**: يرسل هاتف مسؤول الجامع إلى Firebase اسم الجامع ومدينته والإعلان ودقائق الإقامة والمواقيت والنعي الفعّال ونصوص بطاقات الدعوة أو النعي التي يختار عرضها (بلا صور)، لتعرضها شاشة الجامع المربوطة برمزه، وهي متاحة لمن يعرف الرمز. ومعها جدول البرنامج اليومي لثلاثة أيام (أوقات الأذان والبرامج، وعناوين مقاطعها ومددها، وروابط المقاطع العامة المنزّلة من مكتبة التطبيق) لتعرضه الشاشة وتشغّله؛ ولا تُرفع ملفات الهاتف الصوتية نفسها.
 
 ## صلاة الآيات
 مواعيد الكسوف والخسوف تُحسب داخل الهاتف من موقعك المحفوظ، ولا يُرسل الموقع لأي جهة.
@@ -97,7 +97,7 @@ Jafari Minaret is a free app that plays the adhan (call to prayer) and religious
 
 **Salawat counter and the mosques' "race of good deeds"**: the counter sends only the number of salawat (no name, no device identifier), added to the chosen mosque's total and to the all-users total. If a mosque's manager joins the race, the mosque's name, city and monthly khatma and salawat counts are shown to all users and on participating mosque screens; they disappear when the manager opts out.
 
-**Wireless mosque screen link**: the mosque manager's phone sends the mosque name, city, announcement, iqama minutes, prayer times and active obituaries to Firebase so that a screen linked with the mosque code can show them; anyone who knows the code can view them.
+**Wireless mosque screen link**: the mosque manager's phone sends the mosque name, city, announcement, iqama minutes, prayer times, active obituaries and the text of invitation or obituary cards he chooses to display (without photos) to Firebase so that a screen linked with the mosque code can show them; anyone who knows the code can view them. It also sends a three-day schedule of the daily program (adhan and program times, clip titles and durations, and links to public clips downloaded from the app's library) so the screen can display and play it; the phone's own audio files are never uploaded.
 
 **Eclipse prayer (salat al-ayat)**: eclipse times are calculated on the phone from your saved location; the location is not sent anywhere.
 

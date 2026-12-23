@@ -1,6 +1,6 @@
 name: Pages (screen + race board)
 
-# ينشر مجلد docs على GitHub Pages (صفحة شاشة الجامع) ومعه لوحة «سباق الخير» محسوبة كل ربع ساعة،
+# ينشر مجلد docs على GitHub Pages (صفحة شاشة الجامع ونصوص برنامجها) ومعه لوحة «سباق الخير» محسوبة كل ربع ساعة،
 # فتقرأ الشاشات والهواتف اللوحة من GitHub دون استهلاك Firebase.
 on:
   schedule:
@@ -10,6 +10,7 @@ on:
     paths:
       - 'docs/**'
       - 'tools/race_board.py'
+      - 'tools/tv_texts.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -39,6 +40,17 @@ jobs:
           else
             echo '{"t":0,"months":{}}' > docs/board.json
           fi
+
+      - name: Build program texts, fonts and page version for the screen
+        # نصوص الأدعية والسور والأجزاء وخطوط الأميري تُولَّد من ملفات التطبيق نفسها عند كل نشر
+        run: |
+          python3 tools/tv_texts.py
+          mkdir -p docs/fonts
+          F=app/src/main/assets/fonts
+          cp $F/amiri.ttf $F/amiri_bold.ttf $F/amiri_quran.ttf $F/OFL-amiri.txt $F/OFL-amiri_quran.txt docs/fonts/
+          # رقم النسخة: الصفحة المفتوحة على التلفاز تقارنه وتحدّث نفسها إن تغيّر
+          sed -i "s/__BUILD__/${GITHUB_SHA}/" docs/tv/index.html
+          echo "{\"v\":\"${GITHUB_SHA}\"}" > docs/tv/ver.json
 
       - uses: actions/configure-pages@v5
 

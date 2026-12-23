@@ -54,6 +54,7 @@ public final class Media {
                 AudioItem it = new AudioItem();
                 it.category = cat;
                 it.ref = ref == null ? "" : ref;
+                if (link != null && (link.startsWith("http") || link.startsWith("ia:"))) it.src = link;
                 String fname = path.substring(path.lastIndexOf('/') + 1);
                 it.title = (title == null || title.isEmpty()) ? Uri.decode(fname).replaceAll("\\.[^.]*$", "") : title;
                 File dir = new File(a.getFilesDir(), "audio");

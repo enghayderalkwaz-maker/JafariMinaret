@@ -146,6 +146,7 @@ public final class Store {
             JSONObject j = new JSONObject();
             j.put("id", a.id); j.put("title", a.title); j.put("cat", a.category); j.put("file", a.file); j.put("dur", a.durationMs);
             j.put("ref", a.ref == null ? "" : a.ref);
+            if (a.src != null && !a.src.isEmpty()) j.put("src", a.src);
             ls.put(j);
         }
         o.put("library", ls);
@@ -199,6 +200,7 @@ public final class Store {
             AudioItem a = new AudioItem();
             a.id = j.getString("id"); a.title = j.optString("title"); a.category = j.optInt("cat");
             a.file = j.optString("file"); a.durationMs = j.optLong("dur"); a.ref = j.optString("ref", "");
+            a.src = j.optString("src", "");
             c.library.add(a);
         }
         c.hijriUrl = o.optString("hijriUrl", "");

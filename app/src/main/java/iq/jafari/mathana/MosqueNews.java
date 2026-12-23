@@ -153,10 +153,10 @@ public class MosqueNews extends JobService {
     /** نقل الجامع إلى هذا الهاتف برمز الجامع ورمز الاسترجاع. @return null عند النجاح، أو رسالة خطأ */
     static String recover(Context c, String code, String keyIn) {
         String key = keyIn.toUpperCase(java.util.Locale.US).replaceAll("[^A-Z0-9]", "");
-        if (!code.matches("\\d{6}") || key.length() != 10) return "تأكد من رمز الجامع (٦ أرقام) ورمز الاسترجاع (١٠ أحرف).";
+        if (!code.matches("\\d{6}") || key.length() != 10) return "تأكد من رقم الجامع (٦ أرقام) ورمز الاسترجاع (١٠ أحرف).";
         try {
             Mosque m = mosque(c, code);
-            if (m == null) return "لا يوجد جامع بهذا الرمز.";
+            if (m == null) return "لا يوجد جامع بهذا الرقم.";
             String tok = token(c), uid = sp(c).getString("uid", "");
             // ١) إثبات معرفة الرمز: القواعد لا تقبل الكتابة إلا إن طابق الرمز المحفوظ
             Resp claim = http("PUT", db(c) + "/mclaim/" + code + "/" + uid + ".json?auth=" + tok, JSONObject.quote(key));
