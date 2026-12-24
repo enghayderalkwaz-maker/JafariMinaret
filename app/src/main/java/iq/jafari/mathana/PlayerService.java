@@ -58,6 +58,23 @@ public class PlayerService extends Service {
 
     private final Runnable stopTimer = () -> fadeOut(() -> { stopCurrent(); playNext(); });
 
+    /** إيقاف الأذان بفتح شاشة الهاتف: الافتراضي مفعّل للمصلّي، ومعطّل لمسؤول الجامع (لئلا ينقطع أذان المئذنة) */
+    static boolean stopOnScreen(Context c) {
+        android.content.SharedPreferences p = Store.state(c);
+        return p.contains("scrStop") ? p.getBoolean("scrStop", true) : !Role.manager(c);
+    }
+
+    private final android.content.BroadcastReceiver screenOn = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (cur == null || cur.kind != Planner.ADHAN || !stopOnScreen(c)) return;
+            // يوقف الأذان وما بعده مباشرةً (كالدعاء بعد الأذان)، ويبقى ما جُدول لاحقاً في موعده
+            q.clear();
+            stopCurrent();
+            if (pending == 0) finish();
+            else updateNotif("المئذنة الجعفرية", "أُوقف الأذان");
+        }
+    };
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override
@@ -72,6 +89,7 @@ public class PlayerService extends Service {
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jafari:player");
         wl.setReferenceCounted(false);
+        try { registerReceiver(screenOn, new android.content.IntentFilter(Intent.ACTION_SCREEN_ON)); } catch (Exception ignored) { }
     }
 
     @Override
@@ -279,6 +297,7 @@ public class PlayerService extends Service {
     @Override
     public void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        try { unregisterReceiver(screenOn); } catch (Exception ignored) { }
         releasePlayer();
         nowPlaying = null;
         if (wl != null && wl.isHeld()) wl.release();

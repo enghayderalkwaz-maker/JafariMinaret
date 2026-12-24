@@ -1650,6 +1650,9 @@ public class MainActivity extends Activity {
                         "مسار المنبّه — يعمل حتى في الوضع الصامت، وقد يخرج من سماعة الهاتف أيضاً"},
                         c.alarmStream ? 1 : 0, w -> { c.alarmStream = w == 1; save(); })));
         out.addView(Ui.toggle(this, "ضبط مستوى الصوت تلقائياً عند التشغيل", c.setVolume, on -> { c.setVolume = on; save(); }));
+        out.addView(Ui.toggle(this, "إيقاف الأذان عند فتح شاشة الهاتف", PlayerService.stopOnScreen(this),
+                on -> Store.state(this).edit().putBoolean("scrStop", on).apply()));
+        out.addView(Ui.text(this, "يُستحسن تعطيله في هاتف المئذنة حتى لا ينقطع الأذان إذا فُتحت الشاشة.", 12, false, Ui.MUTED));
         out.addView(Ui.row(this, "مستوى الصوت", c.volume + "%", v ->
                 Ui.input(this, "مستوى الصوت (10-100)", String.valueOf(c.volume), true, s -> {
                     try { c.volume = Math.max(10, Math.min(100, Integer.parseInt(s))); save(); } catch (Exception ignored) { }
