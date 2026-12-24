@@ -146,6 +146,8 @@ final class Tafsir {
     /** وصف بنية الجدول بعد الاكتشاف */
     private static final class Map1 {
         String table, sura, aya, end, key, global, text, lang, langVal;
+        /** بنية مشروع Furqan: جدول ayah_mapping (سورة، آية، رقم المقطع) وجدول content للنصوص */
+        boolean mapped;
     }
 
     private static final Map<String, Map1> MAP = new HashMap<>();
@@ -174,7 +176,13 @@ final class Tafsir {
             String q = "\"" + m.text + "\"";
             String lw = m.lang != null ? " AND \"" + m.lang + "\"='" + m.langVal.replace("'", "''") + "'" : "";
             List<String> parts = new ArrayList<>();
-            if (m.key != null) {
+            if (m.mapped) {
+                collect(db, "SELECT c.\"" + m.text + "\" FROM ayah_mapping m JOIN content c ON c.content_id = m.content_id"
+                        + " WHERE m.surah_number=? AND m.ayah_number=? ORDER BY c.content_id", new String[]{String.valueOf(s), String.valueOf(a)}, parts);
+                List<String> clean = new ArrayList<>();
+                for (String p : parts) { String t = markdown(p); if (!t.isEmpty()) clean.add(t); }
+                parts = clean;
+            } else if (m.key != null) {
                 collect(db, "SELECT " + q + " FROM \"" + m.table + "\" WHERE \"" + m.key + "\"=?" + lw, new String[]{s + ":" + a}, parts);
             } else if (m.global != null) {
                 int g = globalIndex(c, s, a);
@@ -215,10 +223,37 @@ final class Tafsir {
         return g + a;
     }
 
+    /** نص المقطع بصيغة Markdown إلى نص مقروء: تُحذف علامات العناوين والتغليظ وأسوار الشيفرة */
+    static String markdown(String t) {
+        if (t == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (String line : t.split("\n")) {
+            String l = line.trim();
+            if (l.startsWith("```")) continue;
+            if (l.matches("^[*\\-_ ]{3,}$")) continue;   // فواصل *** و * * * و ---
+            l = l.replaceAll("^#{1,6}\\s*", "").replace("**", "").replace("__", "");
+            if (l.startsWith("> ")) l = l.substring(2);
+            if (l.isEmpty()) { if (b.length() > 0 && !b.toString().endsWith("\n\n")) b.append("\n"); continue; }
+            b.append(l).append('\n');
+        }
+        return b.toString().replaceAll("\n{3,}", "\n\n").trim();
+    }
+
     private static Map1 detect(Context c, SQLiteDatabase db) throws Exception {
         List<String> tables = new ArrayList<>();
         try (Cursor t = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%'", null)) {
             while (t.moveToNext()) tables.add(t.getString(0));
+        }
+        if (tables.contains("ayah_mapping") && tables.contains("content")) {
+            Map1 m = new Map1();
+            m.mapped = true;
+            m.table = "content";
+            // العمود العربي: content_ar إن وُجد (كالأمثل، و content فيه بالفارسية)، وإلا content
+            m.text = "content";
+            try (Cursor ci = db.rawQuery("PRAGMA table_info(\"content\")", null)) {
+                while (ci.moveToNext()) if ("content_ar".equalsIgnoreCase(ci.getString(1))) m.text = "content_ar";
+            }
+            return m;
         }
         StringBuilder schema = new StringBuilder();
         Map1 best = null;
