@@ -103,6 +103,22 @@ public class MosqueTvActivity extends Activity {
     private TextView name, place, hijri, greg, clock, ampm, cdLabel, cdValue, cdSub, ticker, ayahTv, refTv;
     private long lastRot = -1;
     private View tickerBar, midV, colsV;
+    private FrameLayout tickBox;
+    private float tickX = Float.NaN;
+    private final Handler tickH = new Handler(Looper.getMainLooper());
+    private final Runnable tickRun = new Runnable() {
+        @Override public void run() {
+            if (tickBox != null && ticker != null && tickerBar.getVisibility() == View.VISIBLE) {
+                int bw = tickBox.getWidth(), tw = ticker.getWidth();
+                if (bw > 0 && tw > 0) {
+                    if (Float.isNaN(tickX) || tickX > bw) tickX = -tw;
+                    tickX += Math.max(1f, bw / 900f);
+                    ticker.setTranslationX(tickX);
+                }
+            }
+            tickH.postDelayed(this, 30);
+        }
+    };
     /** لوحة الختمة التي تحلّ محلّ الساعة والمواقيت عشر ثوانٍ */
     private LinearLayout khPanel, khGrid, khNames, khCounters;
     private TextView khTitle, khSub, khClock, khBanner, khDedTitle, khGeneral;
@@ -325,14 +341,20 @@ public class MosqueTvActivity extends Activity {
         chip.setBackground(chipBg);
         chip.setPadding(px(16), px(4), px(16), px(4));
         bar.addView(chip);
+        // شريط الإعلان يسير من اليسار إلى اليمين
         ticker = tv("", 21, true, Color.parseColor("#1F2A1E"), false);
         ticker.setSingleLine(true);
-        ticker.setEllipsize(TextUtils.TruncateAt.MARQUEE);
-        ticker.setMarqueeRepeatLimit(-1);
+        ticker.setEllipsize(null);
         ticker.setHorizontallyScrolling(true);
-        ticker.setSelected(true);
-        ticker.setPadding(px(18), 0, 0, 0);
-        bar.addView(ticker, Ui.weight(1));
+        tickBox = new FrameLayout(this);
+        tickBox.setClipChildren(true);
+        tickBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        tickBox.addView(ticker, tlp);
+        LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        tbl.setMargins(px(18), 0, 0, 0);
+        bar.addView(tickBox, tbl);
+        tickH.post(tickRun);
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(58));
         barLp.setMargins(-px(48), 0, -px(48), 0);
         v.addView(bar, barLp);
@@ -409,57 +431,35 @@ public class MosqueTvActivity extends Activity {
                 .setNegativeButton("رجوع", (d, w) -> back.run()).show();
     }
 
-    // ---------------------------------------------------------------- الربط اللاسلكي
-    /** خيارات الربط: إرسال من هاتف المسؤول، أو ربط هذا الجهاز (أندرويد TV) برمز الجامع */
+    // ---------------------------------------------------------------- الربط
+    /**
+     * طريقتان فقط: رابط متصفح التلفاز الذكي، أو ربط هذا الجهاز (أندرويد TV / بوكس / لوحي) برقم الجامع.
+     * بيانات الجامع تُرسل وحدها في الخلفية متى كان الجامع مسجّلاً، والصوت دائماً من الهاتف.
+     */
     static void wireless(Activity a, Runnable back) {
         String my = MosqueNews.myCode(a), lk = TvLink.linked(a);
+        if (!my.isEmpty()) { android.content.Context app = a.getApplicationContext(); new Thread(() -> TvLink.autoPublish(app)).start(); }
         String[] it = {
-                "📤 إرسال إعدادات ومواقيت جامعي إلى الشاشة (لمسؤول الجامع)",
                 "🌐 رابط الشاشة لمتصفح التلفاز الذكي (سامسونج، LG…)",
-                lk.isEmpty() ? "📺 ربط هذا الجهاز بشاشة جامع (أدخل رقم الجامع)" : "📺 إلغاء ربط هذا الجهاز بالجامع " + lk,
-                "🔊 البرنامج اليومي على الشاشة (الأذان والأدعية والقرآن): " + shortMode(TvProgram.mode(a)),
+                lk.isEmpty() ? "📺 ربط هذا الجهاز بشاشة جامع (بوكس أندرويد أو لوحي)" : "📺 إلغاء ربط هذا الجهاز بالجامع " + lk,
         };
         new AlertDialog.Builder(a).setTitle("عرض الشاشة على التلفاز")
                 .setItems(it, (d, w) -> {
                     if (w == 0) {
-                        if (my.isEmpty()) { Ui.info(a, "سجّل جامعك أولاً", "من «جامعي» ← «إعلان للمصلّين» سجّل الجامع ليحصل على رقم من ٦ خانات، ثم ارجع هنا."); return; }
-                        android.content.Context app = a.getApplicationContext();
-                        android.widget.Toast.makeText(a, "جارٍ الإرسال…", android.widget.Toast.LENGTH_SHORT).show();
-                        new Thread(() -> {
-                            String err = TvLink.publish(app);
-                            a.runOnUiThread(() -> {
-                                if (err != null) { Ui.info(a, "لم يتم الإرسال", err); return; }
-                                new AlertDialog.Builder(a).setTitle("تم الإرسال ✓")
-                                        .setMessage("رقم جامعك: " + my + "\n\n"
-                                                + "• تلفاز ذكي (سامسونج، LG…): افتح متصفح التلفاز واكتب الرابط:\n" + TvLink.WEB + "\nثم أدخل الرقم " + my + "\n\n"
-                                                + "• جهاز أندرويد TV أو بوكس: ثبّت التطبيق عليه، ومن إعدادات شاشة الجامع ← عرض الشاشة على التلفاز ← «ربط هذا الجهاز» أدخل الرقم " + my + "\n\n"
-                                                + "بعد ذلك يصل كل تعديل تُجريه هنا (الاسم، الإعلان، الإقامة، الختمة) إلى الشاشة تلقائياً خلال دقائق، "
-                                                + "والمواقيت تُرسل لـ ٤٥ يوماً وتتجدد تلقائياً.")
-                                        .setPositiveButton("مشاركة الرابط", (dd, ww) -> {
-                                            android.content.Intent sh = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                                    .putExtra(android.content.Intent.EXTRA_TEXT, "شاشة " + mosqueName(a) + ":\n" + TvLink.webLink(my));
-                                            a.startActivity(android.content.Intent.createChooser(sh, "مشاركة رابط الشاشة"));
-                                        })
-                                        .setNegativeButton("تم", null).show();
-                            });
-                        }).start();
-                    } else if (w == 1) {
                         String link = my.isEmpty() ? TvLink.WEB : TvLink.webLink(my);
                         new AlertDialog.Builder(a).setTitle("شاشة الجامع في متصفح التلفاز")
-                                .setMessage("١. أرسل الإعدادات أولاً (الخيار الأول).\n"
-                                        + "٢. في التلفاز افتح المتصفح (Internet في سامسونج، Web Browser في LG) واكتب:\n" + TvLink.WEB + "\n"
-                                        + "٣. أدخل رقم الجامع" + (my.isEmpty() ? "" : " " + my) + " واضغط «عرض».\n"
-                                        + "٤. احفظ الصفحة في المفضلة، واضغط زر ملء الشاشة.\n\n"
-                                        + "يحتاج التلفاز إنترنت (واي فاي)، ولا يلزم أن يبقى الهاتف قريباً أو قيد التشغيل. "
-                                        + "ويُستحسن إطفاء «شاشة التوقف/توفير الطاقة» من إعدادات التلفاز.")
+                                .setMessage((my.isEmpty() ? "سجّل جامعك أولاً من «جامعي» ليحصل على رقم من ٦ خانات.\n\n" : "")
+                                        + "١. في التلفاز افتح المتصفح (Internet في سامسونج، Web Browser في LG) واكتب:\n" + TvLink.WEB + "\n"
+                                        + "٢. أدخل رقم الجامع" + (my.isEmpty() ? "" : " " + my) + " واضغط «عرض».\n"
+                                        + "٣. اضغط «موافق (OK)» في جهاز التحكم لملء الشاشة، واحفظ الصفحة في المفضلة.\n\n"
+                                        + "تظهر المواقيت والختمة والسباق والنعي والدعوات وحدها، وكل ما يقرؤه هاتف المئذنة يظهر نصّه متتابعاً مع القارئ. "
+                                        + "ويُستحسن إطفاء «توفير الطاقة/شاشة التوقف» من إعدادات التلفاز.")
                                 .setPositiveButton("مشاركة الرابط", (dd, ww) -> {
                                     android.content.Intent sh = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                             .putExtra(android.content.Intent.EXTRA_TEXT, link);
                                     a.startActivity(android.content.Intent.createChooser(sh, "مشاركة رابط الشاشة"));
                                 })
                                 .setNegativeButton("رجوع", (dd, ww) -> back.run()).show();
-                    } else if (w == 3) {
-                        programMode(a, () -> wireless(a, back));
                     } else {
                         if (!lk.isEmpty()) { TvLink.setLinked(a, ""); back.run(); return; }
                         Ui.input(a, "رقم الجامع (٦ خانات) — يجده المسؤول أعلى صفحة «جامعي»", "", true, v -> {
@@ -468,38 +468,11 @@ public class MosqueTvActivity extends Activity {
                             for (char ch : code.toCharArray()) b.append(ch >= '٠' && ch <= '٩' ? (char) ('0' + (ch - '٠')) : ch);
                             if (b.length() != 6) { Ui.info(a, "رقم غير صحيح", "رقم الجامع ٦ خانات."); return; }
                             TvLink.setLinked(a, b.toString());
-                            Ui.info(a, "تم الربط ✓", "هذا الجهاز يعرض الآن اسم الجامع وإعلانه وإقامته ومواقيته وختمته كما يرسلها مسؤول الجامع من هاتفه، ويتحدّث كل دقيقة.");
+                            Ui.info(a, "تم الربط ✓", "هذا الجهاز يعرض الآن شاشة الجامع كما يرسلها مسؤوله من هاتفه، ويتحدّث وحده.\n\n"
+                                    + "ليعمل دون تدخل: من إعدادات الشاشة فعّل «فتح الشاشة تلقائياً بعد تشغيل الجهاز» و«جعل شاشة الجامع الواجهة الرئيسية للجهاز».");
                             back.run();
                         });
                     }
-                })
-                .setNegativeButton("رجوع", (d, w) -> back.run()).show();
-    }
-
-    private static String shortMode(int m) { return m == TvProgram.OFF ? "لا يُعرض" : m == TvProgram.SCREEN ? "الصوت من الشاشة" : "الصوت من الهاتف"; }
-
-    /** اختيار طريقة البرنامج اليومي على الشاشة: لا يُعرض، أو يُعرض والصوت من الهاتف، أو الصوت من الشاشة */
-    static void programMode(Activity a, Runnable back) {
-        int cur = TvProgram.mode(a);
-        new AlertDialog.Builder(a).setTitle("البرنامج اليومي على شاشة الجامع")
-                .setSingleChoiceItems(TvProgram.MODES, cur, (d, w) -> {
-                    d.dismiss();
-                    TvProgram.setMode(a, w);
-                    android.content.Context app = a.getApplicationContext();
-                    if (Store.state(a).getLong("tvPubAt", 0) != 0) new Thread(() -> TvLink.publish(app)).start();
-                    String msg;
-                    if (w == TvProgram.OFF) msg = "تبقى الشاشة على المواقيت والختمة، ويرفع الهاتف الأذان والبرنامج كالمعتاد.";
-                    else if (w == TvProgram.SHOW) msg = "في وقت الأذان والدعاء والزيارة والقرآن تنتقل الشاشة إلى صفحة كاملة تعرض النص متتابعاً مع القراءة، "
-                            + "ويبقى الصوت من الهاتف (المئذنة).\n\nيصل الجدول إلى الشاشة مع المواقيت دون أي استهلاك إضافي للإنترنت.";
-                    else msg = "تشغّل الشاشة الصوت بنفسها وتعرض النص، ويتوقف الهاتف عن تشغيل هذه المقاطع منعاً لتكرار الصوت.\n\n"
-                            + "• يشمل المؤذنين والأدعية والزيارات والسور المنزّلة من مكتبة التطبيق.\n"
-                            + "• الملفات التي أضفتها من هاتفك (وأجزاء الختمة المسموعة) تبقى تُشغَّل من الهاتف، وتعرض الشاشة نصّها.\n"
-                            + "• يجب أن تبقى الشاشة مفتوحة ومتصلة بالإنترنت، وموصولة بسماعة أو مكبّر، لأن الهاتف لن يشغّل هذه المقاطع.\n"
-                            + "• يُنزّل جهاز أندرويد TV المقاطع قبل موعدها بساعات حتى لا ينقطع الصوت.\n"
-                            + "• في متصفح التلفاز الذكي اضغط «موافق» في جهاز التحكم مرة واحدة بعد فتح الصفحة لتفعيل الصوت.";
-                    if (Store.state(a).getLong("tvPubAt", 0) == 0) msg += "\n\nملاحظة: لم تُرسل بيانات جامعك إلى الشاشة بعد. أرسلها من «إرسال إعدادات ومواقيت جامعي إلى الشاشة».";
-                    new AlertDialog.Builder(a).setTitle(TvProgram.MODES[w]).setMessage(msg)
-                            .setPositiveButton("تم", (dd, ww) -> back.run()).setOnCancelListener(dd -> back.run()).show();
                 })
                 .setNegativeButton("رجوع", (d, w) -> back.run()).show();
     }
@@ -591,8 +564,7 @@ public class MosqueTvActivity extends Activity {
             greg.setText(ar(Ui.gdate(today)));
             String an = announce(this);
             tickerBar.setVisibility(an.isEmpty() ? View.GONE : View.VISIBLE);
-            ticker.setText(an);
-            ticker.setSelected(true);
+            if (!an.contentEquals(ticker.getText())) { ticker.setText(an); tickX = Float.NaN; }
             for (int i = 0; i < COLS.length; i++) {
                 int k = COLS[i];
                 colTime[i].setText(ar(Ui.hm(tm[k], c.use24h).replace(" ص", "").replace(" م", "")));
@@ -812,6 +784,22 @@ public class MosqueTvActivity extends Activity {
 
     // ---------------------------------------------------------------- البرنامج اليومي على الشاشة
     /** يعرض ما يُشغَّل الآن (أذان، دعاء، قرآن…) بالشاشة الكاملة، ويشغّل صوته إن كان الصوت من الشاشة */
+    private volatile org.json.JSONObject liveJ;
+    private volatile long liveAt;
+    private volatile boolean liveBusy;
+
+    /** للجهاز المربوط برقم جامع: يسأل كل دقيقة عمّا يُقرأ الآن في هاتف المئذنة */
+    private org.json.JSONObject linkLive(long now) {
+        String code = TvLink.linked(this);
+        if (!liveBusy && now - liveAt > 60_000L) {
+            liveBusy = true;
+            liveAt = now;
+            android.content.Context app = getApplicationContext();
+            new Thread(() -> { liveJ = TvLive.fetch(app, code); liveBusy = false; }).start();
+        }
+        return liveJ;
+    }
+
     private void updateProgram(Config c, long now) {
         boolean lk = !TvLink.linked(this).isEmpty();
         int pm;
@@ -831,7 +819,10 @@ public class MosqueTvActivity extends Activity {
             prefetchAt = now;
             TvPlayerPanel.prefetch(this, prog);
         }
-        TvProgram.Now np = pm == TvProgram.OFF ? null : TvProgram.current(prog, now);
+        // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
+        org.json.JSONObject live = lk ? linkLive(now) : TvLive.local;
+        TvProgram.Now np = live == null ? null : TvProgram.current(new org.json.JSONArray().put(live), now);
+        if (np == null) np = pm == TvProgram.OFF ? null : TvProgram.current(prog, now);
         if (np == null) { player.hide(); return; }
         boolean here = lk && pm == TvProgram.SCREEN && np.slot.optBoolean("sc");
         int p = np.slot.optInt("p", -1);
@@ -839,6 +830,7 @@ public class MosqueTvActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        tickH.removeCallbacksAndMessages(null);
         if (player != null) player.stopAudio();
         super.onDestroy();
     }

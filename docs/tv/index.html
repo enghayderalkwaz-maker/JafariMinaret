@@ -322,8 +322,9 @@
     if (!tickText) return;
     var box = $('tick').offsetWidth, el = $('tickIn');
     tickW = el.offsetWidth;
-    if (tickX < -tickW || tickX === -1e9) tickX = box;
-    tickX -= Math.max(1, box / 900);
+    // يسير من اليسار إلى اليمين
+    if (tickX > box || tickX === -1e9) tickX = -tickW;
+    tickX += Math.max(1, box / 900);
     el.style.left = tickX + 'px';
   }
 
@@ -639,7 +640,9 @@
   var npGridBuilt = false;
   function showProgram(now, h24) {
     var ms = now.getTime(), pm = data && typeof data.pm === 'number' ? data.pm : 1;
-    var np = data && pm ? current(data.prog, ms) : null;
+    // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
+    var np = live ? current([live], ms) : null;
+    if (!np) np = data && pm ? current(data.prog, ms) : null;
     $('snd').style.display = data && pm === 2 && data.prog && !unlocked ? 'block' : 'none';
     // تجهيز نص البرنامج القادم قبل دقيقتين
     var nx = data && pm ? upcoming(data.prog, ms, 120000) : null;
@@ -810,8 +813,17 @@
       get('/mk/' + code + '.json', function (j) { if (j !== undefined) { kh = j; mkV = num0(v); } });
     });
   }
+  // «يُقرأ الآن» من هاتف المئذنة: كل دقيقة نهاراً وكل خمس دقائق ليلاً (طلب صغير جداً)
+  var live = null, liveAt = 0;
+  function loadLive() {
+    var n = Date.now();
+    if (n - liveAt < (night ? 5 * 60000 : 55000)) return;
+    liveAt = n;
+    get('/tvlive/' + code + '.json', function (j) { if (j !== undefined) live = j && j.s && j.e && j.a ? j : null; });
+  }
   function load() {
     if (!code) return;
+    loadLive();
     if (!data) { lastAt.tv = Date.now(); loadTv(true); } else if (due('tv', 10 * 60000)) loadTv(false);
     if (!kh) { lastAt.mk = Date.now(); loadMk(); } else if (due('mk', 3 * 60000)) loadMk();
     if (due('gd', 60 * 60000)) get('/gded.json', function (j) {
@@ -861,17 +873,22 @@
   };
   $('code').onkeydown = function (e) { if (e.keyCode === 13) $('go').onclick(); };
   $('gear').onclick = function (e) { e.stopPropagation(); askCode(); };
-  $('app').onclick = function () {
+  // ملء الشاشة لإخفاء شريط العنوان والبحث: بلمسة الشاشة أو بزر «موافق» في جهاز التحكم
+  function goFull() {
     var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    try { if (f && !(document.fullscreenElement || document.webkitFullscreenElement)) f.call(el); } catch (e) { }
-  };
+    try { if (f && !(document.fullscreenElement || document.webkitFullscreenElement)) { var r = f.call(el); if (r && r.catch) r.catch(function () { }); } } catch (e) { }
+  }
+  $('app').onclick = goFull;
+  document.addEventListener('keydown', function (e) {
+    if ((e.keyCode === 13 || e.keyCode === 32) && $('setup').style.display !== 'flex') goFull();
+  }, false);
 
   // ضغطة على الريموت أو الشاشة تجلب آخر البيانات فوراً (حتى في الليل)، مرة كل ٣٠ ثانية على الأكثر
   var lastPoke = 0;
   function poke() {
     if (!code || $('setup').style.display === 'flex' || Date.now() - lastPoke < 30000) return;
     lastPoke = Date.now();
-    lastAt.tv = 0; lastAt.mk = 0; lastAt.ann = 0;
+    lastAt.tv = 0; lastAt.mk = 0; lastAt.ann = 0; liveAt = 0;
     load();
   }
   document.addEventListener('keydown', poke, false);

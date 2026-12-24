@@ -96,7 +96,7 @@ public class PosterActivity extends Activity {
         if (po == null) return;
         Poster.save(this, po);
         // تعديل بطاقة معروضة يصل للشاشة اللاسلكية
-        if (po.tv && Store.state(this).getLong("tvPubAt", 0) != 0) {
+        if (po.tv && TvLink.on(this)) {
             android.content.Context app = getApplicationContext();
             new Thread(() -> TvLink.autoPublish(app)).start();
         }
@@ -441,9 +441,9 @@ public class PosterActivity extends Activity {
         Poster.save(this, po);
         render();
         android.content.Context app = getApplicationContext();
-        boolean linked = Store.state(this).getLong("tvPubAt", 0) != 0;
+        boolean linked = TvLink.on(this);
         if (linked) new Thread(() -> TvLink.autoPublish(app)).start();
-        else msg += "\n\nللشاشة اللاسلكية: اعرض الشاشة أول مرة من «جامعي» ← «عرض الشاشة».";
+        else msg += "\n\nلتظهر على الشاشة سجّل جامعك أولاً من «جامعي».";
         Ui.info(this, "شاشة الجامع", msg);
     }
 

@@ -75,6 +75,9 @@ final class TvLink {
 
     private static String cut(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
 
+    /** الشاشة مفعّلة تلقائياً لكل جامع مسجّل: بياناته تُرسل وحدها دون زر «إرسال» */
+    static boolean on(Context c) { return !MosqueNews.myCode(c).isEmpty(); }
+
     /** إرسال البيانات (لمسؤول الجامع فقط). @return null عند النجاح أو رسالة خطأ */
     static String publish(Context c) {
         String code = MosqueNews.myCode(c);
@@ -116,7 +119,6 @@ final class TvLink {
         if (!busy.compareAndSet(false, true)) return;
         try {
             long at = Store.state(c).getLong("tvPubAt", 0);
-            if (at == 0) return; // لم يُفعّل المسؤول الربط بعد
             String sig = build(c).toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
             boolean changed = !(sig.hashCode() + "").equals(Store.state(c).getString("tvPubSig", ""));
             if (changed || System.currentTimeMillis() - at > 24 * 3600_000L) publish(c);

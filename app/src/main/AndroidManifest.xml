@@ -187,6 +187,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".TvHowActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".QuranPartsActivity"
             android:exported="false" />
 

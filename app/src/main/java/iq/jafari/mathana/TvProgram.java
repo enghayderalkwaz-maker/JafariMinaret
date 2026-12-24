@@ -32,7 +32,8 @@ final class TvProgram {
             "يُعرض على الشاشة والصوت من الشاشة 🔊 (يتوقف الهاتف عن تشغيله)"};
     static final int DAYS = 3;
 
-    static int mode(Context c) { return Store.state(c).getInt(K_MODE, SHOW); }
+    /** الصوت دائماً من الهاتف (أو المكبّر الموصول به)، والشاشة تعرض النص فقط */
+    static int mode(Context c) { return SHOW; }
     static void setMode(Context c, int m) { Store.state(c).edit().putInt(K_MODE, m).apply(); }
 
     // ================================================================ فصول الأذان
@@ -227,7 +228,7 @@ final class TvProgram {
      * ولم تكن شاشة الجامع مفتوحة على هذا الجهاز نفسه (فيبقى هو المشغّل).
      */
     static boolean screenPlays(Context c, Planner.Slot s) {
-        if (s == null || mode(c) != SCREEN || MosqueTvActivity.active) return false;
+        if (s == null || mode(c) != SCREEN || MosqueTvActivity.active) return false; // لم يعد مستخدماً: الصوت من الهاتف دائماً
         if (Store.state(c).getLong("tvPubAt", 0) == 0 || MosqueNews.myCode(c).isEmpty()) return false;
         Config cfg = Store.get(c);
         int n = 0;

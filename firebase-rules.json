@@ -468,6 +468,57 @@
           }
         }
       }
+    },
+    "tvlive": {
+      "$code": {
+        ".read": true,
+        ".write": "auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid",
+        ".validate": "$code.matches(/^[0-9]{6}$/) && newData.hasChildren(['s','e','a'])",
+        "s": {
+          ".validate": "newData.isNumber()"
+        },
+        "e": {
+          ".validate": "newData.isNumber() && newData.val() > newData.parent().child('s').val()"
+        },
+        "k": {
+          ".validate": "newData.isNumber()"
+        },
+        "p": {
+          ".validate": "newData.isNumber()"
+        },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "a": {
+          "$j": {
+            ".validate": "$j.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['d'])",
+            "t": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "d": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "tx": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "u": {
+              ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().beginsWith('https://')"
+            },
+            "ts": {
+              ".validate": "newData.isString() && newData.val().length <= 8000"
+            },
+            "tn": {
+              ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 1500"
+            },
+            "$o": {
+              ".validate": false
+            }
+          }
+        },
+        "$o": {
+          ".validate": false
+        }
+      }
     }
   }
 }

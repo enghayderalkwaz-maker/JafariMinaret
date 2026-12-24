@@ -128,6 +128,13 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIF);
         // المؤذن الافتراضي: الأذان المضمَّن يُسند فوراً لكل صلاة بلا صوت
         DefaultAdhan.installBundled(this);
+        // بوكس أو تلفاز أندرويد: أول تشغيل يفتح شاشة الجامع مباشرة ويطلب رقم الجامع فقط
+        if (TvWizardActivity.isTv(this) && TvLink.linked(this).isEmpty() && MosqueNews.myCode(this).isEmpty()
+                && !Store.state(this).getBoolean("tvFirstAsked", false)) {
+            Store.state(this).edit().putBoolean("tvFirstAsked", true).apply();
+            startActivity(new Intent(this, TvWizardActivity.class).putExtra("here", true));
+            return;
+        }
         // أول تشغيل: سؤال واحد (مصلٍّ أو مسؤول جامع) ثم إعداد الموقع والمواقيت
         if (!Store.state(this).getBoolean("setupDone", false)) h.post(() -> {
             if (Role.chosen(this)) showSetup();
@@ -1570,6 +1577,7 @@ public class MainActivity extends Activity {
         tvb.addView(Ui.button(this, "📺 عرض الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
         tv.addView(tvb);
         tv.addView(Ui.button(this, "📖 طرق ربط الشاشة بالتلفاز", v -> startActivity(new Intent(this, TvGuideActivity.class))));
+        tv.addView(Ui.button(this, "📖 شرح بمثال: الدعاء والأذان على الشاشة", v -> startActivity(new Intent(this, TvHowActivity.class))));
         tv.addView(Ui.text(this, "صِل الهاتف أو جهاز أندرويد بالتلفاز (كيبل HDMI أو بوكس أو Android TV)، وشغّل الشاشة؛ تبقى مضاءة وتتحدّث وحدها. "
                 + "للإعداد من الشاشة نفسها: المس الشاشة أو اضغط زر الوسط في جهاز التحكم.", 12, false, Ui.MUTED));
         box.addView(tv);

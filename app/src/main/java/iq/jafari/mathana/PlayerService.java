@@ -189,6 +189,7 @@ public class PlayerService extends Service {
     private void playFile() {
         if (cur == null) return;
         if (idx >= cur.audio.size()) {
+            TvLive.stopped(this);
             cur = null;
             nowPlaying = null;
             releasePlayer();
@@ -209,6 +210,7 @@ public class PlayerService extends Service {
             mp.setOnErrorListener((m, what, extra) -> { idx++; h.post(this::playFile); return true; });
             mp.prepare();
             mp.start();
+            TvLive.started(this, cur, a, System.currentTimeMillis(), mp.getDuration());
             nowPlaying = cur.title + " — " + a.title;
             updateNotif(cur.title, a.title);
         } catch (Exception e) {
@@ -265,6 +267,7 @@ public class PlayerService extends Service {
 
     private void stopCurrent() {
         h.removeCallbacks(stopTimer);
+        TvLive.stopped(this);
         releasePlayer();
         cur = null;
         nowPlaying = null;
@@ -279,6 +282,7 @@ public class PlayerService extends Service {
     }
 
     private void finish() {
+        TvLive.stopped(this);
         releasePlayer();
         nowPlaying = null;
         if (savedVol >= 0) {

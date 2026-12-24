@@ -15,7 +15,9 @@ public class BootReceiver extends BroadcastReceiver {
                 Scheduler.scheduleNext(c);
                 SyncJob.schedule(c);
                 String a = intent.getAction();
-                boolean boot = a != null && (a.endsWith("BOOT_COMPLETED") || a.endsWith("QUICKBOOT_POWERON"));
+                // بعد تشغيل الجهاز، وبعد تحديث التطبيق تلقائياً من المتجر: تعود شاشة الجامع وحدها دون تدخل
+                boolean boot = a != null && (a.endsWith("BOOT_COMPLETED") || a.endsWith("QUICKBOOT_POWERON")
+                        || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a));
                 if (boot) MosqueTvActivity.autoStart(c);
             } finally {
                 r.finish();

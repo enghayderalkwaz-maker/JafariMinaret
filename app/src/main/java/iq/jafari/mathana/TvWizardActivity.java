@@ -13,8 +13,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * تشغيل شاشة الجامع على التلفاز خطوة بخطوة، بسؤال واحد في كل صفحة:
- * ١) أين ستعرض الشاشة؟  ٢) العنوان ورقم الجامع (بعد إرسال البيانات تلقائياً)  ٣) صوت البرنامج اليومي.
+ * تشغيل شاشة الجامع على التلفاز بخطوتين: ١) تلفاز ذكي بالرابط أو جهاز أندرويد (بوكس أو لوحي)  ٢) العنوان ورقم الجامع.
+ * الصوت دائماً من الهاتف (المئذنة)، والشاشة تعرض كل ما يُقرأ وحدها.
  */
 public class TvWizardActivity extends Activity {
     private static final int TV = 0, BOX = 1, HERE = 2;
@@ -45,11 +45,11 @@ public class TvWizardActivity extends Activity {
     private void head(int n, String question) {
         box.removeAllViews();
         sc.scrollTo(0, 0);
-        stepTv = Ui.text(this, "الخطوة " + HomeUi.ar(String.valueOf(n)) + " من ٣", 14, false, Ui.MUTED);
+        stepTv = Ui.text(this, "الخطوة " + HomeUi.ar(String.valueOf(n)) + " من ٢", 14, false, Ui.MUTED);
         box.addView(stepTv);
         LinearLayout bar = Ui.hbox(this);
         bar.setGravity(Gravity.CENTER);
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= 2; i++) {
             View d = new View(this);
             d.setBackground(HomeUi.rounded(this, i <= n ? Ui.GREEN : Ui.LINE, 3));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 6));
@@ -87,11 +87,21 @@ public class TvWizardActivity extends Activity {
     // ---------------------------------------------------------------- ١) أين ستعرض الشاشة؟
     private void step1() {
         head(1, "أين ستعرض الشاشة؟");
-        box.addView(option("📺", "تلفاز ذكي", "سامسونج أو LG أو أي تلفاز فيه متصفح إنترنت", v -> { kind = TV; step2(); }));
-        box.addView(option("📦", "جهاز أندرويد TV", "صندوق TV Box أو تلفاز بنظام أندرويد أو Google TV", v -> { kind = BOX; step2(); }));
-        box.addView(option("📱", "هذا الجهاز", "يعرض هذا الهاتف أو الجهاز اللوحي الشاشة مباشرة", v -> { kind = HERE; step2(); }));
-        box.addView(Ui.text(this, "التلفاز العادي الذي ليس فيه إنترنت يحتاج جهاز أندرويد TV صغيراً يُركَّب في منفذ HDMI.", 13, false, Ui.MUTED));
+        box.addView(option("📦", "جهاز أندرويد (الأفضل)", "بوكس أندرويد TV أو تلفاز Google TV أو جهاز لوحي — يعمل وحده دون تدخل", v -> {
+            kind = isTvDevice() ? HERE : BOX; step2(); }));
+        box.addView(option("📺", "تلفاز ذكي بالرابط", "سامسونج أو LG أو أي تلفاز فيه متصفح إنترنت", v -> { kind = TV; step2(); }));
+        box.addView(Ui.text(this, "التلفاز العادي يحتاج بوكس أندرويد صغيراً يُركَّب في منفذ HDMI. "
+                + "الصوت يبقى دائماً من الهاتف أو المكبّر الموصول به، والشاشة تعرض كل ما يُقرأ مع المواقيت والختمة والسباق والنعي والدعوات.", 13, false, Ui.MUTED));
+        box.addView(Ui.button(this, "أنا الآن على جهاز الشاشة نفسه", v -> { kind = HERE; step2(); }));
     }
+
+    /** هل هذا الجهاز تلفاز أو بوكس أندرويد TV؟ */
+    static boolean isTv(android.content.Context c) {
+        android.app.UiModeManager um = (android.app.UiModeManager) c.getSystemService(UI_MODE_SERVICE);
+        return um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
+    private boolean isTvDevice() { return isTv(this); }
 
     // ---------------------------------------------------------------- ٢) العنوان ورقم الجامع
     private void step2() {
@@ -123,7 +133,7 @@ public class TvWizardActivity extends Activity {
 
     /** هذا الجهاز هو الشاشة: هاتف المسؤول يعرض بياناته، وأي جهاز آخر يُربط برقم الجامع */
     private void here(String my) {
-        if (!my.isEmpty()) { TvLink.setLinked(this, ""); step3(); return; }
+        if (!my.isEmpty() && !isTvDevice()) { TvLink.setLinked(this, ""); startActivity(new Intent(this, MosqueTvActivity.class)); finish(); return; }
         head(2, "أدخل رقم الجامع");
         box.addView(Ui.text(this, "رقم الجامع ٦ خانات، يجده مسؤول الجامع أعلى صفحة «جامعي» في هاتفه. "
                 + "بعدها يعرض هذا الجهاز بيانات الجامع ويتحدّث وحده كلما عدّلها المسؤول.", 16, false, Ui.INK));
@@ -143,8 +153,20 @@ public class TvWizardActivity extends Activity {
             }
             if (b.length() != 6) { Ui.info(this, "رقم غير صحيح", "رقم الجامع ٦ خانات."); return; }
             TvLink.setLinked(this, b.toString());
-            startActivity(new Intent(this, MosqueTvActivity.class));
-            finish();
+            if (!isTvDevice()) { startActivity(new Intent(this, MosqueTvActivity.class)); finish(); return; }
+            // بوكس أو تلفاز: تشغيل دائم دون تدخل
+            Store.state(this).edit().putBoolean(MosqueTvActivity.K_AUTO, true).apply();
+            new android.app.AlertDialog.Builder(this).setTitle("تشغيل دائم دون تدخل")
+                    .setMessage("ليعود هذا الجهاز إلى شاشة الجامع وحده بعد انقطاع الكهرباء وبعد كل تحديث، "
+                            + "تُجعل شاشة الجامع الواجهة الرئيسية للجهاز.\n\nبعد الضغط على «تفعيل» اختر «شاشة الجامع» ثم «دائماً».")
+                    .setPositiveButton("تفعيل (موصى به)", (d, w) -> {
+                        MosqueTvActivity.setHome(this, true);
+                        try { startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); }
+                        catch (Exception ex) { startActivity(new Intent(this, MosqueTvActivity.class)); }
+                        finish();
+                    })
+                    .setNegativeButton("لاحقاً", (d, w) -> { startActivity(new Intent(this, MosqueTvActivity.class)); finish(); })
+                    .setCancelable(false).show();
         }));
         box.addView(Ui.button(this, "رجوع", v -> step1()));
     }
@@ -182,35 +204,15 @@ public class TvWizardActivity extends Activity {
                 startActivity(Intent.createChooser(sh, "إرسال العنوان"));
             }));
         } else {
-            box.addView(Ui.text(this, "١. ثبّت تطبيق «المئذنة الجعفرية» على جهاز أندرويد TV من Google Play.\n"
-                    + "٢. افتحه، ثم «جامعي» ← «عرض شاشة الجامع على هذا الجهاز».\n"
-                    + "٣. أدخل رقم جامعك:", 16, false, Ui.INK));
+            box.addView(Ui.text(this, "١. ثبّت تطبيق «المئذنة الجعفرية» على الجهاز من Google Play.\n"
+                    + "٢. افتحه، فيعرض نفسه شاشةً للجامع ويطلب رقم الجامع. أدخل:", 16, false, Ui.INK));
             box.addView(big(HomeUi.ar(my), 36));
-            box.addView(Ui.text(this, "بعدها يعرض الجهاز بيانات جامعك ويتحدّث وحده كلما عدّلتَ شيئاً من هاتفك.", 15, false, Ui.MUTED));
+            box.addView(Ui.text(this, "٣. وافق على «التشغيل التلقائي» حين يُسأل، فتعود الشاشة وحدها بعد انقطاع الكهرباء وبعد كل تحديث.\n\n"
+                    + "ليتحدّث التطبيق وحده: في Google Play على الجهاز ← الإعدادات ← «التحديث التلقائي للتطبيقات».\n"
+                    + "وأطفئ في الجهاز والتلفاز «توفير الطاقة» و«شاشة التوقف».", 15, false, Ui.MUTED));
         }
-        box.addView(Ui.primary(this, "التالي", v -> step3()));
+        box.addView(Ui.primary(this, "تمّ", v -> done()));
         box.addView(Ui.button(this, "رجوع", v -> step1()));
-    }
-
-    // ---------------------------------------------------------------- ٣) صوت البرنامج اليومي
-    private void step3() {
-        head(3, "البرنامج اليومي على الشاشة");
-        box.addView(Ui.text(this, "في وقت الأذان والدعاء والقرآن تعرض الشاشة النص بصفحة كاملة. من أين يُرفع الصوت؟", 16, false, Ui.INK));
-        int cur = TvProgram.mode(this);
-        String[][] o = {{"🚫", "لا يُعرض البرنامج على الشاشة", "تبقى الشاشة على المواقيت والختمة"},
-                {"📱", "الصوت من الهاتف (المئذنة)", "الشاشة تعرض النص فقط — الخيار المعتاد"},
-                {"🔊", "الصوت من الشاشة", "الشاشة تشغّل الصوت، ويتوقف الهاتف عن تشغيل هذه المقاطع"}};
-        for (int i = 0; i < o.length; i++) {
-            final int m = i;
-            LinearLayout op = option(o[i][0], o[i][1] + (i == cur ? "  ✓" : ""), o[i][2], v -> {
-                TvProgram.setMode(this, m);
-                android.content.Context app = getApplicationContext();
-                if (Store.state(this).getLong("tvPubAt", 0) != 0) new Thread(() -> TvLink.publish(app)).start();
-                done();
-            });
-            if (i == cur) op.setBackground(HomeUi.rounded(this, Color.parseColor(Ui.night ? "#1F3A2C" : "#E6F0EA"), 18));
-            box.addView(op);
-        }
     }
 
     private void done() {
@@ -219,9 +221,12 @@ public class TvWizardActivity extends Activity {
             finish();
             return;
         }
-        head(3, "تمّ ✓");
-        box.addView(Ui.text(this, "الشاشة جاهزة. كل تعديل تُجريه من هاتفك (الإعلان، الإقامة، النعي، الدعوات، الختمة، البرنامج) يصل إليها تلقائياً.\n\n"
-                + "إن أردت تحديثها فوراً فاضغط أي زر في جهاز تحكم التلفاز.", 16, false, Ui.INK));
+        head(2, "تمّ ✓");
+        box.addView(Ui.text(this, "الشاشة جاهزة، ولا تحتاج أي إعداد آخر:\n"
+                + "• كل ما يقرؤه هاتف المئذنة (الأذان والأدعية والقرآن) يظهر نصّه على الشاشة متتابعاً مع القارئ، والصوت من الهاتف.\n"
+                + "• في غير ذلك تعرض المواقيت والختمة والسباق والنعي والدعوات.\n"
+                + "• كل تعديل تُجريه من هاتفك يصلها وحده.", 16, false, Ui.INK));
+        box.addView(Ui.button(this, "📖 شرح بمثال", v -> startActivity(new Intent(this, TvHowActivity.class))));
         box.addView(Ui.primary(this, "إنهاء", v -> finish()));
     }
 }
