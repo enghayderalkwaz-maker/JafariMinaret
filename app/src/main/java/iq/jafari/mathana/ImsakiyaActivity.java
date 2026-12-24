@@ -33,9 +33,10 @@ public class ImsakiyaActivity extends BaseScreen {
     private int len;
     private View todayCard;
 
-    private static final String[] COLS = {"الإمساك", "الفجر", "الشروق", "الظهر", "المغرب", "العشاء", "منتصف الليل"};
+    /** أوقات الإمساكية: ما يحتاجه الصائم فقط */
+    private static final String[] COLS = {"الإمساك", "الفجر", "المغرب"};
     /** موضعا الإمساك والمغرب (الإفطار) في COLS */
-    private static final int K_IMSAK = 0, K_MAGHRIB = 4;
+    private static final int K_IMSAK = 0, K_MAGHRIB = 2;
 
     @Override String screenTitle() { return "إمساكية رمضان"; }
 
@@ -50,8 +51,7 @@ public class ImsakiyaActivity extends BaseScreen {
     /** الأوقات بالدقائق بترتيب COLS */
     private int[] times(Planner pl, LocalDate d) {
         int[] tm = pl.dayTimes(d);
-        return new int[]{tm[PrayerCalc.FAJR] - imsakMin(this), tm[PrayerCalc.FAJR], tm[PrayerCalc.SUNRISE], tm[PrayerCalc.DHUHR],
-                tm[PrayerCalc.MAGHRIB], tm[PrayerCalc.ISHA], tm[PrayerCalc.MIDNIGHT]};
+        return new int[]{tm[PrayerCalc.FAJR] - imsakMin(this), tm[PrayerCalc.FAJR], tm[PrayerCalc.MAGHRIB]};
     }
 
     private static String t(int m, Config c) {
@@ -115,17 +115,72 @@ public class ImsakiyaActivity extends BaseScreen {
             refresh();
         })), Ui.weight(1));
         box.addView(act);
-        box.addView(Ui.text(this, "بداية الشهر حسب تقويم التطبيق؛ إن ثبتت الرؤية بخلافه صحّحها من تبويب «التقويم» فتتحدّث الإمساكية.", 12, false, Ui.MUTED));
+        box.addView(Ui.text(this, "بداية الشهر حسب تقويم التطبيق؛ إن ثبتت الرؤية بخلافه صحّحها من «التقويم الهجري» فتتحدّث الإمساكية.", 12, false, Ui.MUTED));
 
-        // ---------------- أيام الشهر
+        // ---------------- جدول الشهر: اليوم، الميلادي، رمضان، الإمساك، الفجر، المغرب
         todayCard = null;
+        LinearLayout table = Ui.vbox(this);
+        GradientDrawable tg = new GradientDrawable();
+        tg.setCornerRadius(Ui.dp(this, 16));
+        tg.setColor(Ui.CARD);
+        table.setBackground(tg);
+        table.setElevation(Ui.dp(this, 2));
+        table.setClipToOutline(true);
+        table.addView(tableRow(new String[]{"اليوم", "الميلادي", "رمضان", "الإمساك", "الفجر", "المغرب"}, 0, false, false, false));
         for (int i = 0; i < len; i++) {
             LocalDate d = first.plusDays(i);
-            View card = dayCard(pl, c, i, d, d.equals(today), d.isBefore(today));
-            box.addView(card);
-            if (d.equals(today)) todayCard = card;
+            int[] tm = times(pl, d);
+            boolean td = d.equals(today), fri = d.getDayOfWeek() == java.time.DayOfWeek.FRIDAY;
+            View r = tableRow(new String[]{Ui.weekday(d.getDayOfWeek()), gShort(d), ar(i + 1), t(tm[0], c), t(tm[1], c), t(tm[2], c)}, 1, td, fri, d.isBefore(today));
+            table.addView(r);
+            if (td) todayCard = r;
         }
-        if (todayCard != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, todayCard.getTop() - Ui.dp(this, 80))));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tl.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
+        box.addView(table, tl);
+        box.addView(Ui.text(this, "اليوم مظلّل بالأصفر · أيام الجمعة بالأخضر الفاتح · الإمساك قبل الفجر بـ " + ar(imsakMin(this)) + " دقائق", 12, false, Ui.MUTED));
+        if (todayCard != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, table.getTop() + todayCard.getTop() - Ui.dp(this, 80))));
+    }
+
+    private static final float[] TW = {1.25f, 1.3f, 0.8f, 1f, 1f, 1f};
+
+    /** صف من جدول الإمساكية. kind: 0 رأس الجدول، 1 يوم */
+    private View tableRow(String[] cells, int kind, boolean today, boolean fri, boolean past) {
+        LinearLayout row = Ui.hbox(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int bg = kind == 0 ? (Ui.night ? Color.parseColor("#1F3A2C") : Color.parseColor("#E6F0EA"))
+                : today ? (Ui.night ? Color.parseColor("#3A3015") : Color.parseColor("#FFF6DB"))
+                : fri ? (Ui.night ? Color.parseColor("#1C2A22") : Color.parseColor("#F7FAF8")) : Ui.CARD;
+        row.setBackgroundColor(bg);
+        row.setPadding(Ui.dp(this, 4), Ui.dp(this, kind == 0 ? 12 : 11), Ui.dp(this, 4), Ui.dp(this, kind == 0 ? 12 : 11));
+        if (past && !today) row.setAlpha(0.55f);
+        for (int k = 0; k < cells.length; k++) {
+            boolean key = k == 3 || k == 5;
+            int col = kind == 0 ? (key ? Color.WHITE : Ui.GREEN) : key ? Ui.GREEN : k == 1 ? Ui.MUTED : Ui.INK;
+            TextView v = Ui.text(this, cells[k], kind == 0 ? 13 : (k == 1 ? 13 : 15), kind == 0 || key || k == 0 || k == 2, col);
+            v.setGravity(Gravity.CENTER);
+            v.setMaxLines(1);
+            v.setAutoSizeTextTypeUniformWithConfiguration(8, kind == 0 ? 13 : 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            if (kind == 0 && key) {
+                GradientDrawable kg = new GradientDrawable();
+                kg.setCornerRadius(Ui.dp(this, 8));
+                kg.setColor(Ui.GREEN);
+                v.setBackground(kg);
+                v.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 26), TW[k]);
+            lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+            row.addView(v, lp);
+        }
+        if (kind == 1 && !today) {
+            LinearLayout wrap = Ui.vbox(this);
+            wrap.addView(row);
+            View line = new View(this);
+            line.setBackgroundColor(Ui.LINE);
+            wrap.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            return wrap;
+        }
+        return row;
     }
 
     private View heroTime(String label, String time) {
@@ -149,77 +204,6 @@ public class ImsakiyaActivity extends BaseScreen {
         return b;
     }
 
-    private View dayCard(Planner pl, Config c, int i, LocalDate d, boolean today, boolean past) {
-        LinearLayout card = Ui.vbox(this);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(Ui.dp(this, 14));
-        g.setColor(today ? (Ui.night ? Color.parseColor("#1F3A2C") : Color.parseColor("#E7F3EC")) : Ui.CARD);
-        g.setStroke(Ui.dp(this, today ? 2 : 1), today ? Ui.GOLD : Ui.LINE);
-        card.setBackground(g);
-        int p = Ui.dp(this, 10);
-        card.setPadding(p, p, p, p);
-        if (past) card.setAlpha(0.6f);
-
-        LinearLayout head = Ui.hbox(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView num = Ui.text(this, ar(i + 1), 18, true, Color.WHITE);
-        num.setTextColor(Color.WHITE);
-        num.setGravity(Gravity.CENTER);
-        num.setIncludeFontPadding(false);
-        GradientDrawable ng = new GradientDrawable();
-        ng.setShape(GradientDrawable.OVAL);
-        ng.setColor(today ? Ui.GOLD : Ui.GREEN);
-        num.setBackground(ng);
-        int s = Ui.dp(this, 40);
-        head.addView(num, new LinearLayout.LayoutParams(s, s));
-        LinearLayout nm = Ui.vbox(this);
-        nm.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 4), 0);
-        nm.addView(Ui.text(this, Ui.weekday(d.getDayOfWeek()) + (today ? "  ● اليوم" : ""), 16, true, today ? Ui.GREEN : Ui.INK));
-        nm.addView(Ui.text(this, ar(i + 1) + " رمضان · " + gShort(d) + " " + ar(d.getYear()), 12, false, Ui.MUTED));
-        head.addView(nm, Ui.weight(1));
-        card.addView(head);
-
-        List<HEvent> evs = pl.eventsOn(d);
-        if (!evs.isEmpty()) {
-            TextView ev = Ui.text(this, "◆ " + evs.get(0).title, 12, true, Ui.GOLD);
-            ev.setPadding(0, Ui.dp(this, 6), 0, 0);
-            card.addView(ev);
-        }
-
-        int[] tm = times(pl, d);
-        LinearLayout row = Ui.hbox(this);
-        row.setPadding(0, Ui.dp(this, 8), 0, 0);
-        for (int k = 0; k < COLS.length; k++) {
-            boolean key = k == K_IMSAK || k == K_MAGHRIB;
-            LinearLayout chip = Ui.vbox(this);
-            chip.setGravity(Gravity.CENTER);
-            GradientDrawable cg = new GradientDrawable();
-            cg.setCornerRadius(Ui.dp(this, 10));
-            cg.setColor(key ? (Ui.night ? Color.parseColor("#26331F") : Color.parseColor("#FBF3DC")) : (Ui.night ? Color.parseColor("#1C2321") : Color.parseColor("#F4F1EA")));
-            chip.setBackground(cg);
-            chip.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-            TextView l = Ui.text(this, COLS[k], 10, false, key ? Ui.GOLD : Ui.MUTED);
-            l.setGravity(Gravity.CENTER);
-            l.setMaxLines(1);
-            l.setAutoSizeTextTypeUniformWithConfiguration(6, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            TextView v = Ui.text(this, t(tm[k], c), 14, true, key ? Ui.GREEN : Ui.INK);
-            v.setGravity(Gravity.CENTER);
-            v.setMaxLines(1);
-            v.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            chip.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 16)));
-            chip.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 22)));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.setMargins(Ui.dp(this, 1), 0, Ui.dp(this, 1), 0);
-            row.addView(chip, lp);
-        }
-        card.addView(row);
-
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cl.setMargins(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-        card.setLayoutParams(cl);
-        return card;
-    }
-
     // ---------------------------------------------------------------- الصورة
     private Typeface asset(String f, Typeface def) {
         try { return Typeface.createFromAsset(getAssets(), f); } catch (Exception e) { return def; }
@@ -232,7 +216,7 @@ public class ImsakiyaActivity extends BaseScreen {
             Typeface title = asset("fonts/ruqaa.ttf", Typeface.DEFAULT_BOLD);
             Typeface bold = asset("fonts/amiri_bold.ttf", Typeface.DEFAULT_BOLD);
             Typeface body = asset("fonts/naskh.ttf", Typeface.DEFAULT);
-            final int W = 1480, rowH = 54, top = 360, pad = 46;
+            final int W = 1080, rowH = 54, top = 360, pad = 40;
             int H = top + rowH * len + 170;
             Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(bmp);
@@ -261,8 +245,8 @@ public class ImsakiyaActivity extends BaseScreen {
             String mn = MosqueTvActivity.mosqueName(this);
             cv.drawText((mn.isEmpty() ? "" : mn + " · ") + c.city + " · بالمواقيت الجعفرية", W / 2f, 222, p);
 
-            String[] hdr = {"رمضان", "اليوم", "التاريخ", "الإمساك", "الفجر", "الشروق", "الظهر", "المغرب", "العشاء", "منتصف الليل"};
-            float[] w = {0.7f, 1.2f, 1.4f, 1f, 1f, 1f, 1f, 1f, 1f, 1.25f};
+            String[] hdr = {"اليوم", "الميلادي", "رمضان", "الإمساك", "الفجر", "المغرب"};
+            float[] w = TW;
             float sum = 0; for (float x : w) sum += x;
             float usable = W - 2 * pad;
             int y = top - 40;
@@ -283,14 +267,14 @@ public class ImsakiyaActivity extends BaseScreen {
                     p.setColor(fri ? Color.parseColor("#E7F1EC") : Color.parseColor("#F2ECDD"));
                     cv.drawRoundRect(new RectF(pad, y - rowH + 14, W - pad, y + 14), 14, 14, p);
                 }
-                String[] cells = {ar(r + 1), Ui.weekday(d.getDayOfWeek()), gShort(d), t(tm[0], c), t(tm[1], c), t(tm[2], c), t(tm[3], c), t(tm[4], c), t(tm[5], c), t(tm[6], c)};
+                String[] cells = {Ui.weekday(d.getDayOfWeek()), gShort(d), ar(r + 1), t(tm[0], c), t(tm[1], c), t(tm[2], c)};
                 x = W - pad;
                 for (int i = 0; i < cells.length; i++) {
                     float cw = usable * w[i] / sum;
-                    boolean key = i == 3 + K_IMSAK || i == 3 + K_MAGHRIB;
-                    p.setTypeface(i == 0 || key ? bold : body);
-                    p.setTextSize(i == 0 ? 30 : 28);
-                    p.setColor(i == 0 ? Color.parseColor("#8A6714") : key ? Color.parseColor("#0F5132") : Color.parseColor("#1C2A24"));
+                    boolean key = i == 3 || i == 5;
+                    p.setTypeface(i == 2 || key ? bold : body);
+                    p.setTextSize(i == 2 ? 30 : 28);
+                    p.setColor(i == 2 ? Color.parseColor("#8A6714") : key ? Color.parseColor("#0F5132") : Color.parseColor("#1C2A24"));
                     cv.drawText(cells[i], x - cw / 2f, y, p);
                     x -= cw;
                 }

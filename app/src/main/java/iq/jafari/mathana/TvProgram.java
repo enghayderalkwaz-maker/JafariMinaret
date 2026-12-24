@@ -149,6 +149,7 @@ final class TvProgram {
             Config cfg = Store.get(c);
             Planner pl = Store.planner(c);
             long from = pl.at(LocalDate.now(), 0) - 6 * 3_600_000L, to = from + DAYS * 86_400_000L;
+            int budget = net ? 6 : 0;   // عدد التسجيلات الجديدة التي تُحلَّل في هذا الإرسال (الباقي في الإرسال التالي)
             for (Planner.Slot s : pl.range(from, to)) {
                 if (s.skipped) continue;
                 long e = end(cfg, pl, s);
@@ -161,9 +162,16 @@ final class TvProgram {
                     String u = url(c, it, net);
                     if (!u.startsWith("https://") || u.length() > 600) u = "";   // القاعدة تقبل الروابط الآمنة فقط
                     if (u.isEmpty()) all = false;
-                    JSONObject x = new JSONObject().put("t", cut(it.title, 80)).put("d", Math.max(1000, it.durationMs))
-                            .put("tx", textKey(it.ref, s.kind == Planner.ADHAN));
+                    String tk = textKey(it.ref, s.kind == Planner.ADHAN);
+                    JSONObject x = new JSONObject().put("t", cut(it.title, 80)).put("d", Math.max(1000, it.durationMs)).put("tx", tk);
                     if (!u.isEmpty()) x.put("u", u);
+                    // توقيت الأسطر من صوت القارئ نفسه (يُحسب مرة لكل تسجيل ويُحفظ)
+                    if (!tk.isEmpty()) {
+                        int[] n = new int[2];
+                        String ts = TvSyncAudio.timing(c, it, tk, budget > 0, n);
+                        if (n[1] == 1) budget--;
+                        if (!ts.isEmpty() && ts.length() <= 8000) x.put("ts", ts).put("tn", n[0]);
+                    }
                     a.put(x);
                 }
                 if (a.length() == 0) continue;

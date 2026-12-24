@@ -59,8 +59,8 @@ import iq.jafari.mathana.core.PrayerCalc;
 
 public class MainActivity extends Activity {
     private static final int REQ_IMPORT = 10, REQ_EXPORT = 11, REQ_RESTORE = 12, REQ_PERM_LOC = 20, REQ_PERM_NOTIF = 21;
-    /** 0 يومي، 1 الجامع، 2 الأبواب، 3 الضبط — و4 الرزنامة، 5 صوت المئذنة (تُفتحان من الأبواب) */
-    private static final String[] TAB_TITLES = {"", "جامعي", "المزيد", "الضبط", "الرزنامة", "الأصوات والملفات", "الأذان والبرنامج"};
+    /** 0 يومي، 1 الجامع، 2 الأبواب، 3 الضبط — و4 التقويم الهجري، 5 صوت المئذنة (تُفتحان من الأبواب) */
+    private static final String[] TAB_TITLES = {"", "جامعي", "المزيد", "الضبط", "التقويم الهجري", "الأصوات والملفات", "الأذان والبرنامج"};
 
     private FrameLayout content;
     private LinearLayout tabBar;
@@ -439,37 +439,56 @@ public class MainActivity extends Activity {
         plp.topMargin = -Ui.dp(this, 30);
         box.addView(panel, plp);
 
-        // شريط المواقيت الخمسة
+        // ---------- شريط المواقيت: مربّعات كبيرة تتمرر جانبياً، والصلاة القادمة مميّزة ويبدأ الشريط عندها
         int[] five = {PrayerCalc.FAJR, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA};
         int nextIdx = -1;
         for (int k : five) if (nextIdx < 0 && tm[k] > nowMin) nextIdx = k;
         if (nextIdx < 0) nextIdx = PrayerCalc.FAJR;
-        LinearLayout strip = HomeUi.card(this);
-        strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setPadding(Ui.dp(this, 3), Ui.dp(this, 14), Ui.dp(this, 3), Ui.dp(this, 14));
-        // الشروق ومنتصف الليل بين الصلوات، بلون أهدأ لأنهما ليسا وقتي أذان
+        android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setClipToPadding(false);
+        LinearLayout strip = Ui.hbox(this);
+        strip.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 6));
         int[] seven = {PrayerCalc.FAJR, PrayerCalc.SUNRISE, PrayerCalc.DHUHR, PrayerCalc.ASR, PrayerCalc.MAGHRIB, PrayerCalc.ISHA, PrayerCalc.MIDNIGHT};
+        View nextCard = null;
         for (int k : seven) {
             boolean on = k == nextIdx;
             boolean minor = k == PrayerCalc.SUNRISE || k == PrayerCalc.MIDNIGHT;
             LinearLayout col = Ui.vbox(this);
-            col.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView n = Ui.text(this, k == PrayerCalc.MIDNIGHT ? "منتصف الليل" : PrayerCalc.NAMES[k], 12, on, on ? HomeUi.ACCENT : Ui.MUTED);
+            col.setGravity(Gravity.CENTER);
+            col.setBackground(HomeUi.rounded(this, on ? Ui.GREEN : Ui.CARD, 18));
+            col.setElevation(Ui.dp(this, 2));
+            col.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10));
+            TextView n = Ui.text(this, k == PrayerCalc.MIDNIGHT ? "منتصف الليل" : PrayerCalc.NAMES[k], 15, on, on ? Color.argb(230, 255, 255, 255) : Ui.MUTED);
             n.setGravity(Gravity.CENTER);
             n.setMaxLines(1);
-            n.setAutoSizeTextTypeUniformWithConfiguration(7, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            TextView t = Ui.text(this, HomeUi.ar(shortHm(tm[k], c.use24h)), 16, !minor, on ? HomeUi.ACCENT : minor ? Ui.MUTED : Ui.INK);
+            TextView t = Ui.text(this, HomeUi.ar(shortHm(tm[k], c.use24h)), 27, true, on ? Color.WHITE : minor ? Ui.MUTED : Ui.INK);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(1);
-            t.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            col.addView(n, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 18)));
-            col.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 26)));
+            t.setAutoSizeTextTypeUniformWithConfiguration(14, Math.round(27 * Math.min(1.25f, Ui.scale)), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            col.addView(n, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            col.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 38 * Math.min(1.25f, Ui.scale))));
+            if (on) {
+                TextView q = Ui.text(this, "القادمة", 11, true, Color.parseColor("#F3DC9A"));
+                q.setGravity(Gravity.CENTER);
+                col.addView(q);
+                nextCard = col;
+            }
             col.setOnClickListener(v -> startActivity(new Intent(this, ImsakiyaActivity.class)));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            clp.setMargins(1, 3, 1, 3);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(this, 92 * Math.min(1.2f, Ui.scale)), ViewGroup.LayoutParams.MATCH_PARENT);
+            clp.setMargins(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
             strip.addView(col, clp);
         }
-        panel.addView(strip);
+        hsv.addView(strip);
+        panel.addView(hsv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final View nc = nextCard;
+        if (nc != null) hsv.post(() -> {
+            int x = nc.getLeft() - (hsv.getWidth() - nc.getWidth()) / 2;
+            hsv.scrollTo(Math.max(0, x), 0);
+        });
+        TextView swipe = Ui.text(this, "‹ اسحب لترى باقي الأوقات · اضغط على أي وقت للإمساكية", 12, false, Ui.MUTED);
+        swipe.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 4));
+        panel.addView(swipe);
 
         // في شهر رمضان: بطاقة عدّاد الصلوات في الأعلى
         if (hd.m == 9) {
@@ -485,7 +504,12 @@ public class MainActivity extends Activity {
             panel.addView(sc);
         }
 
-        warnings(panel, c);
+        // الأذان على هاتفي: حالته بسطر واحد، وبضغطة يُفعَّل أو يُعدَّل
+        int onN = 0;
+        AudioItem mu = null;
+        for (int k : PrayerCalc.ADHAN_PRAYERS) if (c.adhanOn[k]) { onN++; if (mu == null) mu = c.audio(c.adhanAudio[k]); }
+        // ما ينقص الهاتف ليرفع الأذان بدقة: سطر واحد هادئ بدل التحذيرات الحمراء
+        if (onN > 0 || !c.programs.isEmpty()) fixRow(panel, c);
 
         String np = PlayerService.nowPlaying;
         if (np != null) {
@@ -497,7 +521,35 @@ public class MainActivity extends Activity {
             panel.addView(pc);
         }
 
-        // اليوم
+        // ---------- الأقسام: ستة أزرار كبيرة أول ما يُرى (جامعي والمزيد في الشريط السفلي)
+        android.content.SharedPreferences rp = getSharedPreferences("reader", MODE_PRIVATE);
+        int ls = rp.getInt("lastS", 0), la = rp.getInt("lastA", 0);
+        String sname = "";
+        try { if (ls > 0) sname = Content.surahs(this).get(ls - 1).name; } catch (Exception ignored) { }
+        final int fs = ls, fa = la;
+        String[] dua = duaOfDay(today, nowMin, maghrib);
+        panel.addView(HomeUi.sectionTitle(this, "الأقسام"));
+        HomeUi.bigGrid(this, panel, new Object[][]{
+                {"cal", "المواقيت", "والتقويم الهجري والإمساكية", (View.OnClickListener) v -> { tab = 4; render(); }, false},
+                {"quran", "المصحف", ls > 0 ? HomeUi.ar("استكمال: " + sname + " " + la) : "المصحف الشريف",
+                        (View.OnClickListener) v -> startActivity(fs > 0 ? new Intent(this, ReaderActivity.class).putExtra("surah", fs).putExtra("ayah", fa)
+                                : sec(SectionActivity.QURAN, "المصحف الشريف")), false},
+                {"dua", "الأدعية والزيارات", dua[1], (View.OnClickListener) v -> duaMenu(), false},
+                {"qibla", "القبلة", "اتجاه الكعبة المشرفة", go(QiblaActivity.class), false},
+                {"tasbih", "المسبحة", "التسبيح والأذكار", go(TasbihActivity.class), false},
+                {"users", "الختمة الجماعية", "استلم جزءاً واقرأه", go(GlobalKhatmaActivity.class), false}});
+
+        // ---------- سطر الأذان على هاتفي
+        LinearLayout adc = HomeUi.card(this);
+        adc.addView(HomeUi.listRow(this, "bell", onN > 0 ? Ui.GREEN : Ui.RED, "الأذان على هاتفي",
+                onN > 0 ? "مفعّل لـ " + HomeUi.ar(String.valueOf(onN)) + (onN >= 3 && onN <= 10 ? " أوقات" : " وقت") + (mu != null ? " · " + mu.title : "")
+                        : "غير مفعّل — اضغط لتفعيله",
+                HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> adhanQuick()));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 4));
+        panel.addView(adc, alp);
+
+        // ---------- اليوم: المناسبة القادمة ودعاء اليوم (المصحف صار زراً في الأقسام)
         panel.addView(HomeUi.sectionTitle(this, "اليوم"));
         LinearLayout today_ = HomeUi.card(this);
         HEvent ev = null; int evIn = 0;
@@ -513,46 +565,10 @@ public class MainActivity extends Activity {
                     HomeUi.ar(String.valueOf(ed.d)) + " " + Hijri.fullName(ed.m) + " · " + when, null, v -> { tab = 4; render(); }));
             today_.addView(HomeUi.line(this));
         }
-        android.content.SharedPreferences rp = getSharedPreferences("reader", MODE_PRIVATE);
-        int ls = rp.getInt("lastS", 0), la = rp.getInt("lastA", 0);
-        String sname = "";
-        try { if (ls > 0) sname = Content.surahs(this).get(ls - 1).name; } catch (Exception ignored) { }
-        final int fs = ls, fa = la;
-        today_.addView(HomeUi.listRow(this, "quran", Ui.GREEN, ls > 0 ? "استكمال القراءة: " + sname : "المصحف الشريف",
-                ls > 0 ? HomeUi.ar("الآية " + la + " · الجزء " + juzOf(ls, la)) : "ابدأ القراءة من سورة الفاتحة", null,
-                v -> startActivity(fs > 0 ? new Intent(this, ReaderActivity.class).putExtra("surah", fs).putExtra("ayah", fa)
-                        : new Intent(this, ReaderActivity.class).putExtra("surah", 1))));
-        today_.addView(HomeUi.line(this));
-        String[] dua = duaOfDay(today, nowMin, maghrib);
         today_.addView(HomeUi.listRow(this, "dua", Ui.GREEN, dua[1], dua[2],
                 HomeUi.playButton(this, v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("id", dua[0]))),
                 v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("id", dua[0]))));
         panel.addView(today_);
-
-        // الأذان على هاتفي: حالته بسطر واحد، وبضغطة يُفعَّل أو يُعدَّل
-        int onN = 0;
-        AudioItem mu = null;
-        for (int k : PrayerCalc.ADHAN_PRAYERS) if (c.adhanOn[k]) { onN++; if (mu == null) mu = c.audio(c.adhanAudio[k]); }
-        LinearLayout adc = HomeUi.card(this);
-        adc.addView(HomeUi.listRow(this, "bell", onN > 0 ? Ui.GREEN : Ui.RED, "الأذان على هاتفي",
-                onN > 0 ? "مفعّل لـ " + HomeUi.ar(String.valueOf(onN)) + (onN >= 3 && onN <= 10 ? " أوقات" : " وقت") + (mu != null ? " · " + mu.title : "")
-                        : "غير مفعّل — اضغط لتفعيله",
-                HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> adhanQuick()));
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        alp.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-        panel.addView(adc, alp);
-
-        // ستة أزرار كبيرة فقط، والباقي في «المزيد»
-        panel.addView(HomeUi.sectionTitle(this, "الأقسام"));
-        HomeUi.bigGrid(this, panel, new Object[][]{
-                {"cal", "المواقيت", "والرزنامة", (View.OnClickListener) v -> { tab = 4; render(); }, false},
-                {"quran", "المصحف", ls > 0 ? "استكمال: " + sname : "المصحف الشريف",
-                        (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف")), false},
-                {"dua", "الأدعية والزيارات", "والمناجاة والأعمال", (View.OnClickListener) v -> duaMenu(), false},
-                {"dome", "جامعي", Role.manager(this) ? "أدوات الجامع" : "إعلانات جامعي وختمته",
-                        (View.OnClickListener) v -> { tab = 1; render(); }, true},
-                {"qibla", "القبلة", "اتجاه الكعبة المشرفة", go(QiblaActivity.class), false},
-                {"grid", "المزيد", "جميع الأقسام", (View.OnClickListener) v -> { tab = 2; render(); }, false}});
         updateCountdown();
     }
 
@@ -602,14 +618,48 @@ public class MainActivity extends Activity {
         slp.setMargins(0, Ui.dp(this, 10), 0, 0);
         box.addView(st, slp);
 
+        // سباق الخير: زر ذهبي واضح، يفتح صفحة المشاركة والترتيب
+        LinearLayout race = Ui.hbox(this);
+        race.setGravity(Gravity.CENTER_VERTICAL);
+        race.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TR_BL,
+                new int[]{Color.parseColor("#7A5A00"), Color.parseColor("#B8860B")}));
+        ((android.graphics.drawable.GradientDrawable) race.getBackground()).setCornerRadius(Ui.dp(this, 20));
+        race.setElevation(Ui.dp(this, 2));
+        race.setPadding(hp, hp, hp, hp);
+        race.addView(HomeUi.icon(this, "trophy", Color.WHITE, 36));
+        LinearLayout rt = Ui.vbox(this);
+        rt.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+        rt.addView(Ui.text(this, "سباق الخير بين الجوامع", 18, true, Color.WHITE));
+        rt.addView(Ui.text(this, my.isEmpty() ? "يشارك بعد تسجيل الجامع"
+                : Race.enabledCached(this, my) ? "جامعكم مشارك ✓ — اضغط لعرض الترتيب" : "جامعكم غير مشارك — اضغط للمشاركة", 14, false, Color.argb(235, 255, 255, 255)));
+        race.addView(rt, Ui.weight(1));
+        race.addView(HomeUi.icon(this, "chev", Color.WHITE, 20));
+        race.setClickable(true);
+        race.setFocusable(true);
+        race.setOnClickListener(v -> startActivity(new Intent(this, RaceActivity.class)));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.setMargins(0, Ui.dp(this, 12), 0, 0);
+        box.addView(race, rlp);
+
         box.addView(HomeUi.sectionTitle(this, "ماذا تريد أن تفعل؟"));
-        HomeUi.bigGrid(this, box, new Object[][]{
-                {"users", "نعي وفاتحة", "يُبثّ في المئذنة ويظهر على الشاشة", go(NaeiActivity.class), true},
-                {"image", "بطاقة دعوة", "أو نعي أو ترحيب", go(PosterListActivity.class), false},
-                {"bell", "إعلان للمصلّين", "يصلهم إشعاراً", go(MosqueNewsActivity.class), false},
-                {"bookopen", "ختمة الجامع", "الأجزاء والإهداء", go(MosqueKhatmaActivity.class), false},
-                {"tv", "عرض الشاشة", "على التلفاز", go(TvWizardActivity.class), false},
+        // قبل تسجيل الجامع تظهر الأدوات باهتة ليعرف ما ينتظره، وتطلب التسجيل عند الضغط
+        boolean reg = !my.isEmpty();
+        LinearLayout tools = Ui.vbox(this);
+        HomeUi.bigGrid(this, tools, new Object[][]{
+                {"users", "نعي وفاتحة", "يُبثّ في المئذنة ويظهر على الشاشة", need(reg, go(NaeiActivity.class)), reg},
+                {"image", "بطاقة دعوة", "أو نعي أو ترحيب", need(reg, go(PosterListActivity.class)), false},
+                {"bell", "إعلان للمصلّين", "يصلهم إشعاراً", need(reg, go(MosqueNewsActivity.class)), false},
+                {"bookopen", "ختمة الجامع", "الأجزاء والإهداء", need(reg, go(MosqueKhatmaActivity.class)), false},
+                {"tv", "عرض الشاشة", "على التلفاز", need(reg, go(TvWizardActivity.class)), false},
                 {"speaker", "برنامج المئذنة", "الأذان والأدعية والقرآن", (View.OnClickListener) v -> { tab = 6; render(); }, false}});
+        if (!reg) tools.setAlpha(0.55f);
+        box.addView(tools);
+        if (!reg) {
+            TextView nt = Ui.text(this, "تعمل هذه الأدوات بعد تسجيل الجامع", 13, false, Ui.MUTED);
+            nt.setGravity(Gravity.CENTER);
+            nt.setPadding(0, Ui.dp(this, 8), 0, 0);
+            box.addView(nt);
+        }
 
         LinearLayout more = HomeUi.card(this);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -630,6 +680,14 @@ public class MainActivity extends Activity {
                 HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> startActivity(new Intent(this, GuideActivity.class))));
         box.addView(more, mlp);
         warnings(box, c);
+    }
+
+    /** أداة تحتاج جامعاً مسجّلاً: قبل التسجيل تشرح ذلك بدل أن تفتح */
+    private View.OnClickListener need(boolean reg, View.OnClickListener l) {
+        return reg ? l : v -> new android.app.AlertDialog.Builder(this).setTitle("سجّل جامعك أولاً")
+                .setMessage("تعمل هذه الأداة بعد تسجيل الجامع، فيحصل على رقم من ٦ خانات يتابعه به المصلّون وتعمل به الشاشة.")
+                .setPositiveButton("تسجيل الجامع", (d, w) -> startActivity(new Intent(this, MosqueNewsActivity.class)))
+                .setNegativeButton("رجوع", null).show();
     }
 
     private LinearLayout stat(String label, String value, boolean ok) {
@@ -671,8 +729,7 @@ public class MainActivity extends Activity {
         HomeUi.bigGrid(this, box, new Object[][]{
                 {"bell", "إعلانات جامعي", "الفاتحة والمجالس والمواعيد", go(MosqueNewsActivity.class), true},
                 {"bookopen", "ختمة الجامع", "استلم جزءاً واقرأه", go(MosqueKhatmaActivity.class), false},
-                {"users", "الختمة الجماعية", "لكل المؤمنين", go(GlobalKhatmaActivity.class), false},
-                {"heart", "الصلاة على محمد وآل محمد", "عدّاد الصلوات", go(SalawatActivity.class), false}});
+                {"heart", "الصلاة على محمد وآل محمد", "تُحسب لجامعك في سباق الخير", go(SalawatActivity.class), false}});
         LinearLayout rc = HomeUi.card(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, Ui.dp(this, 16), 0, 0);
@@ -760,7 +817,25 @@ public class MainActivity extends Activity {
 
     // =================================================================== الأبواب
     private void sections(LinearLayout box) {
-        // كل قسم في مكان واحد فقط. أدوات إدارة الجامع في «جامعي» عند المسؤول
+        // مربّع البحث أولاً: الناس تعرف اسم الدعاء لا القسم الذي هو فيه
+        LinearLayout sb = Ui.hbox(this);
+        sb.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable sg = HomeUi.rounded(this, Ui.CARD, 22);
+        sg.setStroke(Math.max(2, Ui.dp(this, 2)), Ui.GREEN);
+        sb.setBackground(sg);
+        int sp = Ui.dp(this, 14);
+        sb.setPadding(sp, sp, sp, sp);
+        sb.addView(HomeUi.icon(this, "search", Ui.GREEN, 24));
+        TextView sh = Ui.text(this, "ابحث: دعاء كميل، سورة يس، زيارة عاشوراء…", 17, false, Ui.MUTED);
+        sh.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        sb.addView(sh, Ui.weight(1));
+        sb.setClickable(true);
+        sb.setFocusable(true);
+        sb.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
+        LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbl.setMargins(0, 0, 0, Ui.dp(this, 6));
+        box.addView(sb, sbl);
+        // كل قسم في مكان واحد فقط. أدوات إدارة الجامع في «جامعي» عند المسؤول، والصلوات على محمد وآل محمد في «جامعي» لأنها تُحسب للجامع
         HomeUi.group(this, box, "الأذان والبرنامج على هاتفي", new Object[][]{
                 {"bell", "الأذان", (View.OnClickListener) v -> adhanQuick()},
                 {"speaker", "برنامج التشغيل", (View.OnClickListener) v -> { tab = 6; render(); }},
@@ -769,8 +844,7 @@ public class MainActivity extends Activity {
                 {"quran", "المصحف الشريف", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
-                {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)},
-                {"users", "الختمة الجماعية", go(GlobalKhatmaActivity.class)}});
+                {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)}});
         HomeUi.group(this, box, "الأدعية والذكر", new Object[][]{
                 {"dua", "الأدعية", (View.OnClickListener) v -> startActivity(sec("dua", "الأدعية"))},
                 {"pin", "الزيارات", (View.OnClickListener) v -> startActivity(sec("ziyarat", "الزيارات"))},
@@ -781,10 +855,9 @@ public class MainActivity extends Activity {
                 {"feather", "الأوراد", go(AdhkarActivity.class)},
                 {"tasbih", "المسبحة", go(TasbihActivity.class)},
                 {"check", "الصلوات", (View.OnClickListener) v -> startActivity(sec("salat", "الصلوات"))},
-                {"sun", "الباقيات الصالحات", (View.OnClickListener) v -> startActivity(sec("baqiyat", "الباقيات الصالحات"))},
-                {"heart", "الصلاة على محمد وآل محمد", go(SalawatActivity.class)}});
+                {"sun", "الباقيات الصالحات", (View.OnClickListener) v -> startActivity(sec("baqiyat", "الباقيات الصالحات"))}});
         HomeUi.group(this, box, "المواقيت والتقويم", new Object[][]{
-                {"cal", "الرزنامة", (View.OnClickListener) v -> { tab = 4; render(); }},
+                {"cal", "التقويم الهجري", (View.OnClickListener) v -> { tab = 4; render(); }},
                 {"moon", "إمساكية رمضان", go(ImsakiyaActivity.class)},
                 {"convert", "محوّل التاريخ", go(DateConvertActivity.class)},
                 {"qibla", "اتجاه القبلة", go(QiblaActivity.class)},
@@ -923,6 +996,66 @@ public class MainActivity extends Activity {
                     return;
                 }
             }
+        }
+    }
+
+    /** ما ينقص الهاتف ليرفع الأذان بدقة (منبّهات دقيقة، توفير البطارية، الإشعارات، صوت الأذان) */
+    private List<String> missing(Config c) {
+        List<String> m = new java.util.ArrayList<>();
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) m.add("exact");
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (!pm.isIgnoringBatteryOptimizations(getPackageName())) m.add("battery");
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) m.add("notif");
+        for (int k : PrayerCalc.ADHAN_PRAYERS) if (c.adhanOn[k] && c.audio(c.adhanAudio[k]) == null) { m.add("audio"); break; }
+        return m;
+    }
+
+    /** سطر واحد هادئ بدل التحذيرات الحمراء: بضغطة يُصلَح أول نقص، ثم التالي في المرة التالية */
+    private void fixRow(LinearLayout box, Config c) {
+        List<String> m = missing(c);
+        if (m.isEmpty()) return;
+        LinearLayout w = Ui.hbox(this);
+        w.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable g = HomeUi.rounded(this, Color.parseColor(Ui.night ? "#3A3015" : "#FFF6DB"), 16);
+        g.setStroke(Math.max(1, Ui.dp(this, 1)), Color.parseColor("#F0D58A"));
+        w.setBackground(g);
+        int p = Ui.dp(this, 12);
+        w.setPadding(p, p, p, p);
+        w.addView(Ui.text(this, "🔔", 20, false, Ui.INK));
+        TextView t = Ui.text(this, "حتى يرفع هاتفك الأذان في وقته بالضبط: اضغط هنا"
+                + (m.size() > 1 ? " (" + HomeUi.ar(String.valueOf(m.size())) + " خطوات قصيرة)" : " (خطوة واحدة)"), 14, false, Color.parseColor(Ui.night ? "#F3DC9A" : "#6B5205"));
+        t.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        w.addView(t, Ui.weight(1));
+        w.setClickable(true);
+        w.setFocusable(true);
+        w.setOnClickListener(v -> fixNext(c));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        box.addView(w, lp);
+    }
+
+    private void fixNext(Config c) {
+        List<String> m = missing(c);
+        if (m.isEmpty()) { render(); return; }
+        switch (m.get(0)) {
+            case "exact":
+                Ui.info(this, "المنبّهات الدقيقة", "ستُفتح صفحة الإذن: فعّل «السماح بضبط المنبّهات»، ثم ارجع إلى التطبيق.");
+                h.postDelayed(this::requestExactAlarms, 1800);
+                break;
+            case "battery":
+                Ui.info(this, "توفير البطارية", "ستُفتح قائمة التطبيقات: اختر «كل التطبيقات»، ثم «المئذنة الجعفرية»، ثم «عدم التحسين» أو «غير مقيّد»، ثم ارجع إلى التطبيق.");
+                h.postDelayed(() -> {
+                    try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                    catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+                }, 2500);
+                break;
+            case "notif":
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIF);
+                break;
+            default:
+                Ui.info(this, "صوت الأذان", "لم يُختر صوت لبعض الأوقات. اختر المؤذن من «الضبط».");
+                tab = 3; render();
         }
     }
 

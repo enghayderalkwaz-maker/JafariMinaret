@@ -84,6 +84,15 @@ final class TvLink {
             String sig = j.toString().replaceAll("\"upd\":\\{[^}]*\\}", "");
             String url = Counter.db(c) + "/tv/" + code + ".json?auth=" + MosqueNews.token(c);
             MosqueNews.Resp r = MosqueNews.http("PUT", url, j.toString());
+            if ((r.code == 401 || r.code == 403) && j.has("prog")) {
+                // قواعد أقدم لا تعرف توقيت الأسطر: نرسل البرنامج دونه أولاً
+                JSONArray pg = j.optJSONArray("prog");
+                for (int i = 0; pg != null && i < pg.length(); i++) {
+                    JSONArray it = pg.optJSONObject(i).optJSONArray("a");
+                    for (int k = 0; it != null && k < it.length(); k++) { it.optJSONObject(k).remove("ts"); it.optJSONObject(k).remove("tn"); }
+                }
+                r = MosqueNews.http("PUT", url, j.toString());
+            }
             if ((r.code == 401 || r.code == 403) && (j.has("prog") || j.has("pm") || j.has("cards"))) {
                 // قواعد القاعدة القديمة لا تعرف البرنامج اليومي والبطاقات: نرسل الباقي حتى لا تتوقف الشاشة
                 j.remove("prog"); j.remove("pm"); j.remove("cards");

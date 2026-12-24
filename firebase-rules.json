@@ -199,6 +199,12 @@
                 "u": {
                   ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().beginsWith('https://')"
                 },
+                "ts": {
+                  ".validate": "newData.isString() && newData.val().length <= 8000"
+                },
+                "tn": {
+                  ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 1500"
+                },
                 "$o": {
                   ".validate": false
                 }

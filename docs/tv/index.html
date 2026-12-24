@@ -539,6 +539,22 @@
     return w.length - 1;
   }
   var ADHAN_W = ADHAN.map(function (x, i) { return weight(x) * ADHAN_REP[i]; });
+  var ADHAN_UNITS = ADHAN_REP.reduce(function (a, b) { return a + b; }, 0);
+  function adhanPhrase(u) { var acc = 0; for (var i = 0; i < ADHAN_REP.length; i++) { acc += ADHAN_REP[i]; if (u < acc) return i; } return ADHAN.length - 1; }
+  // توقيت الأسطر المحسوب من صوت القارئ نفسه في هاتف المسؤول (أعشار الثانية، فروقاً متتالية)
+  var tsRaw = null, tsVal = null;
+  function synced(it, n, offset) {
+    if (!it || !it.ts || it.tn !== n || n < 2) return -1;
+    if (it.ts !== tsRaw) {
+      tsRaw = it.ts; tsVal = [];
+      var p = String(it.ts).split(','), acc = 0;
+      for (var i = 0; i < p.length; i++) { acc += parseInt(p[i], 10) || 0; tsVal.push(acc * 100); }
+    }
+    if (!tsVal || tsVal.length !== n + 1) return -1;
+    var r = 0;
+    for (var k = 0; k < n; k++) { if (tsVal[k] <= offset) r = k; else break; }
+    return r;
+  }
   function arr(o) { if (!o) return []; if (o.length !== undefined) return o; var r = [], k; for (k in o) if (o.hasOwnProperty(k)) r[+k] = o[k]; return r; }
   function current(prog, now) {
     prog = arr(prog);
@@ -660,7 +676,8 @@
         }
         $('npGrid').innerHTML = g;
       }
-      var cur = lineAt(ADHAN_W, frac);
+      var su = synced(it, ADHAN_UNITS, np.offset);
+      var cur = su >= 0 ? adhanPhrase(su) : lineAt(ADHAN_W, frac);
       for (var i = 0; i < ADHAN.length; i++) $('ph' + i).className = 'ph' + (i === cur ? ' cur' : i < cur ? ' d' : '');
     } else {
       $('npGrid').style.display = 'none';
@@ -671,7 +688,8 @@
         $('npPlain').style.whiteSpace = 'pre-line';
       } else {
         $('npPlain').style.display = 'none'; $('npLines').style.display = 'flex';
-        var cl = lineAt(lines.w, frac), h = '';
+        var sy = synced(it, lines.length, np.offset);
+        var cl = sy >= 0 ? sy : lineAt(lines.w, frac), h = '';
         for (var j = cl - 2; j <= cl + 2; j++) {
           var dd = Math.abs(j - cl);
           h += '<div class="ln' + (dd === 0 ? ' cur' : dd === 1 ? ' near' : '') + '">' + (j >= 0 && j < lines.length ? esc(lines[j]) : '&nbsp;') + '</div>';

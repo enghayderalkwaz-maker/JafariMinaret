@@ -125,6 +125,15 @@
             android:exported="false" />
 
         <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
+            android:name=".RaceActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MosqueNewsActivity"
             android:exported="false" />
 

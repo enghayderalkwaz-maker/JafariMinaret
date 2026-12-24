@@ -232,8 +232,8 @@ final class TvPlayerPanel {
         } else csTv.setText(MosqueTvActivity.ar(Ui.gdate(LocalDate.now())));
 
         double frac = np.fileDur > 0 ? (double) np.offset / np.fileDur : 0;
-        if (adhan) showAdhan(frac);
-        else showLines(tx, frac, it == null ? title : it.optString("t", title));
+        if (adhan) showAdhan(frac, it, np.offset);
+        else showLines(tx, frac, it == null ? title : it.optString("t", title), it, np.offset);
 
         double sf = np.total > 0 ? Math.min(1, (double) np.elapsed / np.total) : 0;
         ((LinearLayout.LayoutParams) fill.getLayoutParams()).weight = (float) sf;
@@ -253,11 +253,26 @@ final class TvPlayerPanel {
         return MosqueTvActivity.ar(r);
     }
 
-    private void showAdhan(double frac) {
+    // ---------------------------------------------------------------- التوقيت من صوت القارئ
+    private String tsRaw = null;
+    private long[] tsVal = null;
+
+    /** رقم السطر حسب التوقيت المحسوب من التسجيل نفسه، أو -1 إن لم يتوفر أو لم يطابق عدد الأسطر */
+    private int synced(JSONObject it, int n, long offset) {
+        if (it == null || n < 2) return -1;
+        String raw = it.optString("ts", "");
+        if (raw.isEmpty() || it.optInt("tn", -1) != n) return -1;
+        if (!raw.equals(tsRaw)) { tsRaw = raw; tsVal = TvSync.decode(raw); }
+        if (tsVal == null || tsVal.length != n + 1) return -1;
+        return TvSync.lineAt(tsVal, offset);
+    }
+
+    private void showAdhan(double frac, JSONObject it, long offset) {
         linesBox.setVisibility(View.GONE);
         plain.setVisibility(View.GONE);
         grid.setVisibility(View.VISIBLE);
-        int cur = TvProgram.lineAt(TvProgram.adhanWeights(), frac);
+        int units = TvSync.adhanUnits().length, u = synced(it, units, offset);
+        int cur = u >= 0 ? TvSync.adhanPhrase(u) : TvProgram.lineAt(TvProgram.adhanWeights(), frac);
         for (int i = 0; i < cell.length; i++) {
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(px(18));
@@ -272,7 +287,7 @@ final class TvPlayerPanel {
         }
     }
 
-    private void showLines(String tx, double frac, String title) {
+    private void showLines(String tx, double frac, String title, JSONObject it, long offset) {
         grid.setVisibility(View.GONE);
         if (!tx.equals(linesKey)) {
             // قراءة النص (والمصحف أول مرة) في الخلفية حتى لا تتقطع الشاشة
@@ -297,7 +312,8 @@ final class TvPlayerPanel {
         linesBox.setVisibility(View.VISIBLE);
         boolean quran = tx.startsWith("Q:") || tx.startsWith("J:") || tx.startsWith("H:");
         Typeface face = Fonts.typeface(a, quran ? "q" : "d");
-        int cur = TvProgram.lineAt(w, frac);
+        int sy = synced(it, lines.size(), offset);
+        int cur = sy >= 0 ? sy : TvProgram.lineAt(w, frac);
         for (int i = 0; i < lineTv.length; i++) {
             int k = cur - 2 + i;
             TextView t = lineTv[i];

@@ -276,7 +276,8 @@ final class HomeUi {
         String cdLabel = "", cdNum = "", cdAt = "";
         Typeface numFace = Typeface.DEFAULT_BOLD;
         private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG),
-                txt = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+                txt = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG),
+                lit = new Paint(Paint.ANTI_ALIAS_FLAG), litHalo = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         SunArc(Context c) {
             super(c);
@@ -285,6 +286,16 @@ final class HomeUi {
             arc.setColor(Color.argb(220, 255, 255, 255));
             arc.setStrokeCap(Paint.Cap.ROUND);
             arc.setShadowLayer(Ui.dp(c, 3), 0, 0, Color.argb(90, 0, 0, 0));
+            // الجزء الذي مرّت عليه الشمس: خط ذهبي مضيء مع هالة
+            lit.setStyle(Paint.Style.STROKE);
+            lit.setStrokeWidth(Ui.dp(c, 3.5f));
+            lit.setStrokeCap(Paint.Cap.ROUND);
+            lit.setColor(Color.parseColor("#FFD879"));
+            lit.setShadowLayer(Ui.dp(c, 6), 0, 0, Color.argb(230, 255, 200, 90));
+            litHalo.setStyle(Paint.Style.STROKE);
+            litHalo.setStrokeWidth(Ui.dp(c, 11));
+            litHalo.setStrokeCap(Paint.Cap.ROUND);
+            litHalo.setColor(Color.argb(60, 255, 214, 120));
             dot.setColor(Color.WHITE);
             txt.setColor(Color.WHITE);
             txt.setShadowLayer(Ui.dp(c, 4), 0, 0, Color.argb(170, 0, 0, 0));
@@ -314,6 +325,14 @@ final class HomeUi {
             boolean day = now >= sunrise && now <= maghrib;
             arc.setPathEffect(day ? null : new DashPathEffect(new float[]{Ui.dp(c, 4), Ui.dp(c, 6)}, 0));
             cv.drawArc(ov, 180, 180, false, arc);
+            if (day) {
+                // من الشروق (يمين القوس) حتى موضع الشمس الآن
+                float deg = 180f * frac(now);
+                if (deg > 0.5f) {
+                    cv.drawArc(ov, -deg, deg, false, litHalo);
+                    cv.drawArc(ov, -deg, deg, false, lit);
+                }
+            }
             float d = Ui.dp(c, 4.5f);
             float[] fr = {frac(sunrise), frac(dhuhr), frac(asr), frac(maghrib)};
             float[][] p = new float[4][];
