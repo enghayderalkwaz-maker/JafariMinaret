@@ -856,11 +856,16 @@ public class MainActivity extends Activity {
                 {"bell", "الأذان", (View.OnClickListener) v -> adhanQuick()},
                 {"speaker", "برنامج التشغيل", (View.OnClickListener) v -> { tab = 6; render(); }},
                 {"music", "الأصوات والمؤذنون", (View.OnClickListener) v -> { tab = 5; render(); }}});
-        HomeUi.group(this, box, "القرآن الكريم", new Object[][]{
+        // الختمة المسموعة: للمسؤول في «جامعي» فقط، وللمصلّي هنا
+        Object[][] quranItems = Role.manager(this) ? new Object[][]{
+                {"quran", "القرآن الكريم", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "القرآن الكريم"))},
+                {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
+                {"search", "البحث في القرآن", go(QuranSearchActivity.class)}} : new Object[][]{
                 {"quran", "القرآن الكريم", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "القرآن الكريم"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
-                {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)}});
+                {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)}};
+        HomeUi.group(this, box, "القرآن الكريم", quranItems);
         HomeUi.group(this, box, "الأدعية والذكر", new Object[][]{
                 {"dua", "الأدعية", (View.OnClickListener) v -> startActivity(sec("dua", "الأدعية"))},
                 {"pin", "الزيارات", (View.OnClickListener) v -> startActivity(sec("ziyarat", "الزيارات"))},

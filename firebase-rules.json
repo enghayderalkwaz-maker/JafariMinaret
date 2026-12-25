@@ -519,6 +519,24 @@
           ".validate": false
         }
       }
+    },
+    "tvon": {
+      ".read": true,
+      "$code": {
+        "$id": {
+          ".write": "$code.matches(/^[0-9]{6}$/) && $id.matches(/^[a-z0-9]{6,16}$/) && root.child('mosques').child($code).exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['t'])",
+          "t": {
+            ".validate": "newData.val() == now"
+          },
+          "s": {
+            ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

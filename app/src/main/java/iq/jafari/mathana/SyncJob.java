@@ -36,6 +36,7 @@ public class SyncJob extends JobService {
                 Context app = getApplicationContext();
                 HijriLive.check(app);                                   // إعلان بداية الشهر من المشرف
                 TvLink.autoPublish(app);
+                AdminAlert.check(app);                                  // للمشرف فقط: عدد الشاشات مقابل حد الخطة المجانية
                 Race.flush(app);                                        // صلوات لم تُرسل بعد                                // مواقيت شاشة الجامع المربوطة لاسلكياً
                 long last = Store.state(app).getLong("fullSyncAt", 0);
                 if (System.currentTimeMillis() - last < FULL - 10 * 60_000L) return;

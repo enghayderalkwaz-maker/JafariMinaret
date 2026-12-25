@@ -813,6 +813,7 @@ public class MosqueTvActivity extends Activity {
         active = false;
         h.removeCallbacks(tick);
         if (player != null) player.hide();
+        TvStream.stop();
     }
 
     // ---------------------------------------------------------------- البرنامج اليومي على الشاشة
@@ -821,9 +822,11 @@ public class MosqueTvActivity extends Activity {
     private volatile long liveAt;
     private volatile boolean liveBusy;
 
-    /** للجهاز المربوط برقم جامع: يسأل كل دقيقة عمّا يُقرأ الآن في هاتف المئذنة */
+    /** للجهاز المربوط برقم جامع: ما يُقرأ الآن في هاتف المئذنة — فوراً بالاتصال المفتوح، وإلا بالسؤال كل دقيقة */
     private org.json.JSONObject linkLive(long now) {
         String code = TvLink.linked(this);
+        TvStream.start(this, code);
+        if (TvStream.ok(code)) { liveJ = TvStream.live(); liveAt = now; return liveJ; }
         if (!liveBusy && now - liveAt > 60_000L) {
             liveBusy = true;
             liveAt = now;

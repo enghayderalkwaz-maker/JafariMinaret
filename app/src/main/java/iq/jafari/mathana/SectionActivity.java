@@ -96,8 +96,7 @@ public class SectionActivity extends Activity {
                 if (QURAN.equals(cat)) {
                     Object[][] tools = {
                             {"📚 الأجزاء والأحزاب", "قراءة الجزء أو الحزب، وتنزيل صوته بالقارئ المختار", QuranPartsActivity.class},
-                            {"🔎 البحث في نص القرآن", "بكلمة أو كلمات أو باسم السورة", QuranSearchActivity.class},
-                            {"🎧 الختمة المسموعة المبرمجة", "جزء أو حزب كل يوم في وقت تحدده، من مكبّر الجامع", QuranRadioActivity.class}};
+                            {"🔎 البحث في نص القرآن", "بكلمة أو كلمات أو باسم السورة", QuranSearchActivity.class}};  // الختمة المسموعة في «جامعي» للمسؤول وفي «المزيد» للمصلّي، لا هنا
                     for (Object[] t : tools) {
                         Row r = new Row();
                         r.title = (String) t[0]; r.sub = (String) t[1]; r.screen = (Class<?>) t[2];

@@ -820,13 +820,52 @@
       get('/mk/' + code + '.json', function (j) { if (j !== undefined) { kh = j; mkV = num0(v); } });
     });
   }
-  // «يُقرأ الآن» من هاتف المئذنة: كل دقيقة نهاراً وكل خمس دقائق ليلاً (طلب صغير جداً)
-  var live = null, liveAt = 0;
+  // «يُقرأ الآن» من هاتف المئذنة: فوراً باتصال مفتوح مع الخادم (EventSource)،
+  // وإن لم يدعمه المتصفح أو رفضه الخادم (حد الاتصالات) فبالسؤال كل دقيقة نهاراً وكل خمس دقائق ليلاً
+  var live = null, liveAt = 0, es = null, esCode = '', esOk = false, beatAt = 0, beatOk = false;
+  var DEV = store('devId');
+  if (!DEV || !/^[a-z0-9]{6,16}$/.test(DEV)) { DEV = 'w' + Math.random().toString(36).slice(2, 12).replace(/[^a-z0-9]/g, '0'); store('devId', DEV); }
+  function okLive(j) { return j && j.s && j.e && j.a ? j : null; }
+  function stream() {
+    if (!code || typeof EventSource === 'undefined') return;
+    if (es && esCode === code && es.readyState !== 2) return;
+    try { if (es) es.close(); } catch (e) { }
+    esOk = false; esCode = code;
+    try { es = new EventSource(DB + '/tvlive/' + code + '.json'); } catch (e) { es = null; return; }
+    var upd = function (ev) {
+      esOk = true;
+      try {
+        var m = JSON.parse(ev.data);
+        if (m && m.path === '/') live = okLive(m.data);
+        else get('/tvlive/' + code + '.json', function (j) { if (j !== undefined) live = okLive(j); });
+      } catch (e) { }
+    };
+    es.addEventListener('put', upd);
+    es.addEventListener('patch', upd);
+    es.addEventListener('keep-alive', function () { esOk = true; });
+    es.addEventListener('cancel', function () { esOk = false; try { es.close(); } catch (e) { } });
+    es.onerror = function () { esOk = false; };   // يعيد المتصفح الاتصال وحده، وإن أُغلق نهائياً يُفتح من جديد كل دقيقة
+  }
+  // «أنا أعمل» كل ربع ساعة: لعدّ الشاشات العاملة وتنبيه المشرف قبل حد الخطة المجانية
+  function beat() {
+    var n = Date.now();
+    if (n - beatAt < 15 * 60000 && !(esOk !== beatOk && n - beatAt > 60000)) return;
+    beatAt = n; beatOk = esOk;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', DB + '/tvon/' + code + '/' + DEV + '.json?x-http-method-override=PUT', true);
+      x.setRequestHeader('Content-Type', 'text/plain');
+      x.send('{"t":{".sv":"timestamp"},"s":' + (esOk ? 1 : 0) + '}');
+    } catch (e) { }
+  }
   function loadLive() {
     var n = Date.now();
+    stream();
+    beat();
+    if (esOk) { liveAt = n; return; }
     if (n - liveAt < (night ? 5 * 60000 : 55000)) return;
     liveAt = n;
-    get('/tvlive/' + code + '.json', function (j) { if (j !== undefined) live = j && j.s && j.e && j.a ? j : null; });
+    get('/tvlive/' + code + '.json', function (j) { if (j !== undefined) live = okLive(j); });
   }
   function load() {
     if (!code) return;

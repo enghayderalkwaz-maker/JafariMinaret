@@ -65,14 +65,35 @@ def build(race, salg):
     return {'t': int(time.time() * 1000), 'months': out}
 
 
+FRESH_MS = 20 * 60 * 1000   # الشاشة ترسل «أنا أعمل» كل ربع ساعة
+
+
+def screens(tvon, now_ms):
+    """عدد الشاشات العاملة الآن: الكل، والفوري منها (اتصال مفتوح يُحسب على حد الخطة المجانية)."""
+    n = live = 0
+    for devs in (tvon or {}).values():
+        if not isinstance(devs, dict):
+            continue
+        for d in devs.values():
+            if isinstance(d, dict) and isinstance(d.get('t'), (int, float)) and now_ms - d['t'] <= FRESH_MS:
+                n += 1
+                if d.get('s') == 1:
+                    live += 1
+    return {'n': n, 'live': live, 'limit': 100}
+
+
 def main():
     db, path = sys.argv[1].rstrip('/'), sys.argv[2]
     race = get(db + '/race.json')
     salg = get(db + '/salg.json')
     board = build(race, salg)
+    try:
+        board['scr'] = screens(get(db + '/tvon.json'), board['t'])
+    except Exception as e:  # لا تتعطل اللوحة إن لم تُنشر قواعد tvon بعد
+        print('tvon:', e)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(board, f, ensure_ascii=False, separators=(',', ':'))
-    print('months:', list(board['months'].keys()), 'mosques:', len(race or {}))
+    print('months:', list(board['months'].keys()), 'mosques:', len(race or {}), 'screens:', board.get('scr'))
 
 
 if __name__ == '__main__':

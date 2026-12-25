@@ -52,7 +52,9 @@ public class AdminStatsActivity extends BaseScreen {
         double phonesMb = 30 * mosques * 96 * REQ_KB / 1024.0;   // تقدير متابعات المصلين للإعلانات
         double downMb = screens * perScreenMb + phonesMb;
         double pctDown = downMb / FREE_DOWNLOAD_MB * 100, pctStore = storeMb / FREE_STORAGE_MB * 100;
-        double worst = Math.max(pctDown, pctStore);
+        int on = res.optInt("on", -1), onLimit = res.optInt("onLimit", FREE_CONNECTIONS);
+        double pctConn = on < 0 || onLimit <= 0 ? 0 : on * 100.0 / onLimit;
+        double worst = Math.max(Math.max(pctDown, pctStore), pctConn);
         int capacity = perScreenMb > 0 ? (int) Math.floor((FREE_DOWNLOAD_MB - phonesMb) / perScreenMb) : 0;
 
         // الخلاصة
@@ -92,8 +94,15 @@ public class AdminStatsActivity extends BaseScreen {
         LinearLayout lim = Ui.card(this);
         bar(lim, "التخزين", mb(storeMb) + " من ١ غيغابايت", pctStore);
         bar(lim, "التنزيل الشهري (تقدير)", mb(downMb) + " من ١٠ غيغابايت", pctDown);
-        lim.addView(Ui.text(this, "الاتصالات المتزامنة: حدّها " + HomeUi.ar(String.valueOf(FREE_CONNECTIONS))
-                + "، والتطبيق يستعمل طلبات قصيرة لا تبقى متصلة، فلا يقترب منها.", 13, false, Ui.MUTED));
+        if (on >= 0) {
+            bar(lim, "الشاشات العاملة الآن", HomeUi.ar(String.valueOf(on)) + " من " + HomeUi.ar(String.valueOf(onLimit)), pctConn);
+            lim.addView(Ui.text(this, "كل شاشة تعمل بالتحديث الفوري تشغل اتصالاً واحداً، والخطة المجانية تسمح بـ"
+                    + HomeUi.ar(String.valueOf(onLimit)) + " اتصال متزامن. الفورية الآن: " + HomeUi.ar(String.valueOf(res.optInt("onLive")))
+                    + ". إن زادت الشاشات على الحد تعمل الزائدة بالتحديث كل دقيقة ولا تتوقف.", 13, false, Ui.MUTED));
+            if (pctConn >= 80) lim.addView(Ui.text(this, "المطلوب: من Firebase Console اضغط «Upgrade» واختر خطة Blaze، ثم ضع تنبيه ميزانية بمبلغ صغير.", 13, true, Ui.RED));
+        } else {
+            lim.addView(Ui.text(this, "الشاشات العاملة الآن: يظهر عددها خلال ربع ساعة من نشر التحديث.", 13, false, Ui.MUTED));
+        }
         box.addView(lim);
 
         // السعة
@@ -140,8 +149,13 @@ public class AdminStatsActivity extends BaseScreen {
                 o.put("bytes", bytes);
                 int sc = o.optInt("screens");
                 o.put("tvAvg", sc > 0 ? (double) tvBytes / sc : 0);
-                try { Race.Board b = Race.board(Race.fetchBoard(), Race.mk(app)); o.put("race", b == null ? 0 : b.count); }
-                catch (Exception ignored) { o.put("race", 0); }
+                try {
+                    JSONObject bj = Race.fetchBoard();
+                    Race.Board b = Race.board(bj, Race.mk(app));
+                    o.put("race", b == null ? 0 : b.count);
+                    int[] sc2 = AdminAlert.screens(bj);
+                    if (sc2 != null) { o.put("on", sc2[0]); o.put("onLive", sc2[1]); o.put("onLimit", sc2[2]); }
+                } catch (Exception ignored) { o.put("race", 0); }
             } catch (Exception ex) {
                 e = "notadmin".equals(ex.getMessage()) ? "انتهت جلسة المشرف، سجّل الدخول مجدداً." : String.valueOf(ex.getMessage());
             }
