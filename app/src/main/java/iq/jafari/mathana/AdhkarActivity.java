@@ -16,7 +16,19 @@ import java.time.LocalDate;
 public class AdhkarActivity extends BaseScreen {
     private JSONArray list;
 
-    @Override String screenTitle() { return "الأوراد"; }
+    @Override String screenTitle() { return "أورادي اليومية"; }
+
+    /** هل الذكر صلاة على محمد وآل محمد؟ (تُحسب في عدّاد الصلوات وسباق الخير) */
+    static boolean isSalawat(String t) {
+        String s = t.replaceAll("[\\u064B-\\u065F\\u0670]", "");
+        return s.contains("صل") && s.contains("محمد");
+    }
+
+    @Override protected void onPostCreate(android.os.Bundle b) {
+        super.onPostCreate(b);
+        int k = getIntent().getIntExtra("open", -1);
+        if (k >= 0 && b == null) box.post(() -> counter(k));
+    }
 
     private SharedPreferences sp() { return getSharedPreferences("adhkar", MODE_PRIVATE); }
 
@@ -70,7 +82,7 @@ public class AdhkarActivity extends BaseScreen {
             box.addView(card);
         }
         box.addView(Feedback.row(this, "adhkar", this::refresh));
-        box.addView(Ui.text(this, "يُصفَّر العدّ تلقائياً كل يوم جديد.", 12, false, Ui.MUTED));
+        box.addView(Ui.text(this, "يُصفَّر العدّ تلقائياً كل يوم جديد. وأوراد الصلاة على محمد وآل محمد تُحسب أيضاً في عدّاد الصلوات.", 12, false, Ui.MUTED));
     }
 
     private void counter(int k) {
@@ -84,7 +96,9 @@ public class AdhkarActivity extends BaseScreen {
         TextView big = bigCounter("", null);
         big.setTextSize(48 * Ui.scale);
         Runnable show = () -> big.setText(ar(o.optInt("n")) + "\nمن " + ar(o.optInt("g", 100)));
+        boolean sal = isSalawat(o.optString("t"));
         big.setOnClickListener(x -> {
+            if (sal) Race.addOne(this);   // تُحسب في عدّاد الصلوات (ضمن حدّه اليومي)
             try { o.put("n", o.optInt("n") + 1); } catch (Exception ignored) { }
             Feedback.tap(this, "adhkar", o.optInt("n") % 33 == 0 || o.optInt("n") == o.optInt("g", 100));
             save();

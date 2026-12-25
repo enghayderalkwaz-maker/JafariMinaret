@@ -93,6 +93,7 @@ public class TvWizardActivity extends Activity {
         box.addView(Ui.text(this, "التلفاز العادي يحتاج بوكس أندرويد صغيراً يُركَّب في منفذ HDMI. "
                 + "الصوت يبقى دائماً من الهاتف أو المكبّر الموصول به، والشاشة تعرض كل ما يُقرأ مع المواقيت والختمة والسباق والنعي والدعوات.", 13, false, Ui.MUTED));
         box.addView(Ui.button(this, "أنا الآن على جهاز الشاشة نفسه", v -> { kind = HERE; step2(); }));
+        box.addView(Ui.button(this, "📺 ما تقدّمه شاشة الجامع", v -> startActivity(new Intent(this, TvFeaturesActivity.class))));
     }
 
     /** هل هذا الجهاز تلفاز أو بوكس أندرويد TV؟ */

@@ -283,7 +283,7 @@ public class ReaderActivity extends Activity {
                         bl.surah = surah;
                         l.add(bl);
                     }
-                    l.add(new Content.Block('e', "نص المصحف: مشروع تنزيل Tanzil.net — بلا تعديل"));
+                    l.add(new Content.Block('e', "نص القرآن الكريم: مشروع تنزيل Tanzil.net — بلا تعديل"));
                     audioCat = 1;
                 } else {
                     Content.Item it = Content.item(this, id);
@@ -335,6 +335,9 @@ public class ReaderActivity extends Activity {
         if (b.text != null && b.text.indexOf("](") >= 0) {
             t.setText(Content.linked(this, b.text, night ? Color.parseColor("#D4A72C") : Ui.GREEN));
             t.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        } else if (b.surah > 0 || b.type == 'B') {
+            // لفظ الجلالة بالأحمر في كل سور القرآن الكريم
+            t.setText(Content.jalala(b.text, night ? Color.parseColor("#FF7A7A") : Color.parseColor("#C62828")));
         } else t.setText(b.text);
         t.setTypeface(tf);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -469,7 +472,7 @@ public class ReaderActivity extends Activity {
                 marked ? "🔖   إزالة العلامة المرجعية" : "🔖   إضافة علامة مرجعية",
                 "📖   عرض التفسير",
                 "▷   الاستماع إلى الآية",
-                "🌐   التفسير من الإنترنت (الميزان، الأمثل، النور، شبر)",
+                "📘   رموز هذه الآية",
         };
         final AlertDialog[] dlg = new AlertDialog[1];
         for (int i = 0; i < labels.length; i++) {
@@ -498,7 +501,7 @@ public class ReaderActivity extends Activity {
                 break;
             case 5: showTafsir(n, null); break;
             case 6: playAyah(n); break;
-            case 7: QuranTools.webTafsir(this, surahName, n); break;
+            case 7: QuranGuideActivity.ayahMarks(this, text, "سورة " + surahName + " · الآية " + toArabicDigits(n)); break;
         }
     }
 
@@ -512,7 +515,7 @@ public class ReaderActivity extends Activity {
             });
             return;
         }
-        String[] items = {"⧉ نسخ السورة كاملة", "↗ مشاركة السورة كاملة", "🌐 تفسير السورة من الإنترنت", "📚 الأجزاء والأحزاب", "🔎 البحث في القرآن"};
+        String[] items = {"⧉ نسخ السورة كاملة", "↗ مشاركة السورة كاملة", "📚 الأجزاء والأحزاب", "🔎 البحث في القرآن", "📘 دليل علامات الوقف والضبط"};
         Ui.choose(this, "سورة " + surahName, items, -1, w -> {
             if (w == 0 || w == 1) {
                 StringBuilder b = new StringBuilder("سورة ").append(surahName).append("\n");
@@ -520,9 +523,9 @@ public class ReaderActivity extends Activity {
                 for (int i = 1; i <= ayat.size(); i++) b.append(ayahText(i)).append(" ﴿").append(toArabicDigits(i)).append("﴾ ");
                 String t = b.toString().trim();
                 if (w == 0) QuranTools.copy(this, t); else QuranTools.shareText(this, t);
-            } else if (w == 2) QuranTools.webTafsir(this, surahName, 0);
-            else if (w == 3) startActivity(new Intent(this, QuranPartsActivity.class));
-            else startActivity(new Intent(this, QuranSearchActivity.class));
+            } else if (w == 2) startActivity(new Intent(this, QuranPartsActivity.class));
+            else if (w == 3) startActivity(new Intent(this, QuranSearchActivity.class));
+            else startActivity(new Intent(this, QuranGuideActivity.class));
         });
     }
 

@@ -228,7 +228,7 @@ final class TvPlayerPanel {
         cTv.setText(MosqueTvActivity.ar(h24 ? hm : hm.replace(" ص", "").replace(" م", "")));
         if (kind == Planner.ADHAN) {
             long left = iqamaMin * 60_000L - np.elapsed;
-            csTv.setText(iqamaMin > 0 ? (left > 60_000L ? "الإقامة بعد " + MosqueTvActivity.ar(String.valueOf((left + 59_999) / 60_000L)) + " دقائق" : "الإقامة قريباً") : MosqueTvActivity.ar(Ui.gdate(LocalDate.now())));
+            csTv.setText(iqamaMin > 0 ? (left > 60_000L ? "الإقامة بعد " + Ui.minutes((left + 59_999) / 60_000L) : "الإقامة قريباً") : MosqueTvActivity.ar(Ui.gdate(LocalDate.now())));
         } else csTv.setText(MosqueTvActivity.ar(Ui.gdate(LocalDate.now())));
 
         double frac = np.fileDur > 0 ? (double) np.offset / np.fileDur : 0;

@@ -16,7 +16,7 @@ public class TasbihActivity extends BaseScreen {
     private int mode, n;
     private TextView counter, stage;
 
-    @Override String screenTitle() { return "المسبحة"; }
+    @Override String screenTitle() { return "المسبحة والأوراد"; }
 
     private SharedPreferences sp() { return getSharedPreferences("tasbih", MODE_PRIVATE); }
 
@@ -49,6 +49,7 @@ public class TasbihActivity extends BaseScreen {
         st.setGravity(Gravity.CENTER);
         box.addView(st);
         box.addView(Feedback.row(this, "tasbih", this::refresh));
+        awrad();
         show();
     }
 
@@ -76,6 +77,32 @@ public class TasbihActivity extends BaseScreen {
     }
 
     private void save() { sp().edit().putInt("n" + mode, n).apply(); }
+
+    /** أورادي اليومية (كانت زراً مستقلاً): كل ورد مع تقدّمه اليوم، والضغط يفتح عدّاده */
+    private void awrad() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.title(this, "📿 أورادي اليومية"));
+        android.content.SharedPreferences a = getSharedPreferences("adhkar", MODE_PRIVATE);
+        org.json.JSONArray list;
+        try { list = new org.json.JSONArray(a.getString("list", "")); } catch (Exception e) { list = null; }
+        boolean today = LocalDate.now().toString().equals(a.getString("day", ""));
+        if (list == null || list.length() == 0) {
+            card.addView(Ui.text(this, "أضف أذكارك اليومية بعدد محدد لكل منها، ويُصفَّر العدّ كل يوم.", 13, false, Ui.MUTED));
+        } else for (int i = 0; i < list.length(); i++) {
+            org.json.JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            int done = today ? o.optInt("n") : 0, g = o.optInt("g", 100);
+            final int k = i;
+            card.addView(Ui.row(this, o.optString("t"), (done >= g ? "✓ " : "") + ar(done) + " من " + ar(g),
+                    v -> startActivity(new android.content.Intent(this, AdhkarActivity.class).putExtra("open", k))));
+        }
+        card.addView(Ui.button(this, "＋ إضافة وإدارة الأوراد", v -> startActivity(new android.content.Intent(this, AdhkarActivity.class))));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, Ui.dp(this, 14), 0, 0);
+        box.addView(card, lp);
+    }
+
+    @Override protected void onResume() { super.onResume(); if (box != null && box.getChildCount() > 0) refresh(); }
 
     private void show() {
         if (mode == 0) {

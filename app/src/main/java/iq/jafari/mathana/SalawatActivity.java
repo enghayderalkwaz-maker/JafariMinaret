@@ -27,7 +27,8 @@ public class SalawatActivity extends BaseScreen {
     };
     private volatile String boardLine = "";
 
-    @Override String screenTitle() { return "الصلاة على محمد وآل محمد"; }
+    @Override String screenTitle() { return "عدّاد الصلوات"; }
+    private TextView mine;
 
     @Override void render() {
         LinearLayout card = Ui.card(this);
@@ -51,6 +52,11 @@ public class SalawatActivity extends BaseScreen {
         lp.setMargins(0, Ui.dp(this, 18), 0, Ui.dp(this, 10));
         counter.setOnClickListener(v -> tap());
         card.addView(counter, lp);
+        // صلواتي: اليوم والشهر والمجموع ظاهرة تحت العدّاد مباشرة
+        mine = Ui.text(this, "", 16, true, Ui.INK);
+        mine.setGravity(Gravity.CENTER);
+        mine.setPadding(0, 0, 0, Ui.dp(this, 8));
+        card.addView(mine);
 
         String code = Race.salMosque(this);
         TextView mos = Ui.text(this, code.isEmpty() ? "لا تتابع جامعاً: تُحسب صلواتك في مجموع كل المستخدمين · اختر جامعاً"
@@ -78,10 +84,8 @@ public class SalawatActivity extends BaseScreen {
     private void show() {
         counter.setText(n(Race.today(this)) + "\n");
         counter.append(styled("اضغط مع كل صلاة"));
-        stats.setText("صلواتي اليوم: " + n(Race.today(this))
-                + "\nصلواتي هذا الشهر: " + n(Race.myMonth(this))
-                + "\nمجموع صلواتي: " + n(Race.myAll(this))
-                + (boardLine.isEmpty() ? "" : "\n" + boardLine));
+        mine.setText("اليوم " + n(Race.today(this)) + "  ·  هذا الشهر " + n(Race.myMonth(this)) + "  ·  مجموع صلواتي " + n(Race.myAll(this)));
+        stats.setText(boardLine.isEmpty() ? "تُحسب صلواتك من هذا العدّاد ومن أورادك في «المسبحة والأوراد» إذا كان الذكر صلاةً على محمد وآل محمد." : boardLine);
     }
 
     private CharSequence styled(String s) {
@@ -99,12 +103,7 @@ public class SalawatActivity extends BaseScreen {
             return;
         }
         counter.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        counter.setText(n(Race.today(this)) + "\n");
-        counter.append(styled("اضغط مع كل صلاة"));
-        stats.setText("صلواتي اليوم: " + n(Race.today(this))
-                + "\nصلواتي هذا الشهر: " + n(Race.myMonth(this))
-                + "\nمجموع صلواتي: " + n(Race.myAll(this))
-                + (boardLine.isEmpty() ? "" : "\n" + boardLine));
+        show();
     }
 
     private void chooseMosque() {

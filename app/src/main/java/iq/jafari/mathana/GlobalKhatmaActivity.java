@@ -484,6 +484,7 @@ public class GlobalKhatmaActivity extends Activity {
             ab.addView(Ui.text(this, "🛡 أنت مسجّل كمشرف — اضغط على أي اسم لحذفه أو إبقائه. الأسماء المُبلّغ عنها تظهر أولاً.", 13, true, Ui.RED), Ui.weight(1));
             ab.addView(Ui.button(this, "خروج", v -> { Admin.logout(this); render(); }));
             dead.addView(ab);
+            dead.addView(Ui.button(this, "📊 حالة الخادم والاستهلاك", v -> startActivity(new android.content.Intent(this, AdminStatsActivity.class))));
         }
         dead.addView(Ui.text(this, "اكتب اسم فقيدك ليُهدى إليه ثواب الختمات، ويظهر اسمه لكل المشتركين فيدعون له.", 13, false, Ui.MUTED));
         dead.addView(Ui.primary(this, "أضف اسم مرحوم", v -> askDeceased()));
@@ -802,7 +803,6 @@ public class GlobalKhatmaActivity extends Activity {
 
     private static String hours(long ms) {
         long h = ms / 3600_000L, m = (ms / 60_000L) % 60;
-        return h > 0 ? MosqueTvActivity.ar(String.valueOf(h)) + " ساعة و" + MosqueTvActivity.ar(String.valueOf(m)) + " دقيقة"
-                : MosqueTvActivity.ar(String.valueOf(m)) + " دقيقة";
+        return Ui.hoursMinutes(h * 60 + m);
     }
 }

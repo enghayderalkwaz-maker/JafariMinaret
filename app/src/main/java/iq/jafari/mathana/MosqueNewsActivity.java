@@ -69,8 +69,15 @@ public class MosqueNewsActivity extends BaseScreen {
         if (loading || feed == null) return;
         loading = true;
         feed.removeAllViews();
-        List<String> codes = MosqueNews.followed(this);
-        if (codes.isEmpty()) { loading = false; feed.addView(Ui.text(this, "لا تتابع أي جامع بعد.", 14, false, Ui.MUTED)); return; }
+        List<String> codes = new ArrayList<>(MosqueNews.followed(this));
+        // جامع المسؤول تظهر إعلاناته مرة واحدة في قسم «لمسؤول الجامع» لا في المتابَعات
+        codes.remove(MosqueNews.myCode(this));
+        if (codes.isEmpty()) {
+            loading = false;
+            feed.addView(Ui.text(this, MosqueNews.myCode(this).isEmpty() ? "لا تتابع أي جامع بعد."
+                    : "لا تتابع جوامع أخرى. إعلانات جامعك في قسم «لمسؤول الجامع» أدناه.", 14, false, Ui.MUTED));
+            return;
+        }
         feed.addView(Ui.text(this, "جارٍ التحميل…", 14, false, Ui.MUTED));
         Context app = getApplicationContext();
         new Thread(() -> {
@@ -109,11 +116,32 @@ public class MosqueNewsActivity extends BaseScreen {
         }
     }
 
+    /** «قبل ٥ دقائق»، «قبل ساعتين»، «أمس»، «قبل ٣ أيام»… */
+    static String ago(long t) {
+        long m = Math.max(0, System.currentTimeMillis() - t) / 60_000L;
+        if (m < 1) return "الآن";
+        if (m < 60) return "قبل " + count(m, "دقيقة", "دقيقتين", "دقائق");
+        long h = m / 60;
+        if (h < 24) return "قبل " + count(h, "ساعة", "ساعتين", "ساعات");
+        long d = h / 24;
+        if (d == 1) return "أمس";
+        if (d < 30) return "قبل " + count(d, "يوم", "يومين", "أيام");
+        long mo = d / 30;
+        if (mo < 12) return "قبل " + count(mo, "شهر", "شهرين", "أشهر");
+        return "قبل " + count(mo / 12, "سنة", "سنتين", "سنوات");
+    }
+
+    private static String count(long n, String one, String two, String few) {
+        if (n == 1) return one;
+        if (n == 2) return two;
+        return MosqueTvActivity.ar(String.valueOf(n)) + " " + (n <= 10 ? few : one);
+    }
+
     private LinearLayout annView(MosqueNews.Ann a, boolean own) {
         LinearLayout v = Ui.vbox(this);
         v.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         v.addView(Ui.text(this, a.txt, 15, false, Ui.INK));
-        v.addView(Ui.text(this, Ui.dur(Math.max(0, System.currentTimeMillis() - a.t)) + " مضت", 11, false, Ui.MUTED));
+        v.addView(Ui.text(this, ago(a.t), 11, false, Ui.MUTED));
         v.addView(reactionsRow(a, own));
         v.setOnClickListener(x -> {
             String[] items = own ? new String[]{"حذف الإعلان"} : new String[]{"إبلاغ عن إعلان غير لائق"};

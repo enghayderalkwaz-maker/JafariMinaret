@@ -228,7 +228,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
             boolean end2 = ReaderActivity.trackEnd(this, key);
             if (ms2 < MIN_READ_MS || !end2) {
                 Ui.info(this, "التحقق من القراءة", "يُقبل الإكمال بعد قراءة الجزء داخل التطبيق حتى آخره، ومرور ١٥ دقيقة قراءة على الأقل.\n\n"
-                        + "مضى: " + ar((int) (ms2 / 60_000L)) + " دقيقة · " + (end2 ? "وصلت إلى آخر الجزء ✓" : "لم تصل إلى آخر الجزء"));
+                        + "مضى: " + Ui.minutes(ms2 / 60_000L) + " · " + (end2 ? "وصلت إلى آخر الجزء ✓" : "لم تصل إلى آخر الجزء"));
                 return;
             }
             Ui.confirm(this, "هل أكملت قراءة الجزء " + ar(m + 1) + "؟", () -> run(() -> GlobalKhatmaActivity.complete(getApplicationContext(), path(code), m, id, st.n[m]), r -> {
@@ -362,7 +362,7 @@ public class MosqueKhatmaActivity extends BaseScreen {
 
     private static String hours(long ms) {
         long h = ms / 3600_000L, m = (ms / 60_000L) % 60;
-        return h > 0 ? MosqueTvActivity.ar(String.valueOf(h)) + " ساعة و" + MosqueTvActivity.ar(String.valueOf(m)) + " دقيقة" : MosqueTvActivity.ar(String.valueOf(m)) + " دقيقة";
+        return Ui.hoursMinutes(h * 60 + m);
     }
 
     // ================================================================ عمليات مسؤول الجامع

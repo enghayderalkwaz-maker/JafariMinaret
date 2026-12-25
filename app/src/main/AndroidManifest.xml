@@ -191,6 +191,32 @@
             android:exported="false" />
 
         <activity
+            android:name=".TvFeaturesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".QuranGuideActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AdminStatsActivity"
+            android:exported="false" />
+
+        <!-- رابط الانضمام من رمز QR على شاشة الجامع: jafari://join?c=رقم -->
+        <activity
+            android:name=".JoinActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jafari" android:host="join" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".QuranPartsActivity"
             android:exported="false" />
 

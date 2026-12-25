@@ -25,6 +25,22 @@ final class TvLink {
 
     static String webLink(String code) { return WEB + "?m=" + code; }
 
+    /** صفحة الانضمام: اسم التطبيق وتنزيله ومتابعة الجامع (يفتحها رمز QR على الشاشة) */
+    static final String JOIN = "https://enghayderalkwaz-maker.github.io/JafariMinaret/m/";
+    static String joinLink(String code) { return JOIN + "?c=" + code; }
+
+    /** صورة رمز QR لرابط (مربعات داكنة على خلفية فاتحة مع هامش) */
+    static android.graphics.Bitmap qr(String text, int px) {
+        io.nayuki.qrcodegen.QrCode q = io.nayuki.qrcodegen.QrCode.encodeText(text, io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM);
+        int n = q.size, border = 2, cells = n + border * 2, scale = Math.max(1, px / cells);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(cells * scale, cells * scale, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(android.graphics.Color.WHITE);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            if (q.getModule(x, y)) for (int dy = 0; dy < scale; dy++) for (int dx = 0; dx < scale; dx++)
+                b.setPixel((x + border) * scale + dx, (y + border) * scale + dy, android.graphics.Color.parseColor("#0B2418"));
+        return b;
+    }
+
     /** بيانات الشاشة كما يراها هذا الهاتف */
     static JSONObject build(Context c) throws Exception {
         Config cfg = Store.get(c);

@@ -43,7 +43,7 @@ final class Role {
         q.setPadding(0, 0, 0, Ui.dp(a, 12));
         box.addView(q);
         final AlertDialog[] dlg = new AlertDialog[1];
-        box.addView(card(a, "🤲", "مصلٍّ", "المواقيت والأذان على هاتفي، والمصحف والأدعية والزيارات، والقبلة، ومتابعة جامعي.",
+        box.addView(card(a, "🤲", "مصلٍّ", "المواقيت والأذان على هاتفي، والقرآن الكريم والأدعية والزيارات، والقبلة، ومتابعة جامعي.",
                 !manager(a), () -> { set(a, false); dlg[0].dismiss(); if (then != null) then.run(); }));
         box.addView(card(a, "🕌", "مسؤول جامع", "كل ما سبق، إضافة إلى تشغيل المئذنة بالمكبّر، وشاشة الجامع، ونشر النعي والدعوات والإعلانات.",
                 manager(a), () -> { set(a, true); dlg[0].dismiss(); if (then != null) then.run(); }));

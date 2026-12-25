@@ -138,7 +138,7 @@ public class ImsakiyaActivity extends BaseScreen {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tl.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         box.addView(table, tl);
-        box.addView(Ui.text(this, "اليوم مظلّل بالأصفر · أيام الجمعة بالأخضر الفاتح · الإمساك قبل الفجر بـ " + ar(imsakMin(this)) + " دقائق", 12, false, Ui.MUTED));
+        box.addView(Ui.text(this, "اليوم مظلّل بالأصفر · أيام الجمعة بالأخضر الفاتح · الإمساك قبل الفجر بـ" + Ui.minutes(imsakMin(this)), 12, false, Ui.MUTED));
         if (todayCard != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, table.getTop() + todayCard.getTop() - Ui.dp(this, 80))));
     }
 
@@ -285,7 +285,7 @@ public class ImsakiyaActivity extends BaseScreen {
             p.setColor(Color.parseColor("#6B6B6B"));
             p.setTypeface(body);
             p.setTextSize(26);
-            cv.drawText("الإمساك قبل الفجر بـ " + ar(imsakMin(this)) + " دقائق · أيام الجمعة مظلّلة بالأخضر", W / 2f, y + 60, p);
+            cv.drawText("الإمساك قبل الفجر بـ" + Ui.minutes(imsakMin(this)) + " · أيام الجمعة مظلّلة بالأخضر", W / 2f, y + 60, p);
             p.setTextSize(24);
             cv.drawText("تطبيق المئذنة الجعفرية", W / 2f, y + 100, p);
             PosterActivity.shareBitmap(this, bmp, "imsakiya.png", "الإمساكية");

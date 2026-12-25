@@ -8,4 +8,5 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_prayer"
+    android:previewLayout="@layout/widget_prayer"
     android:description="@string/widget_desc" />

@@ -23,7 +23,7 @@ final class Fonts {
     }
 
     static final F[] ALL = {
-            new F("amiri_quran", "الأميري القرآني (رسم المصحف)", "fonts/amiri_quran.ttf", 1.15f),
+            new F("amiri_quran", "الأميري القرآني (الرسم العثماني)", "fonts/amiri_quran.ttf", 1.15f),
             new F("amiri", "الأميري (نسخ كلاسيكي)", "fonts/amiri.ttf", 1.15f),
             new F("scheherazade", "شهرزاد (واضح وكبير)", "fonts/scheherazade.ttf", 1.2f),
             new F("naskh", "النسخ الحديث (نوتو)", "fonts/naskh.ttf", 1.35f),

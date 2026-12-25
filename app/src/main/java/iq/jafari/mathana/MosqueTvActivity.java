@@ -103,6 +103,22 @@ public class MosqueTvActivity extends Activity {
     private TextView name, place, hijri, greg, clock, ampm, cdLabel, cdValue, cdSub, ticker, ayahTv, refTv;
     private long lastRot = -1;
     private View tickerBar, midV, colsV;
+    private LinearLayout qrBox;
+    private android.widget.ImageView qrImg;
+    private String qrFor = "";
+
+    /** يُحدَّث رمز QR متى تغيّر رقم الجامع المعروض */
+    private void updateQr() {
+        String code = TvLink.linked(this);
+        if (code.isEmpty()) code = MosqueNews.myCode(this);
+        if (code.equals(qrFor) || qrBox == null) return;
+        qrFor = code;
+        if (code.isEmpty()) { qrBox.setVisibility(View.GONE); return; }
+        try {
+            qrImg.setImageBitmap(TvLink.qr(TvLink.joinLink(code), px(184)));
+            qrBox.setVisibility(View.VISIBLE);
+        } catch (Exception e) { qrBox.setVisibility(View.GONE); }
+    }
     private FrameLayout tickBox;
     private float tickX = Float.NaN;
     private final Handler tickH = new Handler(Looper.getMainLooper());
@@ -174,7 +190,7 @@ public class MosqueTvActivity extends Activity {
         items[3] = "جعل شاشة الجامع الواجهة الرئيسية للجهاز: " + (homeOn(a) ? "✓ مفعّل" : "معطّل");
         for (int i = 0; i < PRAYERS.length; i++) {
             int m = iqama(a, PRAYERS[i]);
-            items[X + i] = "إقامة " + PrayerCalc.NAMES[PRAYERS[i]] + ": " + (m > 0 ? "بعد الأذان بـ " + m + " دقيقة" : "بلا إقامة منفصلة (جمعاً)");
+            items[X + i] = "إقامة " + PrayerCalc.NAMES[PRAYERS[i]] + ": " + (m > 0 ? "بعد الأذان بـ" + Ui.minutes(m) : "بلا إقامة منفصلة (جمعاً)");
         }
         new AlertDialog.Builder(a).setTitle("إعداد شاشة الجامع والإقامة")
                 .setItems(items, (d, w) -> {
@@ -232,8 +248,12 @@ public class MosqueTvActivity extends Activity {
     }
 
     private void build() {
-        int w = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
-        s = w / 1280f;
+        // التصميم على 1280×720 (تلفاز 16:9). الهاتف بالعرض أعرض من ذلك، فيؤخذ الأصغر من نسبتي العرض والارتفاع
+        // كي لا يزيد المحتوى على ارتفاع الشاشة
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int w = Math.max(dm.widthPixels, dm.heightPixels), hh = Math.min(dm.widthPixels, dm.heightPixels);
+        s = Math.min(w / 1280f, hh / 720f);
 
         FrameLayout root = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -258,6 +278,18 @@ public class MosqueTvActivity extends Activity {
         place.setAlpha(.8f);
         r1.addView(app); r1.addView(name); r1.addView(place);
         top.addView(r1, Ui.weight(1));
+        // رمز QR: اسم التطبيق وتنزيله ومتابعة هذا الجامع
+        qrBox = Ui.hbox(this);
+        qrBox.setGravity(Gravity.CENTER_VERTICAL);
+        qrImg = new android.widget.ImageView(this);
+        qrImg.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        TextView qrT = tv("امسح الرمز\nلتنزيل «المئذنة الجعفرية»\nومتابعة الجامع", 14, false, CREAM, false);
+        qrT.setLineSpacing(0, 1.1f);
+        qrT.setPadding(0, 0, px(10), 0);
+        qrBox.addView(qrT);
+        qrBox.addView(qrImg, new LinearLayout.LayoutParams(px(92), px(92)));
+        qrBox.setVisibility(View.GONE);
+        top.addView(qrBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout l1 = Ui.vbox(this);
         l1.setGravity(Gravity.END);
         hijri = tv("", 30, true, Color.WHITE, true);
@@ -548,6 +580,7 @@ public class MosqueTvActivity extends Activity {
         LocalDate today = LocalDate.now();
         long now = System.currentTimeMillis();
         pollLink(now);
+        updateQr();
         updateProgram(c, now);
         int[] tm = dayT(pl, today);
         int nowMin = LocalTime.now().getHour() * 60 + LocalTime.now().getMinute();
@@ -984,7 +1017,39 @@ public class MosqueTvActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         lp.setMargins(0, px(12), 0, px(14));
         exPanel.addView(fr, lp);
+        inner.post(() -> fitInside(inner, 0));
         return inner;
+    }
+
+    /** إن زاد محتوى الإطار على ارتفاعه صُغّرت نصوصه بالنسبة نفسها حتى يظهر كاملاً */
+    private void fitInside(LinearLayout inner, int round) {
+        int avail = inner.getHeight() - inner.getPaddingTop() - inner.getPaddingBottom();
+        if (avail <= 0 || round > 4) return;
+        int wSpec = View.MeasureSpec.makeMeasureSpec(inner.getWidth() - inner.getPaddingLeft() - inner.getPaddingRight(), View.MeasureSpec.AT_MOST);
+        int need = 0;
+        for (int i = 0; i < inner.getChildCount(); i++) {
+            View ch = inner.getChildAt(i);
+            ch.measure(wSpec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            ViewGroup.LayoutParams p = ch.getLayoutParams();
+            int m = p instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) p).topMargin + ((ViewGroup.MarginLayoutParams) p).bottomMargin : 0;
+            need += ch.getMeasuredHeight() + m;
+        }
+        if (need <= avail) return;
+        float k = Math.max(0.5f, avail / (float) need * 0.97f);
+        scaleText(inner, k);
+        inner.requestLayout();
+        inner.post(() -> fitInside(inner, round + 1));
+    }
+
+    private static void scaleText(View v, float k) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, t.getTextSize() * k);
+            t.setPadding(Math.round(t.getPaddingLeft() * k), Math.round(t.getPaddingTop() * k), Math.round(t.getPaddingRight() * k), Math.round(t.getPaddingBottom() * k));
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) scaleText(g.getChildAt(i), k);
+        }
     }
 
     private TextView centered(String t, float size, boolean bold, int color) {
@@ -1167,13 +1232,22 @@ public class MosqueTvActivity extends Activity {
             String medal = rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : ar(String.valueOf(rank));
             TextView rk = tv(medal, 20, true, GOLD, false);
             rk.setGravity(Gravity.CENTER);
-            r.addView(rk, new LinearLayout.LayoutParams(px(46), ViewGroup.LayoutParams.WRAP_CONTENT));
+            r.addView(rk, new LinearLayout.LayoutParams(px(46), ViewGroup.LayoutParams.MATCH_PARENT));
             TextView nm = tv(e.name + (e.city.isEmpty() ? "" : " · " + e.city) + (me ? "  ← جامعنا" : ""), 19, true, Color.WHITE, true);
             nm.setSingleLine(true);
             nm.setEllipsize(TextUtils.TruncateAt.END);
-            r.addView(nm, Ui.weight(1));
+            nm.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            nm.setIncludeFontPadding(false);
+            r.addView(nm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             TextView v = tv(byK ? khatmat(e.k) : num(e.s), 20, true, byK ? GOLD_L : Color.WHITE, false);
-            r.addView(v);
+            v.setGravity(Gravity.CENTER_VERTICAL);
+            v.setIncludeFontPadding(false);
+            r.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            rk.setIncludeFontPadding(false);
+            // النص يصغر وحده إن كان الصف أقصر منه (شاشات قصيرة أو صفوف كثيرة)
+            int mx = Math.max(2, Math.round(px(20)));
+            for (TextView tz : new TextView[]{rk, nm, v})
+                tz.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1, px(9)), mx, 1, TypedValue.COMPLEX_UNIT_PX);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
             lp.setMargins(0, px(3), 0, px(3));
             if (rank > Race.TOP) {

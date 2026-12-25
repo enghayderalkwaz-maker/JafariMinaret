@@ -84,7 +84,7 @@ public class ProgramActivity extends Activity {
         long total = pl.durationMs(p.audio);
         f.addView(Ui.text(this, "المدة الكلية: " + Ui.dur(total), 13, true, Ui.MUTED));
         f.addView(Ui.button(this, "＋ إضافة ملف من المكتبة", v -> Ui.pickAudio(this, c, "اختر ملفاً", guessCategory(p), it -> { p.audio.add(it.id); render(); })));
-        f.addView(Ui.row(this, "الحد الأقصى للمدة", p.maxMin == 0 ? "كامل الملفات" : p.maxMin + " دقيقة", v ->
+        f.addView(Ui.row(this, "الحد الأقصى للمدة", p.maxMin == 0 ? "كامل الملفات" : Ui.minutes(p.maxMin), v ->
                 Ui.input(this, "الحد الأقصى بالدقائق (0 = كامل الملفات)", String.valueOf(p.maxMin), true, s -> {
                     try { p.maxMin = Math.max(0, Integer.parseInt(s)); render(); } catch (Exception ignored) { }
                 })));
@@ -105,7 +105,7 @@ public class ProgramActivity extends Activity {
                     Ui.choose(this, "قبل أم بعد", new String[]{"قبل", "بعد"}, p.offsetMin < 0 ? 0 : 1, w -> {
                         int m = Math.abs(p.offsetMin); p.offsetMin = w == 0 ? -m : m; render();
                     })));
-            t.addView(Ui.row(this, "بمقدار", Math.abs(p.offsetMin) + " دقيقة", v ->
+            t.addView(Ui.row(this, "بمقدار", Ui.minutes(Math.abs(p.offsetMin)), v ->
                     Ui.input(this, "عدد الدقائق", String.valueOf(Math.abs(p.offsetMin)), true, s -> {
                         try { int m = Math.abs(Integer.parseInt(s)); p.offsetMin = p.offsetMin < 0 ? -m : m; render(); } catch (Exception ignored) { }
                     })));
@@ -116,7 +116,7 @@ public class ProgramActivity extends Activity {
             for (int i = 0; i < ad.length; i++) { names[i] = "أذان " + prayers[ad[i]]; if (ad[i] == p.prayer) sel = i; }
             final int fsel = sel;
             t.addView(Ui.row(this, "ينتهي قبل", "أذان " + prayers[p.prayer], v -> Ui.choose(this, "ينتهي قبل", names, fsel, w -> { p.prayer = ad[w]; render(); })));
-            t.addView(Ui.row(this, "بهامش", p.endMargin + " دقيقة", v ->
+            t.addView(Ui.row(this, "بهامش", Ui.minutes(p.endMargin), v ->
                     Ui.input(this, "ينتهي قبل الأذان بكم دقيقة؟", String.valueOf(p.endMargin), true, s -> {
                         try { p.endMargin = Math.max(0, Integer.parseInt(s)); render(); } catch (Exception ignored) { }
                     })));

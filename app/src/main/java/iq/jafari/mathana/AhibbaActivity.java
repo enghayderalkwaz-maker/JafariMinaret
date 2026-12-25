@@ -103,7 +103,7 @@ public class AhibbaActivity extends BaseScreen {
         }
         LinearLayout n = noteCard();
         n.addView(Ui.text(this, "التذكير: ليلة كل جمعة بعد المغرب، وصباح يوم الذكرى السنوية. يمكن إيقافه من الإعدادات ← الإشعارات.", 13, false, Color.parseColor("#5C4410")));
-        n.addView(Ui.button(this, "قسم الصلوات والنوافل", v -> startActivity(new Intent(this, SectionActivity.class).putExtra("cat", "salat").putExtra("title", "الصلوات"))));
+        n.addView(Ui.button(this, "قسم الصلاة والنوافل", v -> startActivity(new Intent(this, SectionActivity.class).putExtra("cat", "salat").putExtra("title", "الصلاة والنوافل"))));
         box.addView(n);
     }
 

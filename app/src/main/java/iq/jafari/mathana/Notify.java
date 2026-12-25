@@ -50,7 +50,7 @@ public class Notify extends BroadcastReceiver {
                 if (on(c, "n_ayah")) postAyah(c);
                 sp(c).edit().putString("n_dailyDone", LocalDate.now().toString()).apply();
             } else if (A_IMSAK.equals(a)) {
-                if (on(c, "n_imsak")) post(c, ID_IMSAK, "حان وقت الإمساك", "الفجر بعد " + ImsakiyaActivity.imsakMin(c) + " دقائق — تقبّل الله صيامكم",
+                if (on(c, "n_imsak")) post(c, ID_IMSAK, "حان وقت الإمساك", "الفجر بعد " + Ui.minutes(ImsakiyaActivity.imsakMin(c)) + " — تقبّل الله صيامكم",
                         new Intent(c, ImsakiyaActivity.class), false);
                 sp(c).edit().putString("n_imsakDone", LocalDate.now().toString()).apply();
             } else if (A_AHIBBA.equals(a)) {

@@ -475,6 +475,26 @@ final class Ui {
         return hm(z.getHour() * 60 + z.getMinute(), h24);
     }
 
+    /** العدد مع تمييزه على قواعد العربية: دقيقة واحدة، دقيقتين، ٥ دقائق، ١٥ دقيقة */
+    static String count(long n, String one, String two, String few) {
+        if (n == 1) return one + (one.endsWith("ة") ? " واحدة" : " واحد");
+        if (n == 2) return two;
+        String d = HomeUi.ar(String.valueOf(n));
+        long r = n % 100;
+        return d + " " + (r >= 3 && r <= 10 ? few : one);
+    }
+
+    static String minutes(long n) { return count(n, "دقيقة", "دقيقتين", "دقائق"); }
+
+    static String hours(long n) { return count(n, "ساعة", "ساعتين", "ساعات"); }
+
+    /** «ساعتان و٥ دقائق» أو «٤٠ دقيقة» */
+    static String hoursMinutes(long totalMin) {
+        long h = totalMin / 60, m = totalMin % 60;
+        if (h == 0) return minutes(m);
+        return m == 0 ? hours(h) : hours(h) + " و" + minutes(m);
+    }
+
     static String dur(long ms) {
         if (ms <= 0) return "مدة غير معروفة";
         long s = ms / 1000;

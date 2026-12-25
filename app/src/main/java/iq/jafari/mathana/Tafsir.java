@@ -41,7 +41,10 @@ final class Tafsir {
         String url = BuildConfig.TAFSIR_INDEX_URL;
         File f = new File(c.getFilesDir(), "tafsir_index.json");
         String js = null;
-        if (!force && f.exists() && System.currentTimeMillis() - f.lastModified() < 24L * 3600 * 1000) js = Content.readFile(f);
+        // القائمة صغيرة: تُحدَّث من الإنترنت كل ساعة على الأكثر (ومع كل تحديث للتطبيق)، وتُستعمل المحفوظة دون اتصال
+        boolean fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < 3600L * 1000
+                && f.lastModified() > c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        if (!force && fresh) js = Content.readFile(f);
         if (js == null) {
             try {
                 if (url == null || url.isEmpty()) throw new Exception("no url");

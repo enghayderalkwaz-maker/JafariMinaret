@@ -63,7 +63,9 @@ public final class Content {
         if (items != null) return items;
         File dir = new File(c.getFilesDir(), "duas");
         File index = new File(dir, "index.json");
-        if (!index.exists() || Store.state(c).getInt("duaDataVersion", 0) != DUA_DATA_VERSION) explode(c, dir);
+        // يُعاد التقسيم مع كل تحديث للتطبيق، فيصل أي تعديل في نصوص الأدعية دون نسيان رفع رقم البيانات
+        if (!index.exists() || Store.state(c).getInt("duaDataVersion", 0) != DUA_DATA_VERSION
+                || Store.state(c).getInt("duaDataApp", 0) != BuildConfig.VERSION_CODE) explode(c, dir);
         JSONObject o = new JSONObject(readFile(index));
         catNames = new LinkedHashMap<>();
         JSONObject cats = o.getJSONObject("cats");
@@ -124,7 +126,7 @@ public final class Content {
         index.put("source", o.optString("source"));
         index.put("items", idx);
         writeFile(new File(dir, "index.json"), index.toString());
-        Store.state(c).edit().putInt("duaDataVersion", DUA_DATA_VERSION).apply();
+        Store.state(c).edit().putInt("duaDataVersion", DUA_DATA_VERSION).putInt("duaDataApp", BuildConfig.VERSION_CODE).apply();
     }
 
     private static String safe(String id) { return id.replaceAll("[^A-Za-z0-9._-]", "_"); }
@@ -250,6 +252,25 @@ public final class Content {
     }
 
     /** النص مع روابط قابلة للنقر (تفتح السورة أو الدعاء المقصود) */
+    // ---------------------------------------------------------------- لفظ الجلالة
+    private static final String DIA = "[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]*";
+    private static final String LET = "\\u0621-\\u064A\\u0671-\\u06D3";
+    /** الله، لله، بالله، تالله، فلله، آلله، اللهمّ… مع حركات الرسم العثماني، ولا يدخل فيه «اللهو» ونحوه */
+    static final java.util.regex.Pattern JALALA = java.util.regex.Pattern.compile(
+            "(?<![" + LET + "][\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]{0,6})"
+                    + "(?:[\\u0648\\u0641\\u0628\\u062A\\u0643\\u0644\\u0623\\u0621]" + DIA + "){0,2}"
+                    + "(?:[\\u0627\\u0671\\u0623\\u0622]" + DIA + ")?\\u0644" + DIA + "\\u0644\\u0651" + DIA + "\\u0647" + DIA
+                    + "(?:\\u0645" + DIA + ")?(?![" + LET + "])");
+
+    /** يلوّن لفظ الجلالة في نص القرآن */
+    public static CharSequence jalala(CharSequence t, int color) {
+        if (t == null) return null;
+        android.text.SpannableStringBuilder sb = t instanceof android.text.SpannableStringBuilder ? (android.text.SpannableStringBuilder) t : new android.text.SpannableStringBuilder(t);
+        java.util.regex.Matcher m = JALALA.matcher(sb.toString());
+        while (m.find()) sb.setSpan(new android.text.style.ForegroundColorSpan(color), m.start(), m.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
     public static CharSequence linked(android.app.Activity a, String t, int color) {
         if (t == null || t.indexOf("](") < 0) return t;
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();

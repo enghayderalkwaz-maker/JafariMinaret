@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
             root.requestApplyInsets();
         }
         if (b != null) tab = b.getInt("tab", 0);
+        else if (getIntent() != null && getIntent().hasExtra("tab")) tab = getIntent().getIntExtra("tab", 0);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIF);
         // المؤذن الافتراضي: الأذان المضمَّن يُسند فوراً لكل صلاة بلا صوت
@@ -220,7 +221,11 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putInt("tab", tab); }
 
     @Override
-    protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i.hasExtra("tab")) { tab = i.getIntExtra("tab", 0); render(); }
+    }
 
     /**
      * لنسخة التجربة (debug) فقط — لا تعمل في نسخة المتجر: تفتح صفحة معيّنة بأمر من أداة تصوير الواجهات
@@ -538,12 +543,12 @@ public class MainActivity extends Activity {
         panel.addView(HomeUi.sectionTitle(this, "الأقسام"));
         HomeUi.bigGrid(this, panel, new Object[][]{
                 {"cal", "المواقيت", "والتقويم الهجري والإمساكية", (View.OnClickListener) v -> { tab = 4; render(); }, false},
-                {"quran", "المصحف", ls > 0 ? HomeUi.ar("استكمال: " + sname + " " + la) : "المصحف الشريف",
+                {"quran", "القرآن الكريم", ls > 0 ? HomeUi.ar("استكمال: " + sname + " " + la) : "القرآن الكريم",
                         (View.OnClickListener) v -> startActivity(fs > 0 ? new Intent(this, ReaderActivity.class).putExtra("surah", fs).putExtra("ayah", fa)
-                                : sec(SectionActivity.QURAN, "المصحف الشريف")), false},
+                                : sec(SectionActivity.QURAN, "القرآن الكريم")), false},
                 {"dua", "الأدعية والزيارات", dua[1], (View.OnClickListener) v -> duaMenu(), false},
                 {"qibla", "القبلة", "اتجاه الكعبة المشرفة", go(QiblaActivity.class), false},
-                {"tasbih", "المسبحة", "التسبيح والأذكار", go(TasbihActivity.class), false},
+                {"tasbih", "المسبحة", "التسبيح وأورادي اليومية", go(TasbihActivity.class), false},
                 {"users", "الختمة الجماعية", "استلم جزءاً واقرأه", go(GlobalKhatmaActivity.class), false}});
 
         // ---------- سطر الأذان على هاتفي
@@ -556,7 +561,7 @@ public class MainActivity extends Activity {
         alp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 4));
         panel.addView(adc, alp);
 
-        // ---------- اليوم: المناسبة القادمة ودعاء اليوم (المصحف صار زراً في الأقسام)
+        // ---------- اليوم: المناسبة القادمة ودعاء اليوم (القرآن الكريم صار زراً في الأقسام)
         panel.addView(HomeUi.sectionTitle(this, "اليوم"));
         LinearLayout today_ = HomeUi.card(this);
         HEvent ev = null; int evIn = 0;
@@ -736,16 +741,19 @@ public class MainActivity extends Activity {
         HomeUi.bigGrid(this, box, new Object[][]{
                 {"bell", "إعلانات جامعي", "الفاتحة والمجالس والمواعيد", go(MosqueNewsActivity.class), true},
                 {"bookopen", "ختمة الجامع", "استلم جزءاً واقرأه", go(MosqueKhatmaActivity.class), false},
-                {"heart", "الصلاة على محمد وآل محمد", "تُحسب لجامعك في سباق الخير", go(SalawatActivity.class), false}});
+                {"heart", "عدّاد الصلوات", "صلواتك اليوم: " + HomeUi.ar(String.valueOf(Race.today(this))) + " · المجموع: " + HomeUi.ar(String.valueOf(Race.myAll(this))), go(SalawatActivity.class), false}});
         LinearLayout rc = HomeUi.card(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, Ui.dp(this, 16), 0, 0);
         rc.addView(HomeUi.listRow(this, "tv", Ui.GREEN, "عرض شاشة الجامع على هذا الجهاز", "لجهاز أندرويد TV أو لوحي في الجامع، برقم الجامع",
                 HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> startActivity(new Intent(this, TvWizardActivity.class).putExtra("here", true))));
-        rc.addView(HomeUi.line(this));
-        rc.addView(HomeUi.listRow(this, "dome", Ui.MUTED, "هل أنت مسؤول جامع؟", "تظهر لك أدوات المئذنة والشاشة والنعي والإعلانات",
-                HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> Role.ask(this, true, this::render)));
         box.addView(rc, lp);
+        // سطر صغير بدل الزر الكبير: يدلّ المسؤول على الإعدادات ولا يشغل المصلّي
+        TextView hint = Ui.text(this, "مسؤول جامع؟ غيّر طريقة الاستخدام من الإعدادات", 12, false, Ui.MUTED);
+        hint.setGravity(android.view.Gravity.CENTER);
+        hint.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
+        hint.setOnClickListener(v -> Role.ask(this, true, this::render));
+        box.addView(hint);
     }
 
     /** الأذان والبرنامج على هذا الهاتف: جدول اليوم والتجربة والبرامج (للجميع) */
@@ -848,7 +856,7 @@ public class MainActivity extends Activity {
                 {"speaker", "برنامج التشغيل", (View.OnClickListener) v -> { tab = 6; render(); }},
                 {"music", "الأصوات والمؤذنون", (View.OnClickListener) v -> { tab = 5; render(); }}});
         HomeUi.group(this, box, "القرآن الكريم", new Object[][]{
-                {"quran", "المصحف الشريف", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "المصحف الشريف"))},
+                {"quran", "القرآن الكريم", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "القرآن الكريم"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)}});
@@ -859,9 +867,9 @@ public class MainActivity extends Activity {
                 {"doc", "الصحيفة السجادية", (View.OnClickListener) v -> startActivity(sec("sahifa", "الصحيفة السجادية"))},
                 {"star", "الأعمال والمناسبات", (View.OnClickListener) v -> startActivity(sec("aamal", "الأعمال والمناسبات"))},
                 {"repeat", "تعقيبات الصلاة", (View.OnClickListener) v -> startActivity(sec("taqibat", "تعقيبات الصلاة"))},
-                {"feather", "الأوراد", go(AdhkarActivity.class)},
-                {"tasbih", "المسبحة", go(TasbihActivity.class)},
-                {"check", "الصلوات", (View.OnClickListener) v -> startActivity(sec("salat", "الصلوات"))},
+                {"heart", "عدّاد الصلوات", go(SalawatActivity.class)},
+                {"tasbih", "المسبحة والأوراد", go(TasbihActivity.class)},
+                {"check", "الصلاة والنوافل", (View.OnClickListener) v -> startActivity(sec("salat", "الصلاة والنوافل"))},
                 {"sun", "الباقيات الصالحات", (View.OnClickListener) v -> startActivity(sec("baqiyat", "الباقيات الصالحات"))}});
         HomeUi.group(this, box, "المواقيت والتقويم", new Object[][]{
                 {"cal", "التقويم الهجري", (View.OnClickListener) v -> { tab = 4; render(); }},
@@ -1138,7 +1146,7 @@ public class MainActivity extends Activity {
     private static final String[][] SECTIONS = {
             {SectionActivity.QURAN, "📖 القرآن الكريم"}, {"dua", "🤲 الأدعية"}, {"ziyarat", "🕌 الزيارات"},
             {"munajat", "💬 المناجاة"}, {"sahifa", "📜 الصحيفة السجادية"}, {"aamal", "🗓️ الأعمال والمناسبات"},
-            {"taqibat", "📿 تعقيبات الصلاة"}, {"baqiyat", "✨ الباقيات الصالحات"}, {"salat", "🧎 الصلوات"},
+            {"taqibat", "📿 تعقيبات الصلاة"}, {"baqiyat", "✨ الباقيات الصالحات"}, {"salat", "🧎 الصلاة والنوافل"},
             {SectionActivity.MUEZZINS, "📢 المؤذنون"}};
 
     private void library(LinearLayout box) {
@@ -1541,6 +1549,9 @@ public class MainActivity extends Activity {
         look.addView(Ui.row(this, "خط القرآن الكريم", Fonts.current(this, "q").label, v -> Fonts.choose(this, "q", this::render)));
         look.addView(Ui.row(this, "خط الأدعية والزيارات", Fonts.current(this, "d").label, v -> Fonts.choose(this, "d", this::render)));
         look.addView(Ui.row(this, "إدارة التنزيلات", "المساحة والحذف", v -> startActivity(new Intent(this, DownloadsActivity.class))));
+        look.addView(Ui.toggle(this, "ودجت المواقيت على الشاشة الرئيسية", PrayerWidget.enabled(this), on -> PrayerWidget.setEnabled(this, on)));
+        look.addView(Ui.text(this, "لإضافته: اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية للهاتف ← «الأدوات» أو «Widgets» ← «المئذنة الجعفرية». "
+                + "إيقافه يزيله من الشاشة الرئيسية.", 12, false, Ui.MUTED));
         box.addView(look);
 
         LinearLayout nt = Ui.card(this);
@@ -1568,7 +1579,7 @@ public class MainActivity extends Activity {
         for (int k : MosqueTvActivity.PRAYERS) {
             int m = MosqueTvActivity.iqama(this, k);
             if (iqs.length() > 0) iqs.append(" · ");
-            iqs.append(PrayerCalc.NAMES[k]).append(" ").append(m > 0 ? m + " د" : "جمعاً");
+            iqs.append(PrayerCalc.NAMES[k]).append(" ").append(m > 0 ? Ui.minutes(m) : "جمعاً");
         }
         tv.addView(Ui.text(this, "الإقامة بعد الأذان: " + iqs, 13, false, Ui.MUTED));
         LinearLayout tvb = Ui.hbox(this);
@@ -1576,6 +1587,7 @@ public class MainActivity extends Activity {
         tvb.addView(Ui.button(this, "الإعداد", v -> MosqueTvActivity.settings(this, this::render)), Ui.weight(1));
         tvb.addView(Ui.button(this, "📺 عرض الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
         tv.addView(tvb);
+        tv.addView(Ui.button(this, "📺 ما تقدّمه شاشة الجامع", v -> startActivity(new Intent(this, TvFeaturesActivity.class))));
         tv.addView(Ui.button(this, "📖 طرق ربط الشاشة بالتلفاز", v -> startActivity(new Intent(this, TvGuideActivity.class))));
         tv.addView(Ui.button(this, "📖 شرح بمثال: الدعاء والأذان على الشاشة", v -> startActivity(new Intent(this, TvHowActivity.class))));
         tv.addView(Ui.text(this, "صِل الهاتف أو جهاز أندرويد بالتلفاز (كيبل HDMI أو بوكس أو Android TV)، وشغّل الشاشة؛ تبقى مضاءة وتتحدّث وحدها. "
@@ -1644,7 +1656,7 @@ public class MainActivity extends Activity {
                 ImportAudioActivity.start(this, 0, it -> { for (int k : PrayerCalc.ADHAN_PRAYERS) c.adhanAudio[k] = it.id; save(); })));
         ad.addView(Ui.button(this, "استخدام مؤذن واحد لكل الأوقات", v ->
                 Ui.pickAudio(this, c, "المؤذن", 0, it -> { for (int k : PrayerCalc.ADHAN_PRAYERS) c.adhanAudio[k] = it.id; save(); })));
-        ad.addView(Ui.row(this, "هامش الأمان حول الأذان", c.guardMin + " دقيقة", v ->
+        ad.addView(Ui.row(this, "هامش الأمان حول الأذان", Ui.minutes(c.guardMin), v ->
                 Ui.input(this, "عدد الدقائق التي لا يُشغَّل فيها أي برنامج قبل الأذان وبعده", String.valueOf(c.guardMin), true, s -> {
                     try { c.guardMin = Math.max(0, Math.min(30, Integer.parseInt(s))); save(); } catch (Exception ignored) { }
                 })));
@@ -1694,15 +1706,24 @@ public class MainActivity extends Activity {
 
         LinearLayout bk = Ui.card(this);
         bk.addView(Ui.title(this, "نسخة احتياطية"));
-        bk.addView(Ui.text(this, "تصدير الإعدادات والبرامج والمناسبات لنقلها إلى جهاز جامع آخر (الملفات الصوتية لا تُنسخ).", 13, false, Ui.MUTED));
+        bk.addView(Ui.text(this, "ملف واحد فيه الإعدادات والبرامج والمناسبات، وعلامات القراءة والأذكار والمسبحة، والجوامع التي تتابعها"
+                + (MosqueNews.myCode(this).isEmpty() ? "" : "، وجامعك (يعود إليك على الهاتف الجديد تلقائياً)")
+                + ". احفظه في مكان آمن أو أرسله لنفسك. الملفات الصوتية لا تُنسخ.", 13, false, Ui.MUTED));
         LinearLayout r = Ui.hbox(this);
-        r.addView(Ui.eq(this, Ui.button(this, "⬆ تصدير", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        r.addView(Ui.eq(this, Ui.button(this, "⬆ حفظ نسخة احتياطية", v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, "jafari-minaret-backup.json"), REQ_EXPORT))), Ui.eqLp(this, 50));
-        r.addView(Ui.eq(this, Ui.button(this, "⬇ استيراد", v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .putExtra(Intent.EXTRA_TITLE, "المئذنة-نسخة-احتياطية-" + java.time.LocalDate.now() + ".json"), REQ_EXPORT))), Ui.eqLp(this, 50));
+        r.addView(Ui.eq(this, Ui.button(this, "⬇ استرجاع", v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE))), Ui.eqLp(this, 50));
         bk.addView(r);
         box.addView(bk);
+        if (Admin.loggedIn(this)) {
+            LinearLayout adm = Ui.card(this);
+            adm.addView(Ui.title(this, "🛡 المشرف"));
+            adm.addView(Ui.row(this, "📊 حالة الخادم والاستهلاك", "الجوامع والشاشات وحدود الخطة المجانية",
+                    v -> startActivity(new Intent(this, AdminStatsActivity.class))));
+            box.addView(adm);
+        }
 
         LinearLayout ab = Ui.card(this);
         ab.addView(Ui.title(this, "للعمل الموثوق في الخلفية"));
@@ -2020,23 +2041,31 @@ public class MainActivity extends Activity {
             }).start();
         } else if (req == REQ_EXPORT && data.getData() != null) {
             try (OutputStream o = getContentResolver().openOutputStream(data.getData())) {
-                JSONObject j = Store.toJson(cfg());
-                j.remove("library");
-                o.write(j.toString(1).getBytes(StandardCharsets.UTF_8));
-                Toast.makeText(this, "تم التصدير", Toast.LENGTH_LONG).show();
+                o.write(Backup.export(this).toString(1).getBytes(StandardCharsets.UTF_8));
+                Store.state(this).edit().putLong("backupAt", System.currentTimeMillis()).apply();
+                Toast.makeText(this, "تم حفظ النسخة الاحتياطية", Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 Ui.info(this, "خطأ", String.valueOf(e.getMessage()));
             }
         } else if (req == REQ_RESTORE && data.getData() != null) {
             try (InputStream in = getContentResolver().openInputStream(data.getData())) {
-                Config n = Store.fromJson(new JSONObject(Store.readAll(in)));
-                Ui.confirm(this, "استبدال الإعدادات والبرامج الحالية بالنسخة المستوردة؟ (تبقى الملفات الصوتية كما هي، وأعد اختيار المؤذن وملفات البرامج إن لزم)", () -> {
-                    Config cur = cfg();
-                    // الإبقاء على مراجع الأصوات الموجودة فقط
-                    for (Program p : n.programs) p.audio.removeIf(id -> cur.audio(id) == null);
-                    for (int k = 0; k < n.adhanAudio.length; k++) if (cur.audio(n.adhanAudio[k]) == null) n.adhanAudio[k] = null;
-                    Store.replace(this, n, true);
+                JSONObject bj = new JSONObject(Store.readAll(in));
+                Store.fromJson(Backup.isFull(bj) ? bj.getJSONObject("config") : bj);   // تحقق من صلاحية الملف قبل السؤال
+                Ui.confirm(this, "استبدال الإعدادات والبرامج الحالية بالنسخة الاحتياطية؟ (تبقى الملفات الصوتية كما هي، وأعد اختيار المؤذن وملفات البرامج إن لزم)", () -> {
+                    String[] mq;
+                    try { mq = Backup.restore(this, bj); } catch (Exception e) { Ui.info(this, "ملف غير صالح", String.valueOf(e.getMessage())); return; }
                     render();
+                    if (mq == null) { Toast.makeText(this, "تم الاسترجاع", Toast.LENGTH_LONG).show(); return; }
+                    // استعادة الجامع على هذا الهاتف برمز الاسترجاع المحفوظ في النسخة
+                    android.content.Context app = getApplicationContext();
+                    new Thread(() -> {
+                        String err = MosqueNews.recover(app, mq[0], mq[1]);
+                        runOnUiThread(() -> {
+                            Ui.info(this, "تم الاسترجاع", err == null ? "عادت الإعدادات، وعاد جامعك (" + HomeUi.ar(mq[0]) + ") إلى هذا الهاتف."
+                                    : "عادت الإعدادات. تعذّرت استعادة الجامع الآن: " + err + "\nيمكنك استعادته لاحقاً من «جامعي» برمز الاسترجاع.");
+                            render();
+                        });
+                    }).start();
                 });
             } catch (Exception e) {
                 Ui.info(this, "ملف غير صالح", String.valueOf(e.getMessage()));

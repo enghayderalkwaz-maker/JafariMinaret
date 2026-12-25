@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المئذنة الجعفرية</title>
+<meta name="description" content="تطبيق المئذنة الجعفرية: الأذان بالمواقيت الجعفرية، والقرآن الكريم والأدعية، ومتابعة جامعك.">
+<style>
+@font-face{font-family:Amiri;src:url(../fonts/amiri.ttf)}
+@font-face{font-family:Amiri;font-weight:700;src:url(../fonts/amiri_bold.ttf)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Amiri,"Noto Naskh Arabic",Tahoma,serif;color:#F3EBD6;
+ background:linear-gradient(160deg,#145C3A,#0B3324 55%,#06180F);display:flex;align-items:center;justify-content:center;padding:22px}
+.c{width:100%;max-width:440px;text-align:center}
+.logo{font-size:64px;line-height:1}
+h1{margin:6px 0 2px;font-size:34px;color:#F2D58E}
+.tag{opacity:.85;font-size:17px;margin-bottom:22px}
+.m{background:rgba(233,196,106,.12);border:1px solid rgba(233,196,106,.45);border-radius:18px;padding:16px;margin-bottom:18px}
+.m .l{font-size:15px;opacity:.85}.m .n{font-size:26px;font-weight:700;color:#fff;margin:4px 0}
+.m .code{font-size:30px;letter-spacing:4px;color:#F2D58E;font-weight:700}
+a.b{display:block;text-decoration:none;border-radius:16px;padding:15px;font-size:20px;font-weight:700;margin:10px 0}
+.p{background:#E9C46A;color:#13261C}.o{background:transparent;color:#F2D58E;border:1.5px solid #E9C46A}
+.s{font-size:15px;opacity:.8;line-height:1.8;margin-top:16px}
+ul{list-style:none;padding:0;margin:18px 0 0;text-align:right;font-size:16px;line-height:2}
+ul li:before{content:"✦ ";color:#E9C46A}
+</style>
+</head>
+<body>
+<div class="c">
+  <div class="logo">🕌</div>
+  <h1>المئذنة الجعفرية</h1>
+  <div class="tag">الأذان بالمواقيت الجعفرية · القرآن الكريم والأدعية · جامعك في هاتفك</div>
+  <div class="m" id="mq" style="display:none">
+    <div class="l">ستتابع إعلانات وختمة</div>
+    <div class="n" id="mn">الجامع</div>
+    <div class="l">رقم الجامع</div>
+    <div class="code" id="mc"></div>
+  </div>
+  <a class="b p" id="play" href="https://play.google.com/store/apps/details?id=iq.jafari.mathana">⬇ تنزيل التطبيق من Google Play</a>
+  <a class="b o" id="open" href="#" style="display:none">📱 لديّ التطبيق: افتحه وتابع الجامع</a>
+  <div class="s" id="hint">بعد التنزيل افتح التطبيق واختر «مصلٍّ»، ثم من «جامعي» ← «متابعة جامع» أدخل رقم الجامع.</div>
+  <ul>
+    <li>رفع الأذان تلقائياً في وقته بصوت المؤذن الذي تختاره</li>
+    <li>القرآن الكريم مع التفسير، والأدعية والزيارات</li>
+    <li>إعلانات جامعك وختمته وسباق الخير بين الجوامع</li>
+  </ul>
+</div>
+<script>
+(function () {
+  var DB = 'https://jafariminaret-default-rtdb.europe-west1.firebasedatabase.app';
+  var PKG = 'iq.jafari.mathana';
+  var play = 'https://play.google.com/store/apps/details?id=' + PKG;
+  var m = /[?&]c=(\d{6})/.exec(location.search), code = m ? m[1] : '';
+  if (!code) return;
+  document.getElementById('mq').style.display = 'block';
+  document.getElementById('mc').textContent = code.replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; });
+  document.getElementById('play').href = play + '&referrer=' + encodeURIComponent('mosque=' + code);
+  document.getElementById('hint').innerHTML = 'بعد التنزيل ارجع إلى هذه الصفحة واضغط «لديّ التطبيق»، أو أدخل الرقم <b>' + code + '</b> من «جامعي» ← «متابعة جامع».';
+  // أندرويد: فتح التطبيق مباشرة، وإن لم يكن مثبّتاً يذهب إلى المتجر
+  var open = document.getElementById('open');
+  open.style.display = 'block';
+  open.href = /Android/i.test(navigator.userAgent)
+    ? 'intent://join?c=' + code + '#Intent;scheme=jafari;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(play) + ';end'
+    : 'jafari://join?c=' + code;
+  var x = new XMLHttpRequest();
+  x.open('GET', DB + '/mosques/' + code + '.json');
+  x.onload = function () {
+    try { var j = JSON.parse(x.responseText); if (j && j.name) document.getElementById('mn').textContent = j.name + (j.city ? ' · ' + j.city : ''); } catch (e) { }
+  };
+  x.send();
+})();
+</script>
+</body>
+</html>
