@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         tabBar.setBackgroundColor(Ui.CARD);
         root.addView(tabBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        InstallRef.check(this);   // متابعة الجامع تلقائياً إن نُزّل التطبيق من رمز QR شاشته
         final int tt = top.getPaddingTop(), bb = tabBar.getPaddingBottom();
         if (Build.VERSION.SDK_INT >= 30) {
             root.setOnApplyWindowInsetsListener((v, ins) -> {

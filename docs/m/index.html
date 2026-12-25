@@ -55,7 +55,7 @@ ul li:before{content:"✦ ";color:#E9C46A}
   document.getElementById('mq').style.display = 'block';
   document.getElementById('mc').textContent = code.replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; });
   document.getElementById('play').href = play + '&referrer=' + encodeURIComponent('mosque=' + code);
-  document.getElementById('hint').innerHTML = 'بعد التنزيل ارجع إلى هذه الصفحة واضغط «لديّ التطبيق»، أو أدخل الرقم <b>' + code + '</b> من «جامعي» ← «متابعة جامع».';
+  document.getElementById('hint').innerHTML = 'بعد التنزيل افتح التطبيق، فيتابع هذا الجامع وحده. وإن لم يحدث فاضغط «لديّ التطبيق» هنا، أو أدخل الرقم <b>' + code + '</b> من «جامعي» ← «متابعة جامع».';
   // أندرويد: فتح التطبيق مباشرة، وإن لم يكن مثبّتاً يذهب إلى المتجر
   var open = document.getElementById('open');
   open.style.display = 'block';

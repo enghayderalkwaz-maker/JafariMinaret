@@ -243,6 +243,7 @@ final class Race {
                 .putString("smk", mk).putLong("smonth", myMonth(c) + 1)
                 .putLong("sall", myAll(c) + 1)
                 .putInt("spend_" + mk, sp(c).getInt("spend_" + mk, 0) + 1)
+                .putInt("mpend_" + mk, sp(c).getInt("mpend_" + mk, 0) + 1)
                 .apply();
         return true;
     }
@@ -257,35 +258,64 @@ final class Race {
         if (left > 0) sp(c).edit().putInt(key, left).apply(); else sp(c).edit().remove(key).apply();
     }
 
-    /** إرسال ما لم يُرسَل بعد (يعمل بعد الاتصال) */
+    /**
+     * إرسال ما لم يُرسَل بعد (يعمل بعد الاتصال).
+     * المجموع العام (spend_) والجامع (mpend_) معلّقان منفصلان: لا يُعدّ نصيب الجامع مرسَلاً إلا إذا قبلته القاعدة،
+     * فإن لم يكن الجامع مشاركاً بعدُ أو انقطع الاتصال بقيت صلوات الشهر محفوظة وتُضاف لجامعه متى شارك.
+     */
     static void flush(Context c) {
         if (!flushing.compareAndSet(false, true)) return;
         try {
             String db = Counter.db(c);
             if (db.isEmpty()) return;
+            migrate(c);
+            String cur = mk(c);
             List<String> keys = new ArrayList<>();
             for (String k : sp(c).getAll().keySet()) if (k.startsWith("spend_")) keys.add(k);
-            String code = salMosque(c);
-            boolean toMosque = !code.isEmpty() && enabledCached(c, code);
             for (String k : keys) {
                 String mk = k.substring(6);
                 int pend;
                 while ((pend = pending(c, k)) > 0) {
                     int n = Math.min(pend, SAL_CHUNK);
-                    String body = "{\".sv\":{\"increment\":" + n + "}}";
                     try {
-                        MosqueNews.Resp g = MosqueNews.http("PUT", db + "/salg/" + mk + ".json", body);
+                        MosqueNews.Resp g = MosqueNews.http("PUT", db + "/salg/" + mk + ".json", "{\".sv\":{\"increment\":" + n + "}}");
                         if (g.code != 200) return;
-                        if (toMosque) {
-                            MosqueNews.Resp r = MosqueNews.http("PUT", db + "/race/" + code + "/s/" + mk + ".json", body);
-                            if (r.code != 200) toMosque = false; // الجامع لم يعد مشاركاً: تبقى في المجموع العام
-                        }
                     } catch (Exception e) { return; }
                     sent(c, k, n);
                 }
             }
+            // نصيب الجامع: الشهر الحالي فقط (الأشهر الماضية انتهى سباقها فتُحذف)
+            for (String k : new ArrayList<>(sp(c).getAll().keySet()))
+                if (k.startsWith("mpend_") && !k.equals("mpend_" + cur)) sp(c).edit().remove(k).apply();
+            String code = salMosque(c);
+            String mkey = "mpend_" + cur;
+            if (code.isEmpty() || pending(c, mkey) <= 0) return;
+            boolean on;
+            try { on = enabled(c, code); } catch (Exception e) { on = enabledCached(c, code); }
+            if (!on) return;
+            int pend;
+            while ((pend = pending(c, mkey)) > 0) {
+                int n = Math.min(pend, SAL_CHUNK);
+                try {
+                    MosqueNews.Resp r = MosqueNews.http("PUT", db + "/race/" + code + "/s/" + cur + ".json", "{\".sv\":{\"increment\":" + n + "}}");
+                    if (r.code != 200) return;
+                } catch (Exception e) { return; }
+                sent(c, mkey, n);
+            }
         } finally {
             flushing.set(false);
         }
+    }
+
+    /**
+     * مرة واحدة بعد التحديث: صلوات هذا الشهر التي أُرسلت للمجموع العام ولم تُحسب لأي جامع
+     * (لأن الجامع لم يكن مشاركاً وقتها) تُضاف لنصيب الجامع.
+     */
+    private static synchronized void migrate(Context c) {
+        if (sp(c).getBoolean("mig301", false)) return;
+        String cur = mk(c);
+        int already = sp(c).getInt("spend_" + cur, 0);
+        long month = myMonth(c);
+        sp(c).edit().putInt("mpend_" + cur, (int) Math.min(Integer.MAX_VALUE, Math.max(month, already))).putBoolean("mig301", true).apply();
     }
 }
