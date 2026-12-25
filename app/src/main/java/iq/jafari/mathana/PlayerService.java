@@ -101,6 +101,7 @@ public class PlayerService extends Service {
             q.clear();
             h.removeCallbacksAndMessages(null);
             pending = 0;
+            hasText = false;
             stopCurrent();
             finish();
             return START_NOT_STICKY;
@@ -210,6 +211,7 @@ public class PlayerService extends Service {
             mp.setOnErrorListener((m, what, extra) -> { idx++; h.post(this::playFile); return true; });
             mp.prepare();
             mp.start();
+            hasText = !TvProgram.textKey(a.ref, cur.kind == Planner.ADHAN).isEmpty();
             TvLive.started(this, cur, a, System.currentTimeMillis(), mp.getDuration());
             nowPlaying = cur.title + " — " + a.title;
             updateNotif(cur.title, a.title);
@@ -315,15 +317,27 @@ public class PlayerService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 3,
                 new Intent(this, PlayerService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL)
+        Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(open)
-                .setOngoing(true)
-                .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(this, R.drawable.ic_stat), "إيقاف", stop).build())
-                .build();
+                .setOngoing(true);
+        // تصحيح كتابة شاشة الجامع مع صوت القارئ (لمسؤول الجامع، حين يكون للمقطع نص)
+        if (hasText && Role.manager(this)) {
+            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "◀ النص متأخر", nudge(1, TvLive.NUDGE_MS)).build());
+            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "النص متقدم ▶", nudge(2, -TvLive.NUDGE_MS)).build());
+        }
+        b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "إيقاف", stop).build());
+        return b.build();
+    }
+
+    /** للمقطع الحالي نص يظهر على شاشة الجامع (فتظهر أزرار التصحيح) */
+    private volatile boolean hasText;
+
+    private PendingIntent nudge(int req, long d) {
+        Intent i = new Intent(this, TvNudgeReceiver.class).setAction(TvNudgeReceiver.ACTION).putExtra(TvNudgeReceiver.EXTRA, d);
+        return PendingIntent.getBroadcast(this, 40 + req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private void startFg(String title, String text) {

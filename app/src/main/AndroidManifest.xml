@@ -194,6 +194,10 @@
             android:name=".TvFeaturesActivity"
             android:exported="false" />
 
+        <receiver
+            android:name=".TvNudgeReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".QuranGuideActivity"
             android:exported="false" />

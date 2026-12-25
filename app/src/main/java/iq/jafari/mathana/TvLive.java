@@ -24,6 +24,38 @@ final class TvLive {
     static volatile JSONObject local;
     private static volatile boolean sent;
     private static final ExecutorService EX = Executors.newSingleThreadExecutor();
+    /** حساب توقيت الأسطر من صوت القارئ (قد يستغرق ثواني) في خيط منفصل حتى لا يؤخّر الإرسال أو الإيقاف */
+    private static final ExecutorService SYNC = Executors.newSingleThreadExecutor();
+
+    // ---------------------------------------------------------------- التصحيح اليدوي
+    /** خطوة التصحيح بالملي ثانية لكل ضغطة */
+    static final long NUDGE_MS = 2000, NUDGE_MAX = 10 * 60_000L;
+    private static volatile String curKey;
+    private static volatile long curStart;
+
+    private static android.content.SharedPreferences adj(Context c) { return c.getSharedPreferences("tvadj", Context.MODE_PRIVATE); }
+
+    private static String key(AudioItem it, String tk) { return Integer.toHexString((it.file + "|" + tk).hashCode()); }
+
+    /**
+     * المسؤول يرى الكتابة على الشاشة متأخرة (delta موجب) أو متقدمة (سالب) عن صوت القارئ:
+     * يُزاح وقت البدء المعلن فتتقدّم الكتابة أو تتأخر فوراً على كل الشاشات، ويُحفظ التصحيح لهذا التسجيل.
+     */
+    static void nudge(Context ctx, long delta) {
+        final Context c = ctx.getApplicationContext();
+        EX.execute(() -> {
+            try {
+                JSONObject j = local;
+                String k = curKey;
+                if (j == null || k == null) return;
+                long a = Math.max(-NUDGE_MAX, Math.min(NUDGE_MAX, adj(c).getLong(k, 0) + delta));
+                adj(c).edit().putLong(k, a).apply();
+                JSONObject n = new JSONObject(j.toString()).put("s", curStart - a);
+                local = n;
+                send(c, n);
+            } catch (Exception ignored) { }
+        });
+    }
 
     /** يُستدعى عند بدء تشغيل مقطع في هاتف المئذنة */
     static void started(Context ctx, Planner.Slot slot, AudioItem it, long startMs, long durMs) {
@@ -37,21 +69,54 @@ final class TvLive {
                 long d = Math.max(1000, durMs > 0 ? durMs : it.durationMs);
                 String tk = TvProgram.textKey(it.ref, adhan);
                 JSONObject x = new JSONObject().put("t", cut(it.title, 80)).put("d", d).put("tx", tk);
+                boolean needSync = false;
                 if (!tk.isEmpty()) {
                     int[] n = new int[2];
                     String ts = TvSyncAudio.timing(c, it, tk, false, n);
                     if (!ts.isEmpty() && ts.length() <= 8000) x.put("ts", ts).put("tn", n[0]);
+                    else if (n[0] > 1) needSync = true;   // لم يُحسب التوقيت لهذا التسجيل بعد
                 }
-                JSONObject j = new JSONObject().put("s", startMs).put("e", startMs + d).put("k", kind)
+                curKey = key(it, tk);
+                curStart = startMs;
+                long a = adj(c).getLong(curKey, 0);   // تصحيح محفوظ لهذا التسجيل
+                JSONObject j = new JSONObject().put("s", startMs - a).put("e", startMs + d).put("k", kind)
                         .put("t", cut(title, 80)).put("a", new JSONArray().put(x));
                 if (adhan && prayer >= 0) j.put("p", prayer);
                 local = j;
-                String code = MosqueNews.myCode(c);
-                if (code.isEmpty() || !TvLink.linked(c).isEmpty()) return;
-                MosqueNews.Resp r = MosqueNews.http("PUT", Counter.db(c) + "/tvlive/" + code + ".json?auth=" + MosqueNews.token(c), j.toString());
-                if (r.code == 200) sent = true;
+                send(c, j);
+                if (needSync) {
+                    // يُحسب التوقيت الآن من التسجيل نفسه، ثم يُرسل ثانية فيتطابق النص مع القارئ من تلك اللحظة
+                    final JSONObject fj = j;
+                    SYNC.execute(() -> {
+                        try {
+                            int[] n = new int[2];
+                            String ts = TvSyncAudio.timing(c, it, tk, true, n);
+                            if (ts.isEmpty() || ts.length() > 8000) return;
+                            EX.execute(() -> {
+                                try {
+                                    JSONObject cur = local;
+                                    if (cur == null || !fj.optString("t").equals(cur.optString("t")) || fj.optLong("e") != cur.optLong("e")) return;   // توقف أو بدأ مقطع آخر
+                                    JSONObject nj = new JSONObject(cur.toString());   // يحفظ أي تصحيح يدوي حصل أثناء الحساب
+                                    JSONObject nx = nj.getJSONArray("a").getJSONObject(0);
+                                    nx.put("ts", ts).put("tn", n[0]);
+                                    local = nj;
+                                    send(c, nj);
+                                } catch (Exception ignored) { }
+                            });
+                        } catch (Exception ignored) { }
+                    });
+                }
             } catch (Exception ignored) { }
         });
+    }
+
+    private static void send(Context c, JSONObject j) {
+        try {
+            String code = MosqueNews.myCode(c);
+            if (code.isEmpty() || !TvLink.linked(c).isEmpty()) return;
+            MosqueNews.Resp r = MosqueNews.http("PUT", Counter.db(c) + "/tvlive/" + code + ".json?auth=" + MosqueNews.token(c), j.toString());
+            if (r.code == 200) sent = true;
+        } catch (Exception ignored) { }
     }
 
     /** يُستدعى عند توقف التشغيل: تعود الشاشة إلى المواقيت */
@@ -60,6 +125,7 @@ final class TvLive {
         final Context c = ctx.getApplicationContext();
         EX.execute(() -> {
             local = null;
+            curKey = null;
             if (!sent) return;
             try {
                 String code = MosqueNews.myCode(c);

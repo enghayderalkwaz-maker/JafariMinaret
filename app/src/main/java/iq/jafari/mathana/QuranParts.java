@@ -135,6 +135,7 @@ final class QuranParts {
         File out = new File(dir, String.format(Locale.US, "quran_%s_%c%02d.mp3", folder, kind, n));
         String base = "https://everyayah.com/data/" + folder + "/";
         byte[] basmala = null;
+        List<Integer> seg = new ArrayList<>();   // حجم كل مقطع بترتيب أسطر النص (البسملة سطر مستقل)
         try (OutputStream os = new FileOutputStream(tmp)) {
             for (int i = 0; i < l.size(); i++) {
                 if (cancel != null && cancel[0]) throw new InterruptedException("أُلغي");
@@ -142,8 +143,11 @@ final class QuranParts {
                 if (a == 1 && s != 1 && s != 9) {
                     if (basmala == null) basmala = stripId3(fetch(base + "001001.mp3"));
                     os.write(basmala);
+                    seg.add(basmala.length);
                 }
-                os.write(stripId3(fetch(base + String.format(Locale.US, "%03d%03d.mp3", s, a))));
+                byte[] ab = stripId3(fetch(base + String.format(Locale.US, "%03d%03d.mp3", s, a)));
+                os.write(ab);
+                seg.add(ab.length);
                 if (pr != null) pr.on(i + 1, l.size(), "");
             }
         } catch (Exception e) {
@@ -158,12 +162,38 @@ final class QuranParts {
         it.file = out.getAbsolutePath();
         it.ref = ref(folder, kind, n);
         it.durationMs = Media.probe(out);
+        exactTiming(ctx, it, folder, seg);
         synchronized (Store.class) {
             Config cc = Store.get(ctx);
             cc.library.add(it);
             Store.save(ctx);
         }
         return it;
+    }
+
+    /**
+     * توقيت دقيق لأسطر الجزء/الحزب على الشاشة: كل آية ملف مستقل بمعدّل ثابت (مثل 128kbps)،
+     * فبداية كل آية = مجموع أحجام ما قبلها ÷ المعدّل. يُحفظ في ذاكرة التوقيت بدل التقدير من علوّ الصوت.
+     */
+    static void exactTiming(Context ctx, AudioItem it, String folder, List<Integer> seg) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)kbps").matcher(folder);
+            if (!m.find()) return;
+            double bytesPerSec = Integer.parseInt(m.group(1)) * 1000 / 8.0;
+            String tx = TvProgram.textKey(it.ref, false);
+            if (tx.isEmpty() || TvSyncAudio.weights(ctx, tx).length != seg.size()) return;
+            double total = 0;
+            for (int b : seg) total += b;
+            // تصحيح بسيط بمدة الملف الفعلية إن عُرفت (رؤوس الإطارات وما شابه)
+            double scale = it.durationMs > 0 && total > 0 ? (it.durationMs / 1000.0) / (total / bytesPerSec) : 1;
+            if (scale < 0.8 || scale > 1.25) scale = 1;
+            TvSync.Result r = new TvSync.Result();
+            r.starts = new double[seg.size()];
+            double t = 0;
+            for (int i = 0; i < seg.size(); i++) { r.starts[i] = t; t += seg.get(i) / bytesPerSec * scale; }
+            r.end = t;
+            TvSyncAudio.store(ctx, it, tx, seg.size(), TvSync.encode(r));
+        } catch (Throwable ignored) { }
     }
 
     /** تنزيل عدة أجزاء/أحزاب بنافذة تقدّم وإلغاء */

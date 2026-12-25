@@ -76,6 +76,12 @@ final class TvSyncAudio {
         }
     }
 
+    /** حفظ توقيت معروف مسبقاً (مثل أجزاء القرآن المكوّنة من ملفات الآيات) فيُستعمل بدل التقدير */
+    static void store(Context c, AudioItem a, String tx, int n, String enc) {
+        try (FileOutputStream o = new FileOutputStream(cacheFile(c, a, tx, n))) { o.write(enc.getBytes(StandardCharsets.UTF_8)); }
+        catch (Exception ignored) { }
+    }
+
     /** منحنى العلوّ (ديسيبل لكل ٥٠ ملي ثانية) بفكّ ترميز الملف كاملاً — أسرع من زمن التشغيل بكثير */
     static float[] envelope(String path) throws Exception {
         MediaExtractor ex = new MediaExtractor();
