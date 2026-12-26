@@ -863,8 +863,11 @@ public class MosqueTvActivity extends Activity {
         }
         // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
         org.json.JSONObject live = lk ? linkLive(now) : TvLive.local;
-        TvProgram.Now np = live == null ? null : TvProgram.current(new org.json.JSONArray().put(live), now);
+        // إن أوقف المسؤول التشغيل (x = وقت الإيقاف) فلا يُكمل عرض البرنامج المجدول الذي بدأ قبل الإيقاف
+        long stopX = live == null ? 0 : live.optLong("x", 0);
+        TvProgram.Now np = live == null || stopX > 0 ? null : TvProgram.current(new org.json.JSONArray().put(live), now);
         if (np == null) np = pm == TvProgram.OFF ? null : TvProgram.current(prog, now);
+        if (np != null && stopX > 0 && np.slot.optLong("s") <= stopX) np = null;
         if (np == null) { player.hide(); return; }
         boolean here = lk && pm == TvProgram.SCREEN && np.slot.optBoolean("sc");
         int p = np.slot.optInt("p", -1);

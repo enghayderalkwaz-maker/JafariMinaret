@@ -121,16 +121,19 @@ final class TvLive {
 
     /** يُستدعى عند توقف التشغيل: تعود الشاشة إلى المواقيت */
     static void stopped(Context ctx) {
-        if (local == null && !sent) return;
+        if ((local == null || local.has("x")) && !sent) return;
         final Context c = ctx.getApplicationContext();
         EX.execute(() -> {
-            local = null;
+            // علامة إيقاف (x = وقت الإيقاف) بدل الحذف: تُخفي الشاشات المقطع فوراً، ولا تكمل عرض البرنامج المجدول الذي أُوقف
+            JSONObject stop = new JSONObject();
+            try { stop.put("x", System.currentTimeMillis()); } catch (Exception ignored) { }
+            local = stop;
             curKey = null;
             if (!sent) return;
             try {
                 String code = MosqueNews.myCode(c);
-                if (code.isEmpty()) return;
-                MosqueNews.Resp r = MosqueNews.http("DELETE", Counter.db(c) + "/tvlive/" + code + ".json?auth=" + MosqueNews.token(c), null);
+                if (code.isEmpty() || !TvLink.linked(c).isEmpty()) return;
+                MosqueNews.Resp r = MosqueNews.http("PUT", Counter.db(c) + "/tvlive/" + code + ".json?auth=" + MosqueNews.token(c), stop.toString());
                 if (r.code == 200) sent = false;
             } catch (Exception ignored) { }
         });

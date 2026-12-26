@@ -80,9 +80,8 @@ public class AdminVerifyActivity extends BaseScreen {
         int p = Ui.dp(this, 20);
         f.setPadding(p, Ui.dp(this, 8), p, 0);
         EditText n = new EditText(this);
-        n.setHint("رقم الواتساب: 07701234567");
+        n.setHint("أدخل رقم الهاتف");
         n.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
-        n.setText(myN);
         EditText nm = new EditText(this);
         nm.setHint("اسمك الظاهر للمسؤولين (مثال: المشرف حيدر)");
         nm.setText(myName);

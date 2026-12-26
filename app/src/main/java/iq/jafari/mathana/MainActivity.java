@@ -872,10 +872,12 @@ public class MainActivity extends Activity {
         Object[][] quranItems = Role.manager(this) ? new Object[][]{
                 {"quran", "القرآن الكريم", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "القرآن الكريم"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
-                {"search", "البحث في القرآن", go(QuranSearchActivity.class)}} : new Object[][]{
+                {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
+                {"bookopen", "الوقف والضبط", go(QuranGuideActivity.class)}} : new Object[][]{
                 {"quran", "القرآن الكريم", (View.OnClickListener) v -> startActivity(sec(SectionActivity.QURAN, "القرآن الكريم"))},
                 {"list", "الأجزاء والأحزاب", go(QuranPartsActivity.class)},
                 {"search", "البحث في القرآن", go(QuranSearchActivity.class)},
+                {"bookopen", "الوقف والضبط", go(QuranGuideActivity.class)},
                 {"headphones", "الختمة المسموعة", go(QuranRadioActivity.class)}};
         HomeUi.group(this, box, "القرآن الكريم", quranItems);
         HomeUi.group(this, box, "الأدعية والذكر", new Object[][]{
@@ -1568,8 +1570,9 @@ public class MainActivity extends Activity {
         look.addView(Ui.row(this, "خط الأدعية والزيارات", Fonts.current(this, "d").label, v -> Fonts.choose(this, "d", this::render)));
         look.addView(Ui.row(this, "إدارة التنزيلات", "المساحة والحذف", v -> startActivity(new Intent(this, DownloadsActivity.class))));
         look.addView(Ui.toggle(this, "بطاقة المواقيت على الشاشة الرئيسية للهاتف", PrayerWidget.enabled(this), on -> PrayerWidget.setEnabled(this, on)));
-        look.addView(Ui.text(this, "لإضافته: اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية للهاتف ← «الأدوات» أو «Widgets» ← «المئذنة الجعفرية». "
-                + "إيقافه يزيله من الشاشة الرئيسية.", 12, false, Ui.MUTED));
+        look.addView(Ui.text(this, "بطاقة صغيرة تعرض الصلاة القادمة ومواقيت اليوم على الشاشة الرئيسية للهاتف دون فتح التطبيق. "
+                + "لإضافتها: اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية ← «الأدوات» ← «المئذنة الجعفرية». "
+                + "إيقافها يزيلها من الشاشة الرئيسية.", 12, false, Ui.MUTED));
         box.addView(look);
 
         LinearLayout nt = Ui.card(this);

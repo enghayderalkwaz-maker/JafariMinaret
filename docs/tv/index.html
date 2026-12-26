@@ -652,8 +652,11 @@
   function showProgram(now, h24) {
     var ms = now.getTime(), pm = data && typeof data.pm === 'number' ? data.pm : 1;
     // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
-    var np = live ? current([live], ms) : null;
+    // إن أوقف المسؤول التشغيل (x = وقت الإيقاف) فلا يُعرض البرنامج المجدول الذي بدأ قبل الإيقاف
+    var stopX = live && live.x ? +live.x : 0;
+    var np = live && !stopX ? current([live], ms) : null;
     if (!np) np = data && pm ? current(data.prog, ms) : null;
+    if (np && stopX && np.slot && np.slot.s <= stopX && !(live && live.a)) np = null;
     $('snd').style.display = data && pm === 2 && data.prog && !unlocked ? 'block' : 'none';
     // تجهيز نص البرنامج القادم قبل دقيقتين
     var nx = data && pm ? upcoming(data.prog, ms, 120000) : null;
@@ -831,7 +834,7 @@
   var live = null, liveAt = 0, es = null, esCode = '', esOk = false, beatAt = 0, beatOk = false;
   var DEV = store('devId');
   if (!DEV || !/^[a-z0-9]{6,16}$/.test(DEV)) { DEV = 'w' + Math.random().toString(36).slice(2, 12).replace(/[^a-z0-9]/g, '0'); store('devId', DEV); }
-  function okLive(j) { return j && j.s && j.e && j.a ? j : null; }
+  function okLive(j) { return j && ((j.s && j.e && j.a) || j.x) ? j : null; }   // x: علامة إيقاف التشغيل
   function stream() {
     if (!code || typeof EventSource === 'undefined') return;
     if (es && esCode === code && es.readyState !== 2) return;

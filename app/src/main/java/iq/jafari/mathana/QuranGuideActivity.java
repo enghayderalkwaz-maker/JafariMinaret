@@ -57,6 +57,7 @@ public class QuranGuideActivity extends BaseScreen {
             new Mark(W, "ـۜ", "السكتة", "سكتة لطيفة بلا تنفّس، ثم يُكمل (في رواية حفص في أربعة مواضع).", "وَلَمْ يَجْعَل لَّهُۥ عِوَجَا ۜ قَيِّمًا", "SAKTA"),
             new Mark(W, "۩", "موضع السجدة", "تُستحب السجدة عند تلاوة الآية، وتجب في سور العزائم الأربع.", "", "\u06E9"),
             new Mark(W, "﴿١﴾", "نهاية الآية", "رقم الآية داخل الزخرفة، والوقف على رؤوس الآي سنّة.", "", ""),
+            new Mark(W, "۞", "علامة الحزب", "بداية حزب أو ربع حزب (القرآن ستون حزباً، وكل حزب أربعة أرباع)، تُعين على تقسيم القراءة.", "", "\u06DE"),
             new Mark(D, "ٱ", "همزة الوصل", "تُنطق في أول الكلام، وتسقط عند الوصل بما قبلها.", "ٱلْحَمْدُ لِلَّهِ ﴿ ثم ﴾ وَٱلْحَمْدُ", "\u0671"),
             new Mark(D, "ذَٰ", "الألف الصغيرة", "ألف تُلفظ ولا تُكتب كاملة.", "ٱلرَّحْمَٰنِ · ذَٰلِكَ", "\u0670"),
             new Mark(D, "ـ۟", "الصفر المستدير", "فوق حرف علّة: الحرف زائد لا يُلفظ وصلاً ولا وقفاً.", "قَالُوا۟ · أُو۟لَٰٓئِكَ", "\u06DF"),
@@ -69,6 +70,8 @@ public class QuranGuideActivity extends BaseScreen {
             new Mark(D, "بًۭ", "التنوين المتتابع", "حركتا التنوين متتابعتان: يُدغم التنوين أو يُخفى في الحرف الذي بعده.", "هُدًۭى لِّلْمُتَّقِينَ", "\u06ED"),
             new Mark(D, "لّ", "الشدّة", "الحرف مشدّد (حرفان: الأول ساكن والثاني متحرك). وإذا جاءت على الحرف التالي لنون ساكنة أو تنوين دلّت على الإدغام.", "مِن رَّبِّهِمْ", "\u0651"),
             new Mark(D, "ـْ", "السكون", "الحرف ساكن يُنطق بلا حركة. وخلوّ الحرف منه يدلّ على أنه لا يُظهر (إدغام أو إخفاء).", "أَنْعَمْتَ", ""),
+            new Mark(D, "ـ۪", "الإمالة", "تُنطق الفتحة مائلة نحو الكسرة والألف نحو الياء، وهي في رواية حفص في كلمة واحدة.", "بِسْمِ ٱللَّهِ مَجْر۪ىٰهَا وَمُرْسَىٰهَا", "\u06EA"),
+            new Mark(D, "ـ۫", "الإشمام", "ضمّ الشفتين مع النون المدغمة دون صوت، إشارة إلى ضمّها، في كلمة واحدة في سورة يوسف.", "مَا لَكَ لَا تَأْمَ۫نَّا عَلَىٰ يُوسُفَ", "\u06EB"),
             new Mark(H, "ـَ ـُ ـِ", "الفتحة والضمة والكسرة", "الحركات القصيرة فوق الحرف وتحته.", "بِسْمِ", ""),
             new Mark(H, "ـً ـٌ ـٍ", "التنوين", "نون ساكنة زائدة تُلفظ في آخر الاسم ولا تُكتب. إذا رُكّبت الحركتان فوق بعضهما فالتنوين مُظهَر، "
                     + "وإذا تتابعتا (إحداهما بعد الأخرى) فهو مُدغم أو مُخفى بحسب الحرف التالي.", "غَفُورٌ رَّحِيمٌ", ""),
@@ -93,14 +96,14 @@ public class QuranGuideActivity extends BaseScreen {
         return false;
     }
 
-    /** «رموز هذه الآية»: الرموز الموجودة في الآية مع شرحها ومثالها من الآية نفسها */
+    /** «علامات الوقف والضبط للآية»: الرموز الموجودة في الآية مع شرحها ومثالها من الآية نفسها */
     static void ayahMarks(android.app.Activity a, String ayah, String title) {
         String[] words = ayah.trim().split("\\s+");
         Typeface qf = Fonts.typeface(a, "q");
         LinearLayout box = Ui.vbox(a);
         int p = Ui.dp(a, 18);
         box.setPadding(p, p, p, Ui.dp(a, 8));
-        box.addView(Ui.text(a, "📘 رموز هذه الآية", 19, true, Ui.GREEN));
+        box.addView(Ui.text(a, "📘 علامات الوقف والضبط للآية", 19, true, Ui.GREEN));
         TextView sub = Ui.text(a, title, 13, false, Ui.MUTED);
         box.addView(sub);
         int found = 0;
@@ -135,7 +138,7 @@ public class QuranGuideActivity extends BaseScreen {
             r.addView(t, Ui.weight(1));
             box.addView(r);
         }
-        sub.setText(title + " — " + (found == 0 ? "لا رموز خاصة فيها غير الحركات" : HomeUi.ar(String.valueOf(found)) + (found <= 10 && found >= 3 ? " رموز" : " رمز")));
+        sub.setText(title + " — " + (found == 0 ? "لا توجد فيها علامات وقف أو ضبط خاصة غير الحركات" : Ui.count(found, "علامة", "علامتان", "علامات")));
         android.widget.ScrollView sv = new android.widget.ScrollView(a);
         sv.addView(box);
         new android.app.AlertDialog.Builder(a).setView(sv)
@@ -173,5 +176,6 @@ public class QuranGuideActivity extends BaseScreen {
             ex.setText(Content.jalala(example, Ui.night ? Color.parseColor("#FF7A7A") : Color.parseColor("#C62828")));
             card.addView(ex);
         }
+        box.addView(card);   // كانت البطاقة تُبنى ولا تُضاف إلى الصفحة، فتظهر العناوين وحدها
     }
 }

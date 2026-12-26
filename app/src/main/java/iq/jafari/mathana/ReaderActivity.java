@@ -472,7 +472,7 @@ public class ReaderActivity extends Activity {
                 marked ? "🔖   إزالة العلامة المرجعية" : "🔖   إضافة علامة مرجعية",
                 "📖   عرض التفسير",
                 "▷   الاستماع إلى الآية",
-                "📘   رموز هذه الآية",
+                "📘   علامات الوقف والضبط للآية",
         };
         final AlertDialog[] dlg = new AlertDialog[1];
         for (int i = 0; i < labels.length; i++) {

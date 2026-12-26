@@ -14,6 +14,8 @@ public class VerifyActivity extends BaseScreen {
     private volatile JSONObject st;
     private volatile boolean loading, busy;
     private String typed;
+    /** بعد التوثيق: تظهر خانة الرقم الجديد بعد الضغط على «استبدال رقم الهاتف» فقط */
+    private boolean changing;
 
     @Override String screenTitle() { return "توثيق رقم الهاتف"; }
 
@@ -44,19 +46,24 @@ public class VerifyActivity extends BaseScreen {
         if (st != null && !st.optString("byn").isEmpty() && !Verify.PEND.equals(s))
             card.addView(Ui.text(this, (Verify.OK.equals(s) ? "أكّده" : "رفضه") + " المشرف «" + st.optString("byn") + "».", 13, false, Ui.MUTED));
         box.addView(card);
+        if (Verify.OK.equals(s) && !changing) {
+            // موثّق: لا حاجة لطلب جديد، إلا إذا أراد استبدال الرقم
+            box.addView(Ui.button(this, "🔁 استبدال رقم الهاتف", v -> { changing = true; refresh(); }));
+            return;
+        }
         if (Verify.OK.equals(s)) {
-            box.addView(Ui.text(this, "إذا تغيّر رقمك، أرسل طلباً جديداً بالرقم الجديد، ويعود الجامع إلى «بانتظار التأكيد» حتى يؤكده مشرف.", 13, false, Ui.MUTED));
+            box.addView(Ui.text(this, "بعد إرسال الرقم الجديد يعود الجامع إلى «بانتظار التأكيد» حتى يؤكده مشرف.", 13, false, Ui.MUTED));
         }
 
-        box.addView(HomeUi.sectionTitle(this, Verify.OK.equals(s) ? "تغيير الرقم" : "رقم هاتفك (الواتساب)"));
+        box.addView(HomeUi.sectionTitle(this, Verify.OK.equals(s) ? "الرقم الجديد" : "رقم هاتفك (الواتساب)"));
         EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_CLASS_PHONE);
-        e.setHint("مثال: 07701234567");
+        e.setHint("أدخل رقم الهاتف");
         e.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
-        String pre = typed != null ? typed : st != null && !st.optString("p").isEmpty() ? st.optString("p") : Verify.cachedPhone(this);
-        e.setText(pre);
+        // الحقل فارغ دائماً (لا يُعرض أي رقم سابق)، ويبقى ما كتبه المستخدم الآن فقط عند تحديث الصفحة
+        if (typed != null) e.setText(typed);
         box.addView(e);
-        box.addView(Ui.text(this, "اكتب الرقم المفعّل عليه الواتساب في هذا الهاتف. سيفتح الواتساب برسالة جاهزة، اضغط «إرسال» فيه فقط.", 13, false, Ui.MUTED));
+        box.addView(Ui.text(this, "مثال: 07701234567 — اكتب الرقم المفعّل عليه الواتساب في هذا الهاتف. سيفتح الواتساب برسالة جاهزة، اضغط «إرسال» فيه فقط.", 13, false, Ui.MUTED));
         box.addView(Ui.primary(this, busy ? "جارٍ التحضير…" : "📲 إرسال طلب التوثيق بالواتساب", v -> {
             if (busy) return;
             typed = e.getText().toString();
@@ -86,6 +93,7 @@ public class VerifyActivity extends BaseScreen {
             final String fe = err;
             runOnUiThread(() -> {
                 busy = false;
+                if (fe == null) { changing = false; typed = null; }
                 st = null;
                 refresh();
                 if (fe != null) { Ui.info(this, "توثيق الرقم", fe); return; }

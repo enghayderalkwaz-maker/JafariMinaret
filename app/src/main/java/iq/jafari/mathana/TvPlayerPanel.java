@@ -202,7 +202,7 @@ final class TvPlayerPanel {
 
     /** يظهر الزرّان لمسؤول الجامع على هاتفه (شاشة باللمس، غير مربوطة برقم جامع) وأثناء تشغيل له نص */
     private void showNudge(boolean on) {
-        boolean v = on && TvLive.local != null && Role.manager(a) && TvLink.linked(a).isEmpty()
+        boolean v = on && TvLive.local != null && !TvLive.local.has("x") && Role.manager(a) && TvLink.linked(a).isEmpty()
                 && a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
         int vis = v ? View.VISIBLE : View.GONE;
         if (nudgeL.getVisibility() != vis) {
