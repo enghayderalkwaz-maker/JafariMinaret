@@ -314,7 +314,8 @@
     var t = [];
     if (data && data.announce) t.push(data.announce);
     if (lastAnn) t.push(lastAnn);
-    setTicker(t.join('   ✦   '));
+    setTicker(sh('ticker') ? t.join('   ✦   ') : '');
+    if ($('qrBox').getAttribute('data-ok') === '1') $('qrBox').style.display = sh('qr') ? 'flex' : 'none';
   }
 
   var tickText = '', tickX = 0, tickW = 0;
@@ -366,11 +367,14 @@
     return { st: st, done: done, month: month, total: kh.count || 0, deds: deds, just: just, mName: mName };
   }
 
+  // ما يظهر على الشاشة (اختيار المسؤول من التطبيق): كل عنصر ظاهر ما لم يُطفأ
+  function sh(k) { return !(data && data.show && data.show[k] === false); }
+
   function showMain() {
     $('ex').style.display = 'none';
     $('kh').style.display = 'none';
     $('mid').style.display = 'flex';
-    $('cols').style.display = 'flex';
+    $('cols').style.display = sh('times') ? 'flex' : 'none';
   }
 
   function showKhatma(k, shown) {
@@ -763,16 +767,16 @@
       var k2 = khData(now);
       // الشاشات الإضافية بالتناوب مع المواقيت: الختمة، ثم كل نعي، ثم صفحات سباق الخير، ثم التكريم
       var ex = [], i2;
-      if (k2) ex.push(['kh']);
+      if (k2 && sh('kh')) ex.push(['kh']);
       var nl = activeNaei(now);
-      for (i2 = 0; i2 < nl.length; i2++) ex.push(['naei', i2]);
+      if (sh('naei')) for (i2 = 0; i2 < nl.length; i2++) ex.push(['naei', i2]);
       var cl2 = activeCards(now);
-      for (i2 = 0; i2 < cl2.length; i2++) ex.push(['card', i2]);
+      if (sh('cards')) for (i2 = 0; i2 < cl2.length; i2++) ex.push(['card', i2]);
       var dd = day(now), mkNow = dd && dd.k ? dd.k : '';
       if (data && data.race && board && mkNow) {
         var bn = monthBoard(mkNow), bp = monthBoard(prevMk(mkNow));
-        if (bn && bn.count > 0) ex.push(['race']);
-        if (bp && bp.k && bp.k.length && dd.d && dd.d <= 3) ex.push(['honor']);
+        if (bn && bn.count > 0 && sh('race')) ex.push(['race']);
+        if (bp && bp.k && bp.k.length && dd.d && dd.d <= 3 && sh('honor')) ex.push(['honor']);
       }
       if (ex.length && !critical && slot % 2 === 1) {
         var x = ex[exShown++ % ex.length];
@@ -784,7 +788,9 @@
       }
       else {
         showMain();
-        if ($('ayah').getAttribute('data-set') !== '1') {
+        if (!sh('ayah')) {
+          $('ayah').textContent = ''; $('ref').textContent = ''; $('ayah').setAttribute('data-set', '0');
+        } else if ($('ayah').getAttribute('data-set') !== '1') {
           $('ayah').textContent = AYAH; $('ayah').setAttribute('data-size', '30'); $('ayah').setAttribute('data-set', '1');
           $('ref').textContent = AYAH_REF;
         }
@@ -890,9 +896,42 @@
     var x = new XMLHttpRequest();
     x.open('GET', '../board.json?t=' + Math.floor(Date.now() / 300000), true);
     x.timeout = 20000;
-    x.onload = function () { try { if (x.status === 200) board = JSON.parse(x.responseText); } catch (e) { } };
-    x.onerror = x.ontimeout = function () { lastAt.bd = 0; };
+    x.onload = function () {
+      try { if (x.status === 200) board = JSON.parse(x.responseText); } catch (e) { }
+      // مهمة GitHub قد تتأخر ساعات: إن كانت اللوحة أقدم من ٤٥ دقيقة تُحسب مباشرة من الخادم (/race علنية القراءة)
+      if (!board || !board.t || Date.now() - board.t > 45 * 60000) liveBoard();
+    };
+    x.onerror = x.ontimeout = function () { lastAt.bd = 0; liveBoard(); };
     x.send();
+  }
+  var liveBdAt = 0;
+  function liveBoard() {
+    if (Date.now() - liveBdAt < 20 * 60000) return;
+    var dd = day(new Date()), mk = dd && dd.k ? dd.k : '';
+    if (!mk) return;
+    liveBdAt = Date.now();
+    get('/race.json', function (race) {
+      if (race === undefined) { liveBdAt = 0; return; }
+      race = race || {};
+      var months = {}, ms = [mk, prevMk(mk)], i, m;
+      for (i = 0; i < ms.length; i++) {
+        m = ms[i];
+        var rows = [];
+        for (var c in race) if (race.hasOwnProperty(c) && race[c] && typeof race[c] === 'object') {
+          var x = race[c];
+          rows.push([c, String(x.n || '').slice(0, 60), String(x.c || '').slice(0, 40), +((x.k || {})[m] || 0), +((x.s || {})[m] || 0)]);
+        }
+        var byK = rows.slice().sort(function (a, b) { return b[3] - a[3] || b[4] - a[4] || (a[0] < b[0] ? -1 : 1); });
+        var byS = rows.slice().sort(function (a, b) { return b[4] - a[4] || b[3] - a[3] || (a[0] < b[0] ? -1 : 1); });
+        var rk = {}, sk = 0, ss = 0, rs = {};
+        byS.forEach(function (r, j) { rs[r[0]] = j + 1; });
+        byK.forEach(function (r, j) { rk[r[0]] = [j + 1, rs[r[0]], r[3], r[4]]; sk += r[3]; ss += r[4]; });
+        months[m] = { count: rows.length, sk: sk, ss: ss, salg: 0, rk: rk, p: byK.slice(0, 300),
+          k: byK.filter(function (r) { return r[3] > 0; }).slice(0, 10),
+          s: byS.filter(function (r) { return r[4] > 0; }).slice(0, 10) };
+      }
+      board = { t: Date.now(), months: months, live: true };
+    });
   }
   function msg(s) { var m = $('msg'); m.style.whiteSpace = 'pre-line'; m.textContent = s; }
 
@@ -908,7 +947,8 @@
       g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
       g.fillStyle = '#0B2418';
       for (var y = 0; y < q.size; y++) for (var x = 0; x < q.size; x++) if (q.getModule(x, y)) g.fillRect((x + b) * sc, (y + b) * sc, sc, sc);
-      $('qrBox').style.display = 'flex';
+      $('qrBox').setAttribute('data-ok', '1');
+      $('qrBox').style.display = sh('qr') ? 'flex' : 'none';
     } catch (e) { $('qrBox').style.display = 'none'; }
   }
   function start(c) {

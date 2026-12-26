@@ -74,6 +74,7 @@ final class TvLink {
         if (na.length() > 0) j.put("naei", na);
         String my = MosqueNews.myCode(c);
         j.put("race", !my.isEmpty() && Race.enabledCached(c, my));
+        j.put("show", TvShow.json(c));   // ما يظهر على الشاشة (اختيار المسؤول)
         // بطاقات المصمّم (دعوة مجلس بالقارئ والرادود، أو بطاقة نعي) المختارة للعرض على الشاشة
         JSONArray cards = new JSONArray();
         for (Poster p : Poster.forTvUpcoming(c)) { try { cards.put(p.tvJson()); } catch (Exception ignored) { } }

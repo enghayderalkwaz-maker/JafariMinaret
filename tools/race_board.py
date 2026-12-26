@@ -61,6 +61,8 @@ def build(race, salg):
             'k': [row(r) for r in by_k if r['k'] > 0][:TOP],
             's': [row(r) for r in by_s if r['s'] > 0][:TOP],
             'rk': {r['code']: [rank_k[r['code']], rank_s[r['code']], r['k'], r['s']] for r in rows},
+            # كل الجوامع المشاركة (حتى التي لم تُسجّل ختمات أو صلوات بعد) لعرض قائمة المشاركين
+            'p': [row(r) for r in by_k][:300],
         }
     return {'t': int(time.time() * 1000), 'months': out}
 

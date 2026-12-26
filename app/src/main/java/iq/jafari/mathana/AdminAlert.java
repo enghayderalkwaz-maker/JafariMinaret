@@ -25,6 +25,7 @@ final class AdminAlert {
 
     static void check(Context c) {
         if (!Admin.loggedIn(c)) return;
+        verifyRequests(c);
         int[] s;
         try { s = screens(Race.fetchBoard()); } catch (Exception e) { return; }
         if (s == null) return;
@@ -47,5 +48,28 @@ final class AdminAlert {
                     + "المطلوب قريباً: من Firebase Console اضغط «Upgrade» واختر خطة Blaze، ثم ضع تنبيه ميزانية بمبلغ صغير.";
         }
         Notify.post(c, ID, title, text, new Intent(c, AdminStatsActivity.class), false);
+    }
+
+    /** طلبات توثيق جديدة تنتظر قرار المشرفين: إشعار عند ظهور طلب لم يُبلَّغ به هذا المشرف */
+    static void verifyRequests(Context c) {
+        try {
+            MosqueNews.Resp r = MosqueNews.http("GET", Counter.db(c) + "/verify.json?auth=" + Admin.token(c), null);
+            if (r.code != 200 || r.body == null || r.body.trim().equals("null")) return;
+            JSONObject v = new JSONObject(r.body);
+            int n = 0;
+            long newest = 0;
+            for (java.util.Iterator<String> it = v.keys(); it.hasNext(); ) {
+                JSONObject x = v.optJSONObject(it.next());
+                if (x == null || !Verify.PEND.equals(x.optString("st"))) continue;
+                n++;
+                newest = Math.max(newest, x.optLong("t"));
+            }
+            SharedPreferences sp = c.getSharedPreferences("adminalert", Context.MODE_PRIVATE);
+            if (n == 0 || newest <= sp.getLong("vnew", 0)) return;
+            sp.edit().putLong("vnew", newest).apply();
+            Notify.post(c, ID + 1, "📱 طلبات توثيق جوامع: " + HomeUi.ar(String.valueOf(n)),
+                    "مسؤولو جوامع ينتظرون تأكيد أرقام هواتفهم. افتح «طلبات توثيق الجوامع» للتأكيد أو الرفض.",
+                    new Intent(c, AdminVerifyActivity.class), false);
+        } catch (Exception ignored) { }
     }
 }

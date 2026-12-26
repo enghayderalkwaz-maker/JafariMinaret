@@ -64,6 +64,8 @@ final class Race {
         int count, sk;
         long ss, salg;
         List<Entry> topK = new ArrayList<>(), topS = new ArrayList<>();
+        /** كل الجوامع المشاركة، ومنها التي لم تبدأ بعد */
+        List<Entry> all = new ArrayList<>();
         /** مرتبة كل جامع وأرقامه: {مرتبة الختمات, مرتبة الصلوات, ختمات, صلوات} */
         java.util.Map<String, long[]> rk = new java.util.HashMap<>();
 
@@ -73,6 +75,69 @@ final class Race {
     static JSONObject fetchBoard() throws Exception {
         String s = Net.get(BOARD_URL + "?t=" + System.currentTimeMillis() / 300_000L);
         return new JSONObject(s);
+    }
+
+    /**
+     * لوحة السباق مباشرة من Firebase (/race علنية القراءة) بنفس شكل board.json، للشهر الحالي والسابق.
+     * تُستعمل حين تتأخر مهمة GitHub في تحديث اللوحة (قد تتأخر ساعات)، وفي الصفحات التي يفتحها المستخدم بنفسه.
+     */
+    static JSONObject liveRoot(Context c) throws Exception {
+        String db = Counter.db(c);
+        MosqueNews.Resp r = MosqueNews.http("GET", db + "/race.json", null);
+        if (r.code != 200) throw new Exception("race " + r.code);
+        String body = r.body == null ? "null" : r.body;
+        String now = mk(c);
+        JSONObject months = new JSONObject();
+        for (String m : new String[]{now, prev(now)}) {
+            List<Entry> byK = parse(body, m);
+            List<Entry> byS = bySalawat(byK);
+            long salg = 0;
+            try {
+                MosqueNews.Resp g = MosqueNews.http("GET", db + "/salg/" + m + ".json", null);
+                if (g.code == 200 && g.body != null && !g.body.trim().equals("null")) salg = Long.parseLong(g.body.trim());
+            } catch (Exception ignored) { }
+            JSONObject o = new JSONObject();
+            long sk = 0, ss = 0;
+            org.json.JSONArray k = new org.json.JSONArray(), sa = new org.json.JSONArray(), all = new org.json.JSONArray();
+            JSONObject rk = new JSONObject();
+            java.util.Map<String, Integer> rs = new java.util.HashMap<>();
+            for (int i = 0; i < byS.size(); i++) rs.put(byS.get(i).code, i + 1);
+            for (int i = 0; i < byK.size(); i++) {
+                Entry e = byK.get(i);
+                sk += e.k; ss += e.s;
+                org.json.JSONArray row = new org.json.JSONArray().put(e.code).put(e.name).put(e.city).put(e.k).put(e.s);
+                if (e.k > 0 && k.length() < TOP) k.put(row);
+                if (all.length() < 300) all.put(row);
+                rk.put(e.code, new org.json.JSONArray().put(i + 1).put(rs.get(e.code)).put(e.k).put(e.s));
+            }
+            for (Entry e : byS) if (e.s > 0 && sa.length() < TOP)
+                sa.put(new org.json.JSONArray().put(e.code).put(e.name).put(e.city).put(e.k).put(e.s));
+            o.put("count", byK.size()).put("sk", sk).put("ss", ss).put("salg", salg).put("k", k).put("s", sa).put("rk", rk).put("p", all);
+            months.put(m, o);
+        }
+        return new JSONObject().put("t", System.currentTimeMillis()).put("months", months).put("live", true);
+    }
+
+    private static volatile JSONObject liveCache;
+    private static volatile long liveAt;
+
+    /**
+     * أحدث لوحة متاحة: ملف GitHub، وإن كان أقدم من ٤٥ دقيقة (تأخر المهمة المجدولة) فمن Firebase مباشرة،
+     * مع ذاكرة ٢٠ دقيقة حتى لا تتكرر قراءة /race من الشاشات.
+     */
+    static JSONObject fetchBest(Context c) throws Exception {
+        JSONObject gh = null;
+        try { gh = fetchBoard(); } catch (Exception ignored) { }
+        if (gh != null && System.currentTimeMillis() - gh.optLong("t") < 45 * 60_000L) return gh;
+        if (liveCache != null && System.currentTimeMillis() - liveAt < 20 * 60_000L) return liveCache;
+        try {
+            liveCache = liveRoot(c);
+            liveAt = System.currentTimeMillis();
+            return liveCache;
+        } catch (Exception e) {
+            if (gh != null) return gh;
+            throw e;
+        }
     }
 
     private static List<Entry> rows(org.json.JSONArray a) {
@@ -98,6 +163,7 @@ final class Race {
         b.count = m.optInt("count"); b.sk = m.optInt("sk"); b.ss = m.optLong("ss"); b.salg = m.optLong("salg");
         b.topK = rows(m.optJSONArray("k"));
         b.topS = rows(m.optJSONArray("s"));
+        b.all = rows(m.optJSONArray("p"));
         JSONObject rk = m.optJSONObject("rk");
         if (rk != null) for (Iterator<String> it = rk.keys(); it.hasNext(); ) {
             String c = it.next();

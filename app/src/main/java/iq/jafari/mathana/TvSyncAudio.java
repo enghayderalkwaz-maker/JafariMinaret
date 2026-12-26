@@ -27,7 +27,7 @@ final class TvSyncAudio {
 
     private static File cacheFile(Context c, AudioItem a, String tx, int n) {
         File f = new File(a.file);
-        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + "|v1";
+        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : "|v1");   // v2: الأجزاء بالتوقيت الدقيق
         return new File(dir(c), Integer.toHexString(key.hashCode()) + Integer.toHexString(key.length()) + ".txt");
     }
 
@@ -59,7 +59,16 @@ final class TvSyncAudio {
             if (w.length < 2 || w.length > 1500) return "";
             out[0] = w.length;
             File cf = cacheFile(c, a, tx, w.length);
-            if (cf.isFile()) return new String(java.nio.file.Files.readAllBytes(cf.toPath()), StandardCharsets.UTF_8).trim();
+            if (cf.isFile() && cf.length() > 0) return new String(java.nio.file.Files.readAllBytes(cf.toPath()), StandardCharsets.UTF_8).trim();
+            // أجزاء القرآن وأحزابه (مكوّنة من ملفات الآيات): توقيت دقيق من حدود ملفات الآيات نفسها، بلا تقدير
+            if (tx.startsWith("J:") || tx.startsWith("H:")) {
+                String exact = exactParts(a, w.length);
+                if (!exact.isEmpty()) {
+                    try (FileOutputStream o = new FileOutputStream(cf)) { o.write(exact.getBytes(StandardCharsets.UTF_8)); }
+                    return exact;
+                }
+            }
+            if (cf.isFile()) return "";
             if (!compute) return "";
             if (out.length > 1) out[1] = 1;
             float[] env = envelope(a.file);
@@ -74,6 +83,16 @@ final class TvSyncAudio {
         } catch (Throwable e) {
             return "";
         }
+    }
+
+    /** توقيت الجزء/الحزب من إطارات المعلومات في بداية كل ملف آية (انظر {@link Mp3Seg})، أو "" */
+    static String exactParts(AudioItem a, int lines) {
+        double[] st = Mp3Seg.starts(new File(a.file));
+        if (st == null || st.length - 1 != lines) return "";
+        TvSync.Result r = new TvSync.Result();
+        r.starts = java.util.Arrays.copyOf(st, lines);
+        r.end = st[lines];
+        return TvSync.encode(r);
     }
 
     /** حفظ توقيت معروف مسبقاً (مثل أجزاء القرآن المكوّنة من ملفات الآيات) فيُستعمل بدل التقدير */

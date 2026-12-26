@@ -194,6 +194,18 @@
             android:name=".TvFeaturesActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AdminMosquesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".VerifyActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AdminVerifyActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".TvNudgeReceiver"
             android:exported="false" />

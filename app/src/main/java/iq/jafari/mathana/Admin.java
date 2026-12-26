@@ -30,6 +30,9 @@ final class Admin {
 
     static void logout(Context c) { sp(c).edit().clear().apply(); }
 
+    /** معرّف حساب المشرف */
+    static String uid(Context c) { return sp(c).getString("uid", ""); }
+
     private static JSONObject post(String url, String body, String type) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         con.setRequestMethod("POST");

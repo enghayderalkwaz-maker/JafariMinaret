@@ -114,6 +114,11 @@ final class TvPlayerPanel {
             linesBox.addView(lineTv[i], new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         mid.addView(linesBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // زرّا تصحيح الكتابة مع صوت القارئ: على يسار ويمين النص، لمسؤول الجامع حين تُعرض الشاشة على هاتفه نفسه
+        nudgeL = nudgeBtn("◀\nقدّم\nالكتابة", TvLive.NUDGE_MS);
+        nudgeR = nudgeBtn("▶\nأخّر\nالكتابة", -TvLive.NUDGE_MS);
+        mid.addView(nudgeL, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        mid.addView(nudgeR, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
         grid = Ui.vbox(a);
         grid.setGravity(Gravity.CENTER);
@@ -176,6 +181,37 @@ final class TvPlayerPanel {
     }
 
     private int px(float d) { return Math.round(d * s); }
+
+    private TextView nudgeL, nudgeR;
+
+    private TextView nudgeBtn(String label, long delta) {
+        TextView b = tv(label, 22, true, DARK, false);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(px(14), px(16), px(14), px(16));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(18));
+        g.setColor(Color.argb(210, 233, 196, 106));
+        b.setBackground(g);
+        b.setVisibility(View.GONE);
+        b.setOnClickListener(v -> {
+            TvLive.nudge(a, delta);
+            android.widget.Toast.makeText(a, delta > 0 ? "قُدّمت الكتابة ثانيتين" : "أُخّرت الكتابة ثانيتين", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        return b;
+    }
+
+    /** يظهر الزرّان لمسؤول الجامع على هاتفه (شاشة باللمس، غير مربوطة برقم جامع) وأثناء تشغيل له نص */
+    private void showNudge(boolean on) {
+        boolean v = on && TvLive.local != null && Role.manager(a) && TvLink.linked(a).isEmpty()
+                && a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
+        int vis = v ? View.VISIBLE : View.GONE;
+        if (nudgeL.getVisibility() != vis) {
+            nudgeL.setVisibility(vis);
+            nudgeR.setVisibility(vis);
+            int side = px(v ? 120 : 40);   // مساحة للزرّين حتى لا يغطيا النص
+            linesBox.setPadding(side, px(10), side, px(10));
+        }
+    }
 
     private TextView tv(String t, float size, boolean bold, int color, boolean serif) {
         TextView v = new TextView(a);
@@ -271,6 +307,7 @@ final class TvPlayerPanel {
         linesBox.setVisibility(View.GONE);
         plain.setVisibility(View.GONE);
         grid.setVisibility(View.VISIBLE);
+        showNudge(false);
         int units = TvSync.adhanUnits().length, u = synced(it, units, offset);
         int cur = u >= 0 ? TvSync.adhanPhrase(u) : TvProgram.lineAt(TvProgram.adhanWeights(), frac);
         for (int i = 0; i < cell.length; i++) {
@@ -303,6 +340,7 @@ final class TvPlayerPanel {
             }).start();
         }
         if (lines.isEmpty()) {
+            showNudge(false);
             linesBox.setVisibility(View.GONE);
             plain.setVisibility(View.VISIBLE);
             plain.setText("۞\n" + title + "\n۞");
@@ -310,6 +348,7 @@ final class TvPlayerPanel {
         }
         plain.setVisibility(View.GONE);
         linesBox.setVisibility(View.VISIBLE);
+        showNudge(true);
         boolean quran = tx.startsWith("Q:") || tx.startsWith("J:") || tx.startsWith("H:");
         Typeface face = Fonts.typeface(a, quran ? "q" : "d");
         int sy = synced(it, lines.size(), offset);

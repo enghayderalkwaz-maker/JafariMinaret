@@ -308,7 +308,14 @@ public class MosqueNewsActivity extends BaseScreen {
                     try { wait.dismiss(); } catch (Exception ignored) { }
                     if (isFinishing()) return;
                     if (fe != null) Ui.info(this, "تسجيل الجامع", fe);
-                    else { Ui.info(this, "تسجيل الجامع", "تم التسجيل. رقم جامعك: " + MosqueTvActivity.ar(fc) + "\nأعطه للمصلين ليتابعوا إعلاناتك."); refresh(); }
+                    else {
+                        refresh();
+                        new AlertDialog.Builder(this).setTitle("تسجيل الجامع")
+                                .setMessage("تم التسجيل. رقم جامعك: " + MosqueTvActivity.ar(fc) + "\nأعطه للمصلين ليتابعوا إعلاناتك.\n\n"
+                                        + "الخطوة الأخيرة: وثّق رقم هاتفك مسؤولاً عن الجامع برسالة واتساب واحدة، حتى تستطيع نشر الإعلانات والمشاركة في سباق الخير.")
+                                .setPositiveButton("توثيق الآن", (d, w) -> startActivity(new android.content.Intent(this, VerifyActivity.class)))
+                                .setNegativeButton("لاحقاً", null).show();
+                    }
                 });
             }).start();
         });
@@ -350,6 +357,10 @@ public class MosqueNewsActivity extends BaseScreen {
     }
 
     private void askPublish() {
+        Verify.gate(this, this::askPublishNow);   // رقم المسؤول موثّق أولاً
+    }
+
+    private void askPublishNow() {
         EditText e = new EditText(this);
         e.setHint("نص الإعلان (مثال: مجلس فاتحة المرحوم … بعد صلاة المغرب)");
         e.setMinLines(3);

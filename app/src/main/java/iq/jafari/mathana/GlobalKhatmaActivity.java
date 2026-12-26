@@ -485,6 +485,8 @@ public class GlobalKhatmaActivity extends Activity {
             ab.addView(Ui.button(this, "خروج", v -> { Admin.logout(this); render(); }));
             dead.addView(ab);
             dead.addView(Ui.button(this, "📊 حالة الخادم والاستهلاك", v -> startActivity(new android.content.Intent(this, AdminStatsActivity.class))));
+            dead.addView(Ui.button(this, "🕌 الجوامع المسجّلة", v -> startActivity(new android.content.Intent(this, AdminMosquesActivity.class))));
+            dead.addView(Ui.button(this, "📱 طلبات توثيق الجوامع", v -> startActivity(new android.content.Intent(this, AdminVerifyActivity.class))));
         }
         dead.addView(Ui.text(this, "اكتب اسم فقيدك ليُهدى إليه ثواب الختمات، ويظهر اسمه لكل المشتركين فيدعون له.", 13, false, Ui.MUTED));
         dead.addView(Ui.primary(this, "أضف اسم مرحوم", v -> askDeceased()));

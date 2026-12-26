@@ -17,6 +17,8 @@ import java.util.List;
  * وأول الجوامع، وشرح مختصر لطريقة الحساب. (اللوحة من GitHub كما على الشاشات، بلا استهلاك لقاعدة البيانات.)
  */
 public class RaceActivity extends Activity {
+    private boolean muting;   // تغيير المفتاح برمجياً دون تنفيذ
+
     private LinearLayout box;
     private String my;
 
@@ -47,7 +49,7 @@ public class RaceActivity extends Activity {
             Race.Board bd = null;
             try {
                 boolean on = Race.enabled(app, my);   // يحدّث الحالة المحفوظة
-                bd = Race.board(Race.fetchBoard(), Race.mk(app));
+                bd = Race.board(Race.liveRoot(app), Race.mk(app));   // مباشرة: يفتحها المستخدم بنفسه
             } catch (Exception ignored) { }
             final Race.Board fb = bd;
             runOnUiThread(() -> { if (!isFinishing()) render(fb); });
@@ -81,6 +83,13 @@ public class RaceActivity extends Activity {
         Switch s = new Switch(this);
         s.setChecked(on);
         s.setOnCheckedChangeListener((v, chk) -> {
+            if (muting) return;
+            if (chk && !Verify.OK.equals(Verify.cached(this, MosqueNews.myCode(this)))) {
+                // المشاركة بعد توثيق رقم المسؤول
+                muting = true; v.setChecked(false); muting = false;
+                Verify.gate(this, () -> s.setChecked(true));
+                return;
+            }
             v.setEnabled(false);
             android.content.Context app = getApplicationContext();
             new Thread(() -> {
@@ -137,7 +146,28 @@ public class RaceActivity extends Activity {
                 box.addView(card);
             }
         }
+        participants(bd, my);
         explain();
+    }
+
+    /** كل الجوامع المشاركة (ومنها التي لم تسجّل ختمات أو صلوات بعد) */
+    private void participants(Race.Board bd, String my) {
+        if (bd == null || bd.all.isEmpty()) return;
+        box.addView(HomeUi.sectionTitle(this, "الجوامع المشاركة (" + HomeUi.ar(String.valueOf(bd.count)) + ")"));
+        LinearLayout card = HomeUi.card(this);
+        int n = 0;
+        for (Race.Entry e : bd.all) {
+            if (n++ > 0) card.addView(HomeUi.line(this));
+            boolean mine = e.code.equals(my);
+            String sub = (e.city.isEmpty() ? "" : e.city + " · ") + HomeUi.ar(String.valueOf(e.k)) + " ختمة · "
+                    + HomeUi.ar(String.valueOf(e.s)) + " صلاة" + (e.k == 0 && e.s == 0 ? " — لم يبدأ بعد" : "");
+            TextView t = Ui.text(this, "🕌 " + e.name + (mine ? " · جامعكم" : "") + "\n" + sub, 14, mine, Ui.INK);
+            int p = Ui.dp(this, 10);
+            t.setPadding(p, p, p, p);
+            card.addView(t);
+        }
+        box.addView(card);
+        box.addView(Ui.text(this, "تتحدث القائمة دورياً، وقد يتأخر ظهور جامع انضم حديثاً بعض الوقت.", 12, false, Ui.MUTED));
     }
 
     private LinearLayout stat(String v, String k) {

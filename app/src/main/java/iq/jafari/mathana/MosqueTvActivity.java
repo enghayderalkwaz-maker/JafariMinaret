@@ -111,9 +111,11 @@ public class MosqueTvActivity extends Activity {
     private void updateQr() {
         String code = TvLink.linked(this);
         if (code.isEmpty()) code = MosqueNews.myCode(this);
-        if (code.equals(qrFor) || qrBox == null) return;
-        qrFor = code;
-        if (code.isEmpty()) { qrBox.setVisibility(View.GONE); return; }
+        boolean want = sh("qr");
+        String key = code + (want ? "" : "#off");
+        if (key.equals(qrFor) || qrBox == null) return;
+        qrFor = key;
+        if (code.isEmpty() || !want) { qrBox.setVisibility(View.GONE); return; }
         try {
             qrImg.setImageBitmap(TvLink.qr(TvLink.joinLink(code), px(184)));
             qrBox.setVisibility(View.VISIBLE);
@@ -178,11 +180,12 @@ public class MosqueTvActivity extends Activity {
     static void settings(Activity a, Runnable done) {
         SharedPreferences sp = Store.state(a);
         String nm = mosqueName(a), an = announce(a);
-        final int X = 6; // أول بند للإقامة
+        final int X = 7; // أول بند للإقامة
         String[] items = new String[X + PRAYERS.length];
         String lk = TvLink.linked(a);
         String myc = MosqueNews.myCode(a);
         items[5] = "🏆 سباق الخير بين الجوامع (ختمات وصلوات): " + (myc.isEmpty() ? "لمسؤول جامع مسجّل" : Race.enabledCached(a, myc) ? "✓ مشارك ويظهر" : "مخفي");
+        items[6] = TvShow.summary(a);
         items[4] = "📡 عرض الشاشة على التلفاز" + (lk.isEmpty() ? "" : " (هذا الجهاز مربوط بالجامع " + lk + ")");
         items[0] = "اسم الجامع: " + (nm.isEmpty() ? "(لم يُحدَّد)" : nm);
         items[1] = "نص الإعلان: " + (an.isEmpty() ? "(لا يوجد)" : an);
@@ -219,6 +222,8 @@ public class MosqueTvActivity extends Activity {
                         wireless(a, again);
                     } else if (w == 5) {
                         raceToggle(a, again);
+                    } else if (w == 6) {
+                        TvShow.dialog(a, again);
                     } else {
                         int k = PRAYERS[w - X];
                         Ui.input(a, "دقائق الإقامة بعد أذان " + PrayerCalc.NAMES[k] + " (0 = بلا إقامة منفصلة)", String.valueOf(iqama(a, k)), true, v -> {
@@ -556,7 +561,8 @@ public class MosqueTvActivity extends Activity {
             if (j != null) {
                 SharedPreferences sp = Store.state(app);
                 SharedPreferences.Editor e = sp.edit();
-                boolean ch = !j.optString("name").equals(mosqueName(app)) || !j.optString("announce").equals(announce(app));
+                boolean ch = !j.optString("name").equals(mosqueName(app)) || !j.optString("announce").equals(announce(app))
+                        || !String.valueOf(j.optJSONObject("show")).equals(String.valueOf(link.j == null ? null : link.j.optJSONObject("show")));
                 e.putString(K_NAME, j.optString("name")).putString(K_ANNOUNCE, j.optString("announce"));
                 org.json.JSONObject iq = j.optJSONObject("iqama");
                 if (iq != null) for (int k : PRAYERS) {
@@ -596,7 +602,7 @@ public class MosqueTvActivity extends Activity {
             hijri.setText(ar(lh != null ? lh : hd.toString()));
             greg.setText(ar(Ui.gdate(today)));
             String an = announce(this);
-            tickerBar.setVisibility(an.isEmpty() ? View.GONE : View.VISIBLE);
+            tickerBar.setVisibility(an.isEmpty() || !sh("ticker") ? View.GONE : View.VISIBLE);
             if (!an.contentEquals(ticker.getText())) { ticker.setText(an); tickX = Float.NaN; }
             for (int i = 0; i < COLS.length; i++) {
                 int k = COLS[i];
@@ -637,7 +643,7 @@ public class MosqueTvActivity extends Activity {
                     try {
                         boolean ro = Race.enabled(app, myMosque);
                         if (ro && System.currentTimeMillis() - boardAt > 15 * 60_000L) {
-                            org.json.JSONObject root = Race.fetchBoard();
+                            org.json.JSONObject root = Race.fetchBest(app);
                             String m = Race.mk(app);
                             boardNow = Race.board(root, m);
                             boardPrev = Race.board(root, Race.prev(m));
@@ -654,13 +660,13 @@ public class MosqueTvActivity extends Activity {
                     : (kh.done() + kh.taken() > 0 || kh.monthCompleted(mk) > 0 || !kh.deds.isEmpty()) ? KD.of(kh, mk) : null;
             // الشاشات الإضافية بالتناوب مع المواقيت: الختمة، ثم كل نعي، ثم صفحات سباق الخير، ثم التكريم
             java.util.List<Object[]> extras = new java.util.ArrayList<>();
-            if (kd != null) extras.add(new Object[]{"kh"});
-            for (int i = 0; i < ns.size(); i++) extras.add(new Object[]{"naei", i});
+            if (kd != null && sh("kh")) extras.add(new Object[]{"kh"});
+            if (sh("naei")) for (int i = 0; i < ns.size(); i++) extras.add(new Object[]{"naei", i});
             java.util.List<org.json.JSONObject> cards = tvCards(today);
-            for (int i = 0; i < cards.size(); i++) extras.add(new Object[]{"card", i});
+            if (sh("cards")) for (int i = 0; i < cards.size(); i++) extras.add(new Object[]{"card", i});
             Race.Board bn = boardNow, bp = boardPrev;
-            if (raceOn && bn != null && !bn.empty()) extras.add(new Object[]{"race"});
-            if (raceOn && bp != null && !bp.topK.isEmpty() && Race.hijriDay(this) <= Race.HONOR_DAYS) extras.add(new Object[]{"honor"});
+            if (raceOn && sh("race") && bn != null && !bn.empty()) extras.add(new Object[]{"race"});
+            if (raceOn && sh("honor") && bp != null && !bp.topK.isEmpty() && Race.hijriDay(this) <= Race.HONOR_DAYS) extras.add(new Object[]{"honor"});
             boolean showEx = !extras.isEmpty() && !critical && slot % 2 == 1;
             if (showEx) {
                 Object[] x = extras.get(extraShown++ % extras.size());
@@ -673,8 +679,8 @@ public class MosqueTvActivity extends Activity {
                 }
             } else {
                 showMain();
-                setAyah(AYAH, 30);
-                refTv.setText(AYAH_REF);
+                if (sh("ayah")) { setAyah(AYAH, 30); refTv.setText(AYAH_REF); }
+                else { ayahTv.setText(""); refTv.setText(""); }
             }
             KhatmaActivity.K k = KhatmaActivity.load(this);
             String radio = QuranRadioActivity.tvLine(this);
@@ -973,12 +979,19 @@ public class MosqueTvActivity extends Activity {
 
     private void showMain() {
         exMini = null;
-        if (khPanel.getVisibility() != View.VISIBLE && exPanel.getVisibility() != View.VISIBLE) return;
+        if (khPanel.getVisibility() != View.VISIBLE && exPanel.getVisibility() != View.VISIBLE) {
+            int cv = sh("times") ? View.VISIBLE : View.GONE;
+            if (colsV.getVisibility() != cv) colsV.setVisibility(cv);
+            return;
+        }
         khPanel.setVisibility(View.GONE);
         exPanel.setVisibility(View.GONE);
         midV.setVisibility(View.VISIBLE);
-        colsV.setVisibility(View.VISIBLE);
+        colsV.setVisibility(sh("times") ? View.VISIBLE : View.GONE);
     }
+
+    /** هل يظهر هذا العنصر على الشاشة (اختيار المسؤول) */
+    private boolean sh(String k) { return TvShow.on(this, link.j, k); }
 
     // ---------------------------------------------------------------- الشاشات الإضافية
     private static final String[] ORD = {"الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"};

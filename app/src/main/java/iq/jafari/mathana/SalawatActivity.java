@@ -132,7 +132,7 @@ public class SalawatActivity extends BaseScreen {
             String line = "";
             try {
                 String mk = Race.mk(app);
-                Race.Board b = Race.board(Race.fetchBoard(), mk); // من GitHub، لا من Firebase
+                Race.Board b = Race.board(Race.fetchBest(app), mk); // GitHub، أو Firebase إن تأخرت لوحة GitHub
                 if (!code.isEmpty() && Race.enabled(app, code)) {
                     long[] r = b == null ? null : b.rk.get(code);
                     line = r == null ? "جامعك مشارك في سباق الخير (تظهر أرقامه خلال ربع ساعة)"

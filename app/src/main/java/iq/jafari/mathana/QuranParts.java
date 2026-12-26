@@ -182,6 +182,9 @@ final class QuranParts {
             double bytesPerSec = Integer.parseInt(m.group(1)) * 1000 / 8.0;
             String tx = TvProgram.textKey(it.ref, false);
             if (tx.isEmpty() || TvSyncAudio.weights(ctx, tx).length != seg.size()) return;
+            // الأدق: حدود الآيات من إطارات المعلومات في الملف نفسه
+            String exact = TvSyncAudio.exactParts(it, seg.size());
+            if (!exact.isEmpty()) { TvSyncAudio.store(ctx, it, tx, seg.size(), exact); return; }
             double total = 0;
             for (int b : seg) total += b;
             // تصحيح بسيط بمدة الملف الفعلية إن عُرفت (رؤوس الإطارات وما شابه)

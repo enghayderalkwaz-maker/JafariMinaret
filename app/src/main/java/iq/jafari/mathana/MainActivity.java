@@ -654,6 +654,18 @@ public class MainActivity extends Activity {
         rlp.setMargins(0, Ui.dp(this, 12), 0, 0);
         box.addView(race, rlp);
 
+        if (!my.isEmpty()) {
+            // توثيق رقم هاتف المسؤول
+            String vs = Verify.cached(this, my);
+            LinearLayout vc = HomeUi.card(this);
+            vc.addView(HomeUi.listRow(this, "phone", Verify.OK.equals(vs) ? Ui.GREEN : Ui.RED, "رقم هاتف المسؤول: " + Verify.label(vs),
+                    Verify.OK.equals(vs) ? "مرتبط بالجامع" : "وثّقه برسالة واتساب واحدة لتفعيل الإعلانات والسباق",
+                    HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> startActivity(new Intent(this, VerifyActivity.class))));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vlp.setMargins(0, Ui.dp(this, 12), 0, 0);
+            box.addView(vc, vlp);
+            if (!Verify.OK.equals(vs)) { android.content.Context app = getApplicationContext(); new Thread(() -> Verify.fetch(app, my)).start(); }
+        }
         box.addView(HomeUi.sectionTitle(this, "ماذا تريد أن تفعل؟"));
         // قبل تسجيل الجامع تظهر الأدوات باهتة ليعرف ما ينتظره، وتطلب التسجيل عند الضغط
         boolean reg = !my.isEmpty();
@@ -1555,7 +1567,7 @@ public class MainActivity extends Activity {
         look.addView(Ui.row(this, "خط القرآن الكريم", Fonts.current(this, "q").label, v -> Fonts.choose(this, "q", this::render)));
         look.addView(Ui.row(this, "خط الأدعية والزيارات", Fonts.current(this, "d").label, v -> Fonts.choose(this, "d", this::render)));
         look.addView(Ui.row(this, "إدارة التنزيلات", "المساحة والحذف", v -> startActivity(new Intent(this, DownloadsActivity.class))));
-        look.addView(Ui.toggle(this, "ودجت المواقيت على الشاشة الرئيسية", PrayerWidget.enabled(this), on -> PrayerWidget.setEnabled(this, on)));
+        look.addView(Ui.toggle(this, "بطاقة المواقيت على الشاشة الرئيسية للهاتف", PrayerWidget.enabled(this), on -> PrayerWidget.setEnabled(this, on)));
         look.addView(Ui.text(this, "لإضافته: اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية للهاتف ← «الأدوات» أو «Widgets» ← «المئذنة الجعفرية». "
                 + "إيقافه يزيله من الشاشة الرئيسية.", 12, false, Ui.MUTED));
         box.addView(look);
@@ -1574,7 +1586,7 @@ public class MainActivity extends Activity {
         nt.addView(Ui.toggle(this, "تنبيه وقت الإمساك في رمضان", Notify.on(this, "n_imsak"), on -> { Store.state(this).edit().putBoolean("n_imsak", on).apply(); Notify.scheduleAll(this); }));
         nt.addView(Ui.toggle(this, "تذكير ذكرى الأحباب وليلة الجمعة", Notify.on(this, "n_ahibba"), on -> { Store.state(this).edit().putBoolean("n_ahibba", on).apply(); Notify.scheduleAll(this); }));
         nt.addView(Ui.toggle(this, "إشعار ثابت بالصلاة القادمة (عدّ تنازلي)", Notify.on(this, "n_ongoing"), on -> { Store.state(this).edit().putBoolean("n_ongoing", on).apply(); Notify.refreshOngoing(this); Notify.scheduleAll(this); }));
-        nt.addView(Ui.text(this, "ودجت الشاشة الرئيسية: اضغط مطولاً على شاشة الهاتف ← الأدوات (Widgets) ← المئذنة الجعفرية.", 12, false, Ui.MUTED));
+        nt.addView(Ui.text(this, "بطاقة المواقيت تعرض الصلاة القادمة ومواقيت اليوم على الشاشة الرئيسية للهاتف دون فتح التطبيق. لإضافتها: اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ← الأدوات ← المئذنة الجعفرية.", 12, false, Ui.MUTED));
         box.addView(nt);
 
         LinearLayout tv = Ui.card(this);
@@ -1593,6 +1605,7 @@ public class MainActivity extends Activity {
         tvb.addView(Ui.button(this, "الإعداد", v -> MosqueTvActivity.settings(this, this::render)), Ui.weight(1));
         tvb.addView(Ui.button(this, "📺 عرض الشاشة", v -> startActivity(new Intent(this, MosqueTvActivity.class))), Ui.weight(1));
         tv.addView(tvb);
+        tv.addView(Ui.button(this, "🖥 ما يظهر على الشاشة (إظهار أو إخفاء الصفحات)", v -> TvShow.dialog(this, null)));
         tv.addView(Ui.button(this, "📺 ما تقدّمه شاشة الجامع", v -> startActivity(new Intent(this, TvFeaturesActivity.class))));
         tv.addView(Ui.button(this, "📖 طرق ربط الشاشة بالتلفاز", v -> startActivity(new Intent(this, TvGuideActivity.class))));
         tv.addView(Ui.button(this, "📖 شرح بمثال: الدعاء والأذان على الشاشة", v -> startActivity(new Intent(this, TvHowActivity.class))));
@@ -1728,6 +1741,10 @@ public class MainActivity extends Activity {
             adm.addView(Ui.title(this, "🛡 المشرف"));
             adm.addView(Ui.row(this, "📊 حالة الخادم والاستهلاك", "الجوامع والشاشات وحدود الخطة المجانية",
                     v -> startActivity(new Intent(this, AdminStatsActivity.class))));
+            adm.addView(Ui.row(this, "🕌 الجوامع المسجّلة", "أسماؤها ومدنها، وحذف أي جامع",
+                    v -> startActivity(new Intent(this, AdminMosquesActivity.class))));
+            adm.addView(Ui.row(this, "📱 طلبات توثيق الجوامع", "تأكيد أرقام المسؤولين، ورقم واتسابك لاستقبالها",
+                    v -> startActivity(new Intent(this, AdminVerifyActivity.class))));
             box.addView(adm);
         }
 

@@ -262,6 +262,11 @@
               ".validate": false
             }
           }
+        },
+        "show": {
+          "$k": {
+            ".validate": "$k.matches(/^[a-z]{2,8}$/) && newData.isBoolean()"
+          }
         }
       }
     },
@@ -360,6 +365,7 @@
     },
     "ann": {
       "$code": {
+        ".write": "(!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         ".read": true,
         ".indexOn": [
           "t"
@@ -382,13 +388,14 @@
     "mkeys": {
       ".read": false,
       "$code": {
-        ".write": "auth != null && !data.exists() && root.child('mosques').child($code).child('owner').val() == auth.uid",
+        ".write": "(auth != null && !data.exists() && root.child('mosques').child($code).child('owner').val() == auth.uid) || (!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{10}$/)"
       }
     },
     "mclaim": {
       ".read": false,
       "$code": {
+        ".write": "(!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         "$uid": {
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isString() && newData.val() == root.child('mkeys').child($code).val()"
@@ -458,6 +465,7 @@
     },
     "annr": {
       "$code": {
+        ".write": "(!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         ".read": true,
         "$a": {
           "$r": {
@@ -472,7 +480,7 @@
     "tvlive": {
       "$code": {
         ".read": true,
-        ".write": "auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid",
+        ".write": "(auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid) || (!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         ".validate": "$code.matches(/^[0-9]{6}$/) && newData.hasChildren(['s','e','a'])",
         "s": {
           ".validate": "newData.isNumber()"
@@ -523,6 +531,7 @@
     "tvon": {
       ".read": true,
       "$code": {
+        ".write": "(!newData.exists() && auth != null && root.child('admins').child(auth.uid).val() == true)",
         "$id": {
           ".write": "$code.matches(/^[0-9]{6}$/) && $id.matches(/^[a-z0-9]{6,16}$/) && root.child('mosques').child($code).exists() && newData.exists()",
           ".validate": "newData.hasChildren(['t'])",
@@ -535,6 +544,56 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "adminwa": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid && root.child('admins').child($uid).val() == true",
+        ".validate": "newData.hasChildren(['n'])",
+        "n": {
+          ".validate": "newData.isString() && newData.val().matches(/^\\+?[0-9]{8,15}$/)"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "verify": {
+      "$code": {
+        ".read": "auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid",
+        ".write": "(auth != null && root.child('mosques').child($code).child('owner').val() == auth.uid && newData.exists() && newData.child('st').val() == 'p' && newData.child('by').val() == null) || (auth != null && root.child('admins').child(auth.uid).val() == true && ((newData.exists() && data.child('st').val() == 'p' && newData.child('st').val() != 'p' && newData.child('p').val() == data.child('p').val() && newData.child('by').val() == auth.uid) || !newData.exists()))",
+        ".validate": "$code.matches(/^[0-9]{6}$/) && newData.hasChildren(['p', 'st', 't'])",
+        "p": {
+          ".validate": "newData.isString() && newData.val().matches(/^\\+[0-9]{8,15}$/)"
+        },
+        "st": {
+          ".validate": "newData.val() == 'p' || newData.val() == 'ok' || newData.val() == 'no'"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "a": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "rq": {
+          ".validate": "newData.isString() && newData.val().length <= 8"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "byn": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "at": {
+          ".validate": "newData.val() == now"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
