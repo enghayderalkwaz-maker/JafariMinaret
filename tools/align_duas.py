@@ -199,6 +199,152 @@ PRE = [
 ]
 
 
+
+# ---------------------------------------------------------------- مطابقة الأذان بالأنفاس
+# المؤذن يمدّ الحروف بالنغم فتضعف المطابقة الحرفية الطويلة. لكن الأذان يُقال نَفَساً نَفَساً:
+# كل فصل (أو فصلان من التكبير) في نفس واحد، بينها سكتات واضحة. فنقطّع الصوت إلى أنفاس من شدّته،
+# ثم نختار أي فصل يقع في كل نفس بالترتيب، بأن نقيس مدى مطابقة كل فصل لكل نفس على حدة.
+
+def breaths(wav, sr=16000):
+    """مقاطع الصوت المسموع (بداية، نهاية) بالثواني"""
+    import numpy as np
+    hop = sr // 100
+    n = len(wav) // hop
+    if n < 10:
+        return []
+    fr = np.asarray(wav[:n * hop], dtype=np.float32).reshape(n, hop)
+    db = 20 * np.log10(np.sqrt((fr ** 2).mean(axis=1) + 1e-9) + 1e-6)
+    db = np.convolve(db, np.ones(5) / 5, "same")
+    sp = db > np.percentile(db, 95) - 25
+    segs, i = [], 0
+    while i < n:
+        if sp[i]:
+            j = i
+            while j < n and sp[j]:
+                j += 1
+            segs.append([i / 100.0, j / 100.0])
+            i = j
+        else:
+            i += 1
+    out = []
+    for a, b in segs:
+        if out and a - out[-1][1] < 0.25:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out if b - a > 0.3]
+
+
+def _ids(tok, toks):
+    d = {k.lower(): v for k, v in tok.get_vocab().items()}
+    return [d[c] for c in " ".join(toks).split(" ") if c in d], d.get("<blank>", tok.pad_token_id)
+
+
+def phrase_fit(em, stride, a, b, toks, tok, c):
+    """كلفة وقوع العبارة (مكررة c مرة) في الصوت بين a و b ثانية: كم تقلّ احتمالية المسار المفروض
+    عن أفضل قراءة حرة، لكل إطار. يعيد (الكلفة الكلية، [بداية كل تكرار بالثواني]) أو None"""
+    import numpy as np
+    from ctc_forced_aligner.ctc_aligner import align_sequences
+    fps = 1000.0 / stride
+    f0, f1 = max(0, int(a * fps)), min(em.shape[0], int(b * fps))
+    ids1, blank = _ids(tok, toks)
+    if not ids1:
+        return None
+    ids = ids1 * c
+    lp = np.ascontiguousarray(em[f0:f1, :-1], dtype=np.float32)
+    T = lp.shape[0]
+    if T < len(ids) * 1.3 + 10:
+        return None
+    path, _ = align_sequences(lp[None], np.asarray([ids], dtype=np.int64), blank)
+    path = path[0]
+    forced = float(lp[np.arange(T), path].sum())
+    free = float(lp.max(axis=1).sum())
+    # أول إطار لكل رمز من رموز الهدف: لمعرفة بداية كل تكرار داخل النفس الواحد
+    first, pos, prev = {}, -1, blank
+    for f, t in enumerate(path):
+        t = int(t)
+        if t != blank and t != prev:
+            pos += 1
+            first.setdefault(pos, f)
+        prev = t
+    reps = [a] + [f0 / fps + first.get(r * len(ids1), 0) / fps for r in range(1, c)]
+    return free - forced, reps
+
+
+SKIP_EDGE = 1.4   # كلفة الإطار لنفس خارج الأذان (مقدمة أو دعاء بعده)
+SKIP_MID = 3.0    # كلفة إطار نفس يُترك وسط الأذان (سعال، صدى…)
+
+
+def align_adhan(em, stride, wav, tok, log=print):
+    """يعيد (بدايات الوحدات العشرين بالثواني، النهاية) أو None إن لم يصلح التقطيع"""
+    segs = breaths(wav)
+    U = sum(ADHAN_REP)
+    unit_ph = [i for i in range(len(ADHAN)) for _ in range(ADHAN_REP[i])]
+    if len(segs) < 6:
+        return None
+    ph_toks = [[r for r in (romanize(w) for w in words_of(t)) if r] for t in ADHAN]
+    fps = 1000.0 / stride
+    n = len(segs)
+    INF = float("inf")
+    cache = {}
+
+    def fit(i, k, p, c):
+        key = (i, k, p, c)
+        if key not in cache:
+            a, b = segs[i][0] - 0.15, segs[i + k - 1][1] + 0.15
+            cache[key] = phrase_fit(em, stride, max(0.0, a), b, ph_toks[p], tok, c)
+        return cache[key]
+
+    dp = [[INF] * (U + 1) for _ in range(n + 1)]
+    bk = [[None] * (U + 1) for _ in range(n + 1)]
+    dp[0][0] = 0.0
+    for i in range(n):
+        ln = (segs[i][1] - segs[i][0]) * fps
+        for u in range(U + 1):
+            cur = dp[i][u]
+            if cur == INF:
+                continue
+            sk = cur + (SKIP_EDGE if u in (0, U) else SKIP_MID) * ln
+            if sk < dp[i + 1][u]:
+                dp[i + 1][u], bk[i + 1][u] = sk, (i, u, "skip", None)
+            if u == U:
+                continue
+            p = unit_ph[u]
+            left = 0                                   # ما بقي من تكرار هذا الفصل
+            for x in unit_ph[u:]:
+                if x != p:
+                    break
+                left += 1
+            for k in (1, 2, 3):
+                if i + k > n:
+                    break
+                for c in range(1, min(4, left) + 1):
+                    r = fit(i, k, p, c)
+                    if r is None:
+                        continue
+                    cost = cur + r[0] + (k - 1) * 8 + (c - 1) * 4
+                    if cost < dp[i + k][u + c]:
+                        dp[i + k][u + c], bk[i + k][u + c] = cost, (i, u, "fit", (k, c, r[1]))
+    if dp[n][U] == INF:
+        return None
+    starts, i, u = [0.0] * U, n, U
+    used = []
+    while i > 0:
+        pi, pu, kind, info = bk[i][u]
+        if kind == "fit":
+            k, c, reps = info
+            for r in range(c):
+                starts[pu + r] = max(0.0, reps[r] - (0.05 if r == 0 else 0.1))
+            used.append((pi, k, c))
+        i, u = pi, pu
+    used.reverse()
+    log("  الأنفاس: " + " ".join(f"{segs[pi][0]:.1f}" + (f"×{c}" if c > 1 else "") + (f"+{k - 1}" if k > 1 else "")
+                               for pi, k, c in used) + f"  (من {n} نفساً)")
+    last = used[-1]
+    end = segs[last[0] + last[1] - 1][1]
+    return starts, end
+
+
 def adhan_lines():
     return [ADHAN[i] for i in range(len(ADHAN)) for _ in range(ADHAN_REP[i])]
 
@@ -352,8 +498,10 @@ def main():
             fetch(dl, audio)
             wav = audio + ".wav"
             sh("ffmpeg", "-y", "-loglevel", "error", "-i", audio, "-ac", "1", "-ar", "16000", wav)
-            em, stride = generate_emissions(model, load_audio(wav), batch_size=4)
-            st, end = align_lines(em, stride, lines, tok, block=len(lines) if adhan else 12)
+            audio_np = load_audio(wav)
+            em, stride = generate_emissions(model, audio_np, batch_size=4)
+            r = align_adhan(em, stride, audio_np, tok) if adhan else None
+            st, end = r if r else align_lines(em, stride, lines, tok, block=len(lines) if adhan else 12)
             score = 0.0
             res = {"v": 1, "id": cid, "u": url, "n": len(lines),
                    "starts": [int(round(x * 1000)) for x in st], "end": int(round(end * 1000)),
