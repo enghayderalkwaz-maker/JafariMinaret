@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""
+مطابقة كتابة الأدعية والزيارات مع صوت القارئ تلقائياً (Forced Alignment)، مرة واحدة لكل تسجيل في الفهرس.
+يعمل داخل GitHub Actions (انظر .github/workflows/align.yml): ينزّل التسجيل من إصدار audio، ويأخذ نصّ الدعاء
+من app/src/main/assets/duas.json بالأسطر نفسها التي تعرضها الشاشة، ثم يحدّد نموذجُ تمييز الكلام (MMS) متى
+نطق القارئ كل كلمة، فيُستخرج وقت بداية كل سطر. ما يضيفه القارئ مما ليس في النص (كالصلاة على محمد وآل محمد)
+يُتجاوز تلقائياً (رموز * بين الكلمات).
+الناتج: sync/<المعرّف>.json في إصدار sync، يقرؤه التطبيق ويستعمله بدل التقدير من وقفات القارئ.
+"""
+import json, os, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
+
+TAG = "sync"
+REPO = os.environ["GITHUB_REPOSITORY"]
+UA = {"User-Agent": "JafariMinaret-align/1.0"}
+ONLY = os.environ.get("ONLY", "").split(",") if os.environ.get("ONLY") else []
+FORCE = os.environ.get("FORCE") == "1"
+BUDGET = float(os.environ.get("BUDGET_MIN", "300")) * 60   # يتوقف قبل حدّ GitHub، والتشغيل التالي يكمل
+
+
+def sh(*a, check=True):
+    return subprocess.run(a, check=check, capture_output=True, text=True)
+
+
+def fetch(url, dest=None, tries=4):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=180) as r:
+                if dest is None:
+                    return r.read()
+                with open(dest, "wb") as f:
+                    while True:
+                        b = r.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b)
+                return True
+        except Exception as e:
+            print(f"  محاولة {i + 1} فشلت: {e}", flush=True)
+            time.sleep(5 * (i + 1))
+    raise RuntimeError("تعذر التنزيل: " + url)
+
+
+def lines_of(item):
+    """أسطر الدعاء كما تعرضها الشاشة (TvProgram.lines): كتل النص العربي غير الفارغة"""
+    return [t.strip() for typ, t in item.get("b", []) if typ in ("a", "") and t and t.strip()]
+
+
+ARABIC = set(chr(c) for c in range(0x0621, 0x064B)) | set(chr(c) for c in range(0x0671, 0x06D4))
+
+
+def words_of(line):
+    """كلمات السطر التي فيها حرف عربي واحد على الأقل (تُستبعد الرموز والأرقام المنفردة)"""
+    return [w for w in line.split() if any(ch in ARABIC for ch in w)]
+
+
+def clean_word(w):
+    """الكلمة بتشكيلها (يعين على النطق) بلا تطويل ولا علامات المصحف"""
+    w = unicodedata.normalize("NFC", w)
+    return "".join(ch for ch in w if not (ord(ch) == 0x0640 or 0x06D6 <= ord(ch) <= 0x06ED or 0xE000 <= ord(ch) <= 0xF8FF))
+
+
+def romanize(w):
+    from ctc_forced_aligner import text_normalize, get_uroman_tokens
+    t = get_uroman_tokens([text_normalize(clean_word(w), "ara")], "ara")
+    return t[0].strip() if t else ""
+
+
+def align_block(em, stride, toks, tok):
+    """مطابقة كلمات مقطع (رموزها مفصولة بمسافات) مع جزء من الصوت. يعيد [(بداية، نهاية)] بالثواني لكل كلمة"""
+    from ctc_forced_aligner import get_alignments, get_spans, postprocess_results
+    tokens = []
+    for t in toks:
+        tokens += ["<star>", t]          # * قبل كل كلمة: يسمح بما يضيفه القارئ مما ليس في النص
+    tokens.append("<star>")              # وفي النهاية: يمتص بقية الصوت بعد آخر كلمة في المقطع
+    text = [x if x == "<star>" else "w" for x in tokens]
+    segments, scores, blank = get_alignments(em, tokens, tok)
+    spans = get_spans(tokens, segments, blank)
+    res = postprocess_results(text, spans, stride, scores)
+    return [(r["start"], r["end"], r["score"]) for r in res]
+
+
+def align_lines(em, stride, lines, tok, block=12, log=print):
+    """
+    مطابقة طويلة على مقاطع متتالية: كل ١٢ سطراً تُطابق مع نافذة صوت تبدأ حيث انتهى المقطع السابق،
+    طولها ضعف المدة المتوقعة (وتُوسَّع إن ضاقت). هكذا لا تحتاج الذاكرة لمطابقة ساعة كاملة دفعة واحدة،
+    ولا يتراكم الخطأ لأن كل مقطع يبدأ من نهاية فعلية.
+    """
+    per_line = []
+    for l in lines:
+        ws = []
+        for w in words_of(l):
+            r = romanize(w)
+            if r:
+                ws.append(r)
+        per_line.append(ws)
+    fps = 1000.0 / stride
+    total_frames = em.shape[0]
+    total_chars = sum(len(w.replace(" ", "")) for ws in per_line for w in ws) or 1
+    sec_per_char = max(0.05, min(0.4, (total_frames / fps) / total_chars))   # تقدير أولي، يُصحَّح من المقاطع
+    starts = [None] * len(lines)
+    pos = 0                                                                 # الإطار الحالي
+    i, ends = 0, 0.0
+    while i < len(lines):
+        j = min(len(lines), i + block)
+        toks = [w for k in range(i, j) for w in per_line[k]]
+        if not toks:
+            i = j
+            continue
+        chars = sum(len(t.replace(" ", "")) for t in toks)
+        win = max(45.0, 2.0 * chars * sec_per_char) + 10
+        last = j == len(lines)
+        for attempt in range(4):
+            f1 = total_frames if last else min(total_frames, pos + int(win * fps))
+            if f1 - pos < 10:
+                break
+            r = align_block(em[pos:f1], stride, toks, tok)
+            used = r[-1][1] if r else 0
+            if last or used < 0.85 * (f1 - pos) / fps or f1 >= total_frames:
+                break
+            win *= 1.7                                                     # النافذة ضيّقة: توسيع وإعادة
+        off = pos / fps
+        w = 0
+        got = {}
+        for k in range(i, j):
+            if per_line[k]:
+                got[k] = off + r[w][0]
+                w += len(per_line[k])
+        end_word = r[-1][1] + off
+        dur = end_word - (off + r[0][0])
+        if dur > 1:
+            sec_per_char = 0.6 * sec_per_char + 0.4 * (dur / chars)
+        ends = end_word
+        if last:
+            for k, v in got.items():
+                starts[k] = v
+            break
+        # تداخل: آخر سطرين في المقطع لا يُعتمدان؛ يبدأ المقطع التالي منهما (قد تلتبس نهاية النافذة بما بعدها)
+        keep = max(i + 1, j - 2)
+        for k, v in got.items():
+            if k < keep:
+                starts[k] = v
+        nxt = next((got[k] for k in range(keep, j) if k in got), end_word)
+        pos = max(pos + 1, int(max(0.0, nxt - 0.5) * fps))
+        i = keep
+    # الأسطر بلا كلمات تأخذ وقت ما قبلها، والتوقيت تصاعدي دائماً
+    lastv = 0.0
+    for k in range(len(starts)):
+        if starts[k] is None:
+            starts[k] = lastv
+        starts[k] = max(starts[k], lastv)
+        lastv = starts[k]
+    return [max(0.0, s - 0.12) for s in starts], ends + 0.3
+
+
+def main():
+    cat = json.load(open("catalog.json", encoding="utf-8"))
+    duas = {it["id"]: it for it in json.load(open("app/src/main/assets/duas.json", encoding="utf-8"))["items"]}
+    idx = json.loads(fetch(f"https://github.com/{REPO}/releases/download/audio/audio-index.json"))
+    asset_of = {(f["src"], f["name"]): f["asset"] for f in idx["files"]}
+    base = idx["base"]
+
+    if sh("gh", "release", "view", TAG, check=False).returncode != 0:
+        sh("gh", "release", "create", TAG, "--title", "توقيت الأدعية مع الصوت",
+           "--notes", "مواضع بداية أسطر الأدعية والزيارات في كل تسجيل، مستخرجة تلقائياً لمطابقة الكتابة مع صوت القارئ.",
+           "--latest=false")
+    existing = {a["name"] for a in json.loads(sh("gh", "release", "view", TAG, "--json", "assets").stdout)["assets"]}
+
+    from ctc_forced_aligner import AlignmentSingleton, load_audio, generate_emissions
+    aligner = AlignmentSingleton()          # نموذج MMS للمطابقة (ONNX)، يُنزَّل مرة واحدة
+    model, tok = aligner.alignment_model, aligner.alignment_tokenizer
+
+    os.makedirs("work", exist_ok=True)
+    t0, done, failed = time.time(), 0, 0
+    for a in cat.get("audio", []):
+        ref, url, cid = a.get("ref", ""), a.get("url", ""), a.get("id", "")
+        if not ref.startswith("D:") or not (url.startswith("ia:") or url.startswith("https://")):
+            continue
+        if ONLY and cid not in ONLY:
+            continue
+        out_name = f"{cid}.json"
+        if out_name in existing and not FORCE:
+            continue
+        if time.time() - t0 > BUDGET:
+            print("انتهى الوقت المخصص؛ شغّل المهمة مرة أخرى لإكمال الباقي.")
+            break
+        item = duas.get(ref[2:])
+        if not item:
+            print("لا نص لـ", ref)
+            continue
+        if url.startswith("ia:"):
+            src, name = url[3:].split("/", 1)
+            asset = asset_of.get((src, name))
+            if not asset:
+                print("غير منسوخ:", url)
+                continue
+            dl = base + urllib.parse.quote(asset)
+        else:                                   # رابط مباشر، مثل ملف مرفوع إلى إصدار audio على GitHub
+            asset = "x-" + cid + os.path.splitext(urllib.parse.urlparse(url).path)[1]
+            dl = url
+        lines = lines_of(item)
+        audio = os.path.join("work", asset)
+        print(f"• {a.get('name')} ({cid}) ← {asset} — {len(lines)} سطراً", flush=True)
+        try:
+            fetch(dl, audio)
+            wav = audio + ".wav"
+            sh("ffmpeg", "-y", "-loglevel", "error", "-i", audio, "-ac", "1", "-ar", "16000", wav)
+            em, stride = generate_emissions(model, load_audio(wav), batch_size=4)
+            st, end = align_lines(em, stride, lines, tok)
+            score = 0.0
+            res = {"v": 1, "id": cid, "u": url, "n": len(lines),
+                   "starts": [int(round(x * 1000)) for x in st], "end": int(round(end * 1000)),
+                   "score": round(score, 3), "at": time.strftime("%Y-%m-%d")}
+            path = os.path.join("work", out_name)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(res, f, ensure_ascii=False)
+            sh("gh", "release", "upload", TAG, path, "--clobber")
+            done += 1
+            print(f"  ✓ {len(lines)} سطراً، النهاية {end / 60:.1f} دقيقة، الثقة {score:.2f}", flush=True)
+        except Exception as e:
+            failed += 1
+            print("  ✗", e, flush=True)
+        finally:
+            for p in (audio, audio + ".wav"):
+                if os.path.exists(p):
+                    os.remove(p)
+    print(f"تم: {done} تسجيلاً، فشل {failed}")
+
+
+if __name__ == "__main__":
+    main()

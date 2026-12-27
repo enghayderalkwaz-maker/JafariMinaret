@@ -27,7 +27,7 @@ final class TvSyncAudio {
 
     private static File cacheFile(Context c, AudioItem a, String tx, int n) {
         File f = new File(a.file);
-        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : "|v1");   // v2: الأجزاء بالتوقيت الدقيق
+        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : tx.startsWith("D:") ? "|v3" : "|v1");   // v3: الأدعية بالمطابقة الآلية   // v2: الأجزاء بالتوقيت الدقيق
         return new File(dir(c), Integer.toHexString(key.hashCode()) + Integer.toHexString(key.length()) + ".txt");
     }
 
@@ -68,6 +68,14 @@ final class TvSyncAudio {
                     return exact;
                 }
             }
+            // الأدعية من الفهرس: توقيت مستخرج مسبقاً من مطابقة الكلمات مع صوت القارئ (إصدار sync على GitHub)
+            if (tx.startsWith("D:") && !a.src.isEmpty() && compute) {
+                String al = aligned(c, a, tx, w.length);
+                if (!al.isEmpty()) {
+                    try (FileOutputStream o = new FileOutputStream(cf)) { o.write(al.getBytes(StandardCharsets.UTF_8)); }
+                    return al;
+                }
+            }
             if (cf.isFile()) return "";
             if (!compute) return "";
             if (out.length > 1) out[1] = 1;
@@ -81,6 +89,41 @@ final class TvSyncAudio {
             try (FileOutputStream o = new FileOutputStream(cf)) { o.write(enc.getBytes(StandardCharsets.UTF_8)); }
             return enc;
         } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    static final String SYNC_BASE = "https://github.com/enghayderalkwaz-maker/JafariMinaret/releases/download/sync/";
+
+    /**
+     * توقيت أسطر الدعاء من ملف المطابقة الآلية (tools/align_duas.py): يُقبل فقط إن كان لنفس التسجيل
+     * (رابط المصدر نفسه) ولنفس عدد الأسطر. يُعاد طلبه بعد ٦ ساعات إن لم يوجد بعد.
+     */
+    static String aligned(Context c, AudioItem a, String tx, int lines) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("tvsync", Context.MODE_PRIVATE);
+        String miss = "miss_" + tx;
+        if (System.currentTimeMillis() - sp.getLong(miss, 0) < 6 * 3600_000L) return "";
+        try {
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(SYNC_BASE + tx.substring(2) + ".json").openConnection();
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(20000);
+            h.setInstanceFollowRedirects(true);
+            if (h.getResponseCode() != 200) { sp.edit().putLong(miss, System.currentTimeMillis()).apply(); return ""; }
+            String body;
+            try (java.io.InputStream in = h.getInputStream()) { body = Store.readAll(in); }
+            org.json.JSONObject j = new org.json.JSONObject(body);
+            org.json.JSONArray st = j.optJSONArray("starts");
+            if (!a.src.equals(j.optString("u")) || j.optInt("n") != lines || st == null || st.length() != lines) {
+                sp.edit().putLong(miss, System.currentTimeMillis()).apply();
+                return "";
+            }
+            TvSync.Result r = new TvSync.Result();
+            r.starts = new double[lines];
+            for (int i = 0; i < lines; i++) r.starts[i] = st.getLong(i) / 1000.0;
+            r.end = j.optLong("end") / 1000.0;
+            if (r.end <= r.starts[lines - 1]) r.end = a.durationMs > 0 ? a.durationMs / 1000.0 : r.starts[lines - 1] + 5;
+            return TvSync.encode(r);
+        } catch (Exception e) {
             return "";
         }
     }

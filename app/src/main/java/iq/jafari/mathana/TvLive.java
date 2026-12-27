@@ -35,7 +35,7 @@ final class TvLive {
 
     private static android.content.SharedPreferences adj(Context c) { return c.getSharedPreferences("tvadj", Context.MODE_PRIVATE); }
 
-    private static String key(AudioItem it, String tk) { return Integer.toHexString((it.file + "|" + tk).hashCode()); }
+    private static String key(AudioItem it, String tk) { return Integer.toHexString((it.file + "|" + tk + "|v2").hashCode()); }
 
     /**
      * المسؤول يرى الكتابة على الشاشة متأخرة (delta موجب) أو متقدمة (سالب) عن صوت القارئ:
