@@ -80,6 +80,9 @@ def align_block(em, stride, toks, tok):
     return [(r["start"], r["end"], r["score"]) for r in res]
 
 
+MAX_WIN = 600.0   # أطول نافذة صوت لمقطع واحد (١٠ دقائق)
+
+
 def align_lines(em, stride, lines, tok, block=12, log=print):
     """
     مطابقة طويلة على مقاطع متتالية: كل ١٢ سطراً تُطابق مع نافذة صوت تبدأ حيث انتهى المقطع السابق،
@@ -108,17 +111,21 @@ def align_lines(em, stride, lines, tok, block=12, log=print):
             i = j
             continue
         chars = sum(len(t.replace(" ", "")) for t in toks)
-        win = max(45.0, 2.0 * chars * sec_per_char) + 10
+        win = min(MAX_WIN, max(45.0, 2.0 * chars * sec_per_char) + 10)
         last = j == len(lines)
+        r = None
         for attempt in range(4):
-            f1 = total_frames if last else min(total_frames, pos + int(win * fps))
+            # النافذة محدودة دائماً (حتى للمقطع الأخير): ذاكرة المطابقة تكبر بطول الصوت × طول النص
+            f1 = min(total_frames, pos + int(win * fps))
             if f1 - pos < 10:
                 break
             r = align_block(em[pos:f1], stride, toks, tok)
             used = r[-1][1] if r else 0
-            if last or used < 0.85 * (f1 - pos) / fps or f1 >= total_frames:
+            if used < 0.85 * (f1 - pos) / fps or f1 >= total_frames or win >= MAX_WIN:
                 break
-            win *= 1.7                                                     # النافذة ضيّقة: توسيع وإعادة
+            win = min(MAX_WIN, win * 1.7)                                  # النافذة ضيّقة: توسيع وإعادة
+        if not r:
+            break
         off = pos / fps
         w = 0
         got = {}
@@ -166,24 +173,42 @@ def main():
            "--latest=false")
     existing = {a["name"] for a in json.loads(sh("gh", "release", "view", TAG, "--json", "assets").stdout)["assets"]}
 
+    os.makedirs("work", exist_ok=True)
+    one = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "--one" else None
+    if not one:
+        # كل تسجيل في عملية مستقلة: إن نفدت الذاكرة في تسجيل واحد يُتجاوز ويكمل الباقي
+        t0, done, failed = time.time(), 0, 0
+        for a in cat.get("audio", []):
+            ref, url, cid = a.get("ref", ""), a.get("url", ""), a.get("id", "")
+            if not ref.startswith("D:") or not (url.startswith("ia:") or url.startswith("https://")):
+                continue
+            if ONLY and cid not in ONLY:
+                continue
+            if f"{cid}.json" in existing and not FORCE:
+                continue
+            if time.time() - t0 > BUDGET:
+                print("انتهى الوقت المخصص؛ شغّل المهمة مرة أخرى لإكمال الباقي.")
+                break
+            r = subprocess.run([sys.executable, __file__, "--one", cid])
+            if r.returncode == 0:
+                done += 1
+            else:
+                failed += 1
+                print(f"  ✗ {cid}: انتهت العملية برمز {r.returncode}", flush=True)
+        print(f"تم: {done}، فشل {failed}")
+        return
     from ctc_forced_aligner import AlignmentSingleton, load_audio, generate_emissions
     aligner = AlignmentSingleton()          # نموذج MMS للمطابقة (ONNX)، يُنزَّل مرة واحدة
     model, tok = aligner.alignment_model, aligner.alignment_tokenizer
 
-    os.makedirs("work", exist_ok=True)
     t0, done, failed = time.time(), 0, 0
     for a in cat.get("audio", []):
         ref, url, cid = a.get("ref", ""), a.get("url", ""), a.get("id", "")
         if not ref.startswith("D:") or not (url.startswith("ia:") or url.startswith("https://")):
             continue
-        if ONLY and cid not in ONLY:
+        if cid != one:
             continue
         out_name = f"{cid}.json"
-        if out_name in existing and not FORCE:
-            continue
-        if time.time() - t0 > BUDGET:
-            print("انتهى الوقت المخصص؛ شغّل المهمة مرة أخرى لإكمال الباقي.")
-            break
         item = duas.get(ref[2:])
         if not item:
             print("لا نص لـ", ref)
@@ -220,6 +245,7 @@ def main():
         except Exception as e:
             failed += 1
             print("  ✗", e, flush=True)
+            sys.exit(1)
         finally:
             for p in (audio, audio + ".wav"):
                 if os.path.exists(p):
