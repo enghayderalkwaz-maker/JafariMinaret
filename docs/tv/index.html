@@ -150,6 +150,16 @@
   #npPlain { align-items: center; text-align: center; font-size: 6.4rem; font-weight: 700; color: #fff; line-height: 1.5; }
   #npGrid { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; padding: 1.8rem; }
   .gr { display: flex; height: 33.33%; }
+  /* الأذان: عبارة واحدة كبيرة تنساب من عمق الشاشة مع صوت المؤذن */
+  #npGrid .big { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+        padding: 0 6rem 3rem; font-family: 'AmiriLocal', 'Amiri', serif; font-weight: 700; color: #F3DC9A; line-height: 1.45;
+        text-shadow: 0 0 2.6rem rgba(233,196,106,.65); opacity: 0; }
+  #npGrid .big.q { font-family: 'AmiriQuranLocal', 'AmiriLocal', 'Amiri', serif; font-weight: 400; }
+  #npGrid .big.in { animation: adIn .7s cubic-bezier(.16,.8,.3,1) forwards; }
+  #npGrid .big.out { animation: adOut .45s cubic-bezier(.5,0,.9,.4) forwards; }
+  @keyframes adIn { from { opacity: 0; transform: scale(.35) translateY(4rem); filter: blur(.7rem); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes adOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.45) translateY(-2rem); filter: blur(.5rem); } }
+  #adRep { position: absolute; left: 0; right: 0; bottom: 1.8rem; text-align: center; font-size: 3rem; color: #E9C46A; letter-spacing: .9rem; }
   .ph { flex: 1; margin: .6rem; display: flex; align-items: center; justify-content: center; text-align: center; font-family: 'AmiriLocal', 'Amiri', serif;
         font-size: 3.6rem; border-radius: 1.8rem; background: rgba(255,255,255,.05); border: .15rem solid rgba(255,255,255,.12); color: rgba(244,235,211,.55); }
   .ph.d { color: #F3DC9A; border-color: rgba(233,196,106,.5); }
@@ -649,6 +659,51 @@
     return ar(h > 0 ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x));
   }
   var npGridBuilt = false;
+  // ---------------------------------------------------------------- الأذان: العبارة الحالية كل ٨٠ ملي ثانية
+  var adLive = null, adKey = null, adFront = 0, paRaw = null, paList = [];
+  function parsePre(raw) {
+    if (raw === paRaw) return;
+    paRaw = raw; paList = [];
+    String(raw || '').split('~').forEach(function (e) {
+      var b = e.indexOf('|');
+      if (b > 0) { var t = parseInt(e.substring(0, b), 10); if (!isNaN(t)) paList.push({ s: t, t: e.substring(b + 1).trim() }); }
+    });
+  }
+  function adTick() {
+    if (!adLive || $('npGrid').style.display !== 'block' || !npGridBuilt) return;
+    var it = adLive.it, offset = Date.now() - adLive.base;
+    var u = synced(it, ADHAN_UNITS, offset), key, text, phrase = -1, rep = 0, q = false;
+    if (u >= 0 && tsVal && offset < tsVal[0]) {
+      parsePre(it.pa || '');
+      var k = -1;
+      for (var i = 0; i < paList.length; i++) if (paList[i].s <= offset + 150) k = i;
+      if (k < 0 && paList.length && offset >= paList[0].s - 1500) k = 0;
+      if (k >= 0) { key = 'p' + k; text = paList[k].t; q = /يا أيُّها|إنَّ اللهَ/.test(text); } else { key = 'o'; text = '۞'; }
+    } else {
+      if (u >= 0) {
+        phrase = adhanPhrase(u);
+        var acc = 0;
+        for (var j = 0; j < phrase; j++) acc += ADHAN_REP[j];
+        rep = u - acc; key = 'u' + u;
+      } else { phrase = lineAt(ADHAN_W, adLive.frac); key = 'f' + phrase; }
+      text = ADHAN[phrase];
+    }
+    var d = '';
+    if (phrase >= 0 && u >= 0) for (var r = 0; r < ADHAN_REP[phrase]; r++) d += (r <= rep ? '●' : '○');
+    $('adRep').textContent = d;
+    if (key === adKey) return;
+    adKey = key;
+    var out = $('ad' + adFront), inn = $('ad' + (1 - adFront));
+    adFront = 1 - adFront;
+    var n = text.length, size = n <= 4 ? 15 : n <= 12 ? 12.8 : n <= 26 ? 10 : n <= 50 ? 7.6 : n <= 90 ? 6 : 5;
+    inn.style.fontSize = size + 'rem';
+    inn.textContent = text;
+    inn.className = 'big' + (q ? ' q' : '');
+    void inn.offsetWidth;   // لإعادة تشغيل الحركة
+    inn.className = 'big in' + (q ? ' q' : '');
+    if (out.textContent) out.className = 'big out' + (out.className.indexOf(' q') >= 0 ? ' q' : '');
+  }
+  setInterval(adTick, 80);
   function showProgram(now, h24) {
     var ms = now.getTime(), pm = data && typeof data.pm === 'number' ? data.pm : 1;
     // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
@@ -685,18 +740,14 @@
       $('npLines').style.display = 'none'; $('npPlain').style.display = 'none'; $('npGrid').style.display = 'block';
       if (!npGridBuilt) {
         npGridBuilt = true;
-        var g = '';
-        for (var r = 0; r < 3; r++) {
-          g += '<div class="gr">';
-          for (var c = 0; c < 3; c++) g += '<div class="ph" id="ph' + (r * 3 + c) + '">' + ADHAN[r * 3 + c] + ' ×' + ar(ADHAN_REP[r * 3 + c]) + '</div>';
-          g += '</div>';
-        }
-        $('npGrid').innerHTML = g;
+        $('npGrid').innerHTML = '<div class="big" id="ad0"></div><div class="big" id="ad1"></div><div id="adRep"></div>';
       }
-      var su = synced(it, ADHAN_UNITS, np.offset);
-      var cur = su >= 0 ? adhanPhrase(su) : lineAt(ADHAN_W, frac);
-      for (var i = 0; i < ADHAN.length; i++) $('ph' + i).className = 'ph' + (i === cur ? ' cur' : i < cur ? ' d' : '');
+      var base = Date.now() - np.offset;
+      if (!adLive || adLive.it !== it || Math.abs(base - adLive.base) > 400) adLive = { it: it, base: base, frac: frac };
+      else adLive.frac = frac;
+      adTick();
     } else {
+      adLive = null; adKey = null;
       $('npGrid').style.display = 'none';
       var lines = txLines(tx);
       if (!lines || !lines.length) {

@@ -171,7 +171,7 @@ final class TvProgram {
                         int[] n = new int[2];
                         String ts = TvSyncAudio.timing(c, it, tk, budget > 0, n);
                         if (n[1] == 1) budget--;
-                        if (!ts.isEmpty() && ts.length() <= 8000) x.put("ts", ts).put("tn", n[0]);
+                        if (!ts.isEmpty() && ts.length() <= 8000) { x.put("ts", ts).put("tn", n[0]); TvLive.pre(c, x, it, tk); }
                     }
                     a.put(x);
                 }

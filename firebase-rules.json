@@ -205,6 +205,9 @@
                 "tn": {
                   ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 1500"
                 },
+                "pa": {
+                  ".validate": "newData.isString() && newData.val().length <= 800"
+                },
                 "$o": {
                   ".validate": false
                 }
@@ -517,6 +520,9 @@
             },
             "tn": {
               ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 1500"
+            },
+            "pa": {
+              ".validate": "newData.isString() && newData.val().length <= 800"
             },
             "$o": {
               ".validate": false

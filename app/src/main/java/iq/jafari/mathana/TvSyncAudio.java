@@ -27,7 +27,7 @@ final class TvSyncAudio {
 
     private static File cacheFile(Context c, AudioItem a, String tx, int n) {
         File f = new File(a.file);
-        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : tx.startsWith("D:") ? "|v3" : "|v1");   // v3: الأدعية بالمطابقة الآلية   // v2: الأجزاء بالتوقيت الدقيق
+        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : tx.startsWith("D:") || "A".equals(tx) ? "|v4" : tx.startsWith("Q:") ? "|v5" : "|v1");   // v5: السور بتوقيت mp3quran الدقيق   // v4: الأدعية والأذان بالمطابقة الآلية (والتقدير في ملف منفصل)   // v2: الأجزاء بالتوقيت الدقيق
         return new File(dir(c), Integer.toHexString(key.hashCode()) + Integer.toHexString(key.length()) + ".txt");
     }
 
@@ -59,24 +59,37 @@ final class TvSyncAudio {
             if (w.length < 2 || w.length > 1500) return "";
             out[0] = w.length;
             File cf = cacheFile(c, a, tx, w.length);
-            if (cf.isFile() && cf.length() > 0) return new String(java.nio.file.Files.readAllBytes(cf.toPath()), StandardCharsets.UTF_8).trim();
+            if (cf.isFile() && cf.length() > 0) return read(cf);
             // أجزاء القرآن وأحزابه (مكوّنة من ملفات الآيات): توقيت دقيق من حدود ملفات الآيات نفسها، بلا تقدير
             if (tx.startsWith("J:") || tx.startsWith("H:")) {
                 String exact = exactParts(a, w.length);
                 if (!exact.isEmpty()) {
-                    try (FileOutputStream o = new FileOutputStream(cf)) { o.write(exact.getBytes(StandardCharsets.UTF_8)); }
+                    write(cf, exact);
                     return exact;
                 }
             }
-            // الأدعية من الفهرس: توقيت مستخرج مسبقاً من مطابقة الكلمات مع صوت القارئ (إصدار sync على GitHub)
-            if (tx.startsWith("D:") && !a.src.isEmpty() && compute) {
-                String al = aligned(c, a, tx, w.length);
+            // الأدعية والأذان من الفهرس: توقيت مستخرج مسبقاً من مطابقة الكلمات مع الصوت (إصدار sync على GitHub)
+            String alId = alignId(a, tx);
+            if (alId != null && !a.src.isEmpty() && compute) {
+                String al = aligned(c, a, alId, w.length, new File(cf.getPath() + ".pre"));
                 if (!al.isEmpty()) {
-                    try (FileOutputStream o = new FileOutputStream(cf)) { o.write(al.getBytes(StandardCharsets.UTF_8)); }
+                    write(cf, al);
                     return al;
                 }
             }
-            if (cf.isFile()) return "";
+            // السور من mp3quran.net: وقت كل آية منشور في الموقع نفسه لمئات القرّاء
+            boolean qx = tx.startsWith("Q:") && QuranTiming.supported(a);
+            if (qx && compute) {
+                int sn = Integer.parseInt(tx.substring(2));
+                String q = QuranTiming.timing(c, a, sn, w.length, Content.surahAyat(c, sn).length);
+                if (!q.isEmpty()) {
+                    write(cf, q);
+                    return q;
+                }
+            }
+            // التقدير من وقفات الصوت: في ملف منفصل، فإن ظهر التوقيت الدقيق لاحقاً حلّ محله
+            File ef = alId != null || qx ? new File(cf.getPath() + ".e") : cf;
+            if (ef.isFile()) return read(ef);
             if (!compute) return "";
             if (out.length > 1) out[1] = 1;
             float[] env = envelope(a.file);
@@ -86,8 +99,49 @@ final class TvSyncAudio {
                 if (r != null) enc = TvSync.encode(r);
             }
             // يُحفظ حتى الفشل (نص فارغ) كي لا يُعاد فكّ ترميز ملف لا يصلح كل مرة
-            try (FileOutputStream o = new FileOutputStream(cf)) { o.write(enc.getBytes(StandardCharsets.UTF_8)); }
+            write(ef, enc);
             return enc;
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    /** هل يمكن أن يتوفر لهذا المقطع توقيت دقيق لم يُجلب بعد (مطابقة آلية أو توقيت mp3quran) */
+    static boolean mayImprove(Context c, AudioItem a, String tx) {
+        try {
+            if (tx == null || tx.isEmpty() || a.file == null || !new File(a.file).isFile()) return false;
+            if (alignId(a, tx) == null && !(tx.startsWith("Q:") && QuranTiming.supported(a))) return false;
+            File cf = cacheFile(c, a, tx, weights(c, tx).length);
+            return !(cf.isFile() && cf.length() > 0);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static String read(File f) throws java.io.IOException {
+        return new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
+    }
+
+    private static void write(File f, String s) throws java.io.IOException {
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(s.getBytes(StandardCharsets.UTF_8)); }
+    }
+
+    /** اسم ملف المطابقة الآلية للمقطع: الدعاء بمعرّفه، والأذان بـ M-<المؤذن>؛ أو null إن لم يكن من الفهرس */
+    static String alignId(AudioItem a, String tx) {
+        if (tx.startsWith("D:")) return tx.substring(2);
+        if ("A".equals(tx) && a.ref != null && a.ref.startsWith("M:") && a.ref.length() > 2) return "M-" + a.ref.substring(2);
+        return null;
+    }
+
+    /**
+     * ما يسبق الأذان في التسجيل (كالصلاة على محمد وآل محمد أو آية) بتوقيته: «ملي ثانية|النص» مفصولة بـ ~،
+     * أو "" إن لم يُكشف شيء. يُقرأ مما حفظته المطابقة الآلية.
+     */
+    static String preamble(Context c, AudioItem a, String tx) {
+        try {
+            if (!"A".equals(tx) || a.file == null || !new File(a.file).isFile()) return "";
+            File f = new File(cacheFile(c, a, tx, TvSync.adhanUnits().length).getPath() + ".pre");
+            return f.isFile() ? read(f) : "";
         } catch (Throwable e) {
             return "";
         }
@@ -99,12 +153,12 @@ final class TvSyncAudio {
      * توقيت أسطر الدعاء من ملف المطابقة الآلية (tools/align_duas.py): يُقبل فقط إن كان لنفس التسجيل
      * (رابط المصدر نفسه) ولنفس عدد الأسطر. يُعاد طلبه بعد ٦ ساعات إن لم يوجد بعد.
      */
-    static String aligned(Context c, AudioItem a, String tx, int lines) {
+    static String aligned(Context c, AudioItem a, String id, int lines, File preOut) {
         android.content.SharedPreferences sp = c.getSharedPreferences("tvsync", Context.MODE_PRIVATE);
-        String miss = "miss_" + tx;
+        String miss = "miss_" + id;
         if (System.currentTimeMillis() - sp.getLong(miss, 0) < 6 * 3600_000L) return "";
         try {
-            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(SYNC_BASE + tx.substring(2) + ".json").openConnection();
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(SYNC_BASE + java.net.URLEncoder.encode(id, "UTF-8") + ".json").openConnection();
             h.setConnectTimeout(15000);
             h.setReadTimeout(20000);
             h.setInstanceFollowRedirects(true);
@@ -122,6 +176,20 @@ final class TvSyncAudio {
             for (int i = 0; i < lines; i++) r.starts[i] = st.getLong(i) / 1000.0;
             r.end = j.optLong("end") / 1000.0;
             if (r.end <= r.starts[lines - 1]) r.end = a.durationMs > 0 ? a.durationMs / 1000.0 : r.starts[lines - 1] + 5;
+            // مقدمة الأذان (إن وُجدت): تُحفظ بجانب التوقيت
+            org.json.JSONArray pre = j.optJSONArray("pre");
+            if (preOut != null) {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; pre != null && i < pre.length() && i < 6; i++) {
+                    org.json.JSONObject p = pre.optJSONObject(i);
+                    if (p == null) continue;
+                    String t = p.optString("t").replace("~", " ").replace("|", " ").trim();
+                    if (t.isEmpty() || t.length() > 120) continue;
+                    if (b.length() > 0) b.append('~');
+                    b.append(Math.max(0, p.optLong("s"))).append('|').append(t);
+                }
+                write(preOut, b.toString());
+            }
             return TvSync.encode(r);
         } catch (Exception e) {
             return "";

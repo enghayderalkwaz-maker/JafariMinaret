@@ -45,9 +45,11 @@ final class TvPlayerPanel {
     private final float s;
     final FrameLayout root;
     private final TextView kTv, tTv, sTv, cTv, csTv, fRight, fMid, fLeft, plain;
-    private final LinearLayout linesBox, grid;
+    private final LinearLayout linesBox;
+    private final FrameLayout stage;                 // الأذان: عبارة واحدة كبيرة تنساب من عمق الشاشة
+    private final TextView[] big = new TextView[2];
+    private final TextView repTv;
     private final TextView[] lineTv = new TextView[5];
-    private final TextView[] cell = new TextView[TvProgram.ADHAN.length];
     private final View fill, rest;
 
     private String linesKey = null;
@@ -120,26 +122,25 @@ final class TvPlayerPanel {
         mid.addView(nudgeL, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         mid.addView(nudgeR, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
-        grid = Ui.vbox(a);
-        grid.setGravity(Gravity.CENTER);
-        grid.setPadding(px(18), px(18), px(18), px(18));
-        for (int row = 0; row < 3; row++) {
-            LinearLayout hr = Ui.hbox(a);
-            for (int c = 0; c < 3; c++) {
-                int i = row * 3 + c;
-                TextView t = tv("", 36, false, CREAM, true);
-                t.setGravity(Gravity.CENTER);
-                t.setMaxLines(2);
-                t.setPadding(px(8), px(12), px(8), px(12));
-                cell[i] = t;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                lp.setMargins(px(6), px(6), px(6), px(6));
-                hr.addView(t, lp);
-            }
-            grid.addView(hr, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        stage = new FrameLayout(a);
+        stage.setClipChildren(false);
+        for (int i = 0; i < 2; i++) {
+            TextView t = tv("", 100, true, GOLD_L, true);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(3);
+            t.setPadding(px(60), px(10), px(60), px(10));
+            t.setShadowLayer(28 * s, 0, 0, Color.argb(170, 233, 196, 106));   // توهّج ذهبي خفيف
+            t.setAlpha(0f);
+            big[i] = t;
+            stage.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        grid.setVisibility(View.GONE);
-        mid.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        repTv = tv("", 30, false, GOLD, false);
+        repTv.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        rlp.setMargins(0, 0, 0, px(18));
+        stage.addView(repTv, rlp);
+        stage.setVisibility(View.GONE);
+        mid.addView(stage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         plain = tv("", 64, true, Color.WHITE, true);
         plain.setGravity(Gravity.CENTER);
@@ -227,6 +228,7 @@ final class TvPlayerPanel {
     boolean visible() { return root.getVisibility() == View.VISIBLE; }
 
     void hide() {
+        stopTick();
         if (root.getVisibility() != View.GONE) root.setVisibility(View.GONE);
         stopAudio();
     }
@@ -303,29 +305,113 @@ final class TvPlayerPanel {
         return TvSync.lineAt(tsVal, offset);
     }
 
+    // ---------------------------------------------------------------- الأذان: عبارة كبيرة مع صوت المؤذن
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private JSONObject adIt;
+    private double adFrac;
+    private long adBase = -1;           // وقت بدء التسجيل بساعة الجهاز (لحساب الموضع بين تحديثات الثانية)
+    private boolean ticking;
+    private String adKey = null, paRaw = null;
+    private long[] paAt = new long[0];
+    private String[] paTx = new String[0];
+    private int front = 0;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!ticking) return;
+            if (adBase >= 0) renderAdhan(android.os.SystemClock.uptimeMillis() - adBase);
+            ui.postDelayed(this, 80);
+        }
+    };
+
+    private void stopTick() {
+        ticking = false;
+        ui.removeCallbacks(tick);
+        adKey = null;
+    }
+
     private void showAdhan(double frac, JSONObject it, long offset) {
         linesBox.setVisibility(View.GONE);
         plain.setVisibility(View.GONE);
-        grid.setVisibility(View.VISIBLE);
+        stage.setVisibility(View.VISIBLE);
         showNudge(false);
+        adIt = it;
+        adFrac = frac;
+        long base = android.os.SystemClock.uptimeMillis() - offset;
+        if (adBase < 0 || Math.abs(base - adBase) > 400) adBase = base;   // تصحيح الانحراف فقط إن تجاوز ٠٫٤ ث
+        if (!ticking) { ticking = true; ui.post(tick); }
+    }
+
+    /** يُستدعى كل ٨٠ ملي ثانية أثناء الأذان: يحدد العبارة الحالية، ويُدخلها بانسياب إن تغيّرت */
+    private void renderAdhan(long offset) {
+        JSONObject it = adIt;
         int units = TvSync.adhanUnits().length, u = synced(it, units, offset);
-        int cur = u >= 0 ? TvSync.adhanPhrase(u) : TvProgram.lineAt(TvProgram.adhanWeights(), frac);
-        for (int i = 0; i < cell.length; i++) {
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(px(18));
-            boolean on = i == cur, done = i < cur;
-            g.setColor(on ? GOLD : Color.argb(13, 255, 255, 255));
-            g.setStroke(Math.max(1, px(2)), on ? GOLD : done ? Color.argb(128, 233, 196, 106) : Color.argb(31, 255, 255, 255));
-            cell[i].setBackground(g);
-            cell[i].setTextColor(on ? DARK : done ? GOLD_L : Color.argb(140, 244, 235, 211));
-            cell[i].setTypeface(Typeface.create(Typeface.SERIF, on ? Typeface.BOLD : Typeface.NORMAL));
-            cell[i].setTextSize(TypedValue.COMPLEX_UNIT_PX, (on ? 42 : 36) * s);
-            cell[i].setText(TvProgram.ADHAN[i] + "  ×" + MosqueTvActivity.ar(String.valueOf(TvProgram.ADHAN_REP[i])));
+        String key, text;
+        int phrase = -1, rep = 0;
+        boolean quran = false;
+        if (u >= 0 && tsVal != null && offset < tsVal[0]) {
+            // قبل أول «الله أكبر»: ما قاله المؤذن في المقدمة (إن كُشف)
+            parsePre(it == null ? "" : it.optString("pa", ""));
+            int k = -1;
+            for (int i = 0; i < paAt.length; i++) if (paAt[i] <= offset + 150) k = i;
+            if (k < 0 && paAt.length > 0 && offset >= paAt[0] - 1500) k = 0;
+            if (k >= 0) { key = "p" + k; text = paTx[k]; quran = paTx[k].contains("يا أيُّها") || paTx[k].contains("إنَّ اللهَ"); }
+            else { key = "o"; text = "۞"; }
+        } else {
+            if (u >= 0) {
+                phrase = TvSync.adhanPhrase(u);
+                int acc = 0;
+                for (int i = 0; i < phrase; i++) acc += TvProgram.ADHAN_REP[i];
+                rep = u - acc;
+                key = "u" + u;
+            } else {
+                phrase = TvProgram.lineAt(TvProgram.adhanWeights(), adFrac);
+                key = "f" + phrase;
+            }
+            text = TvProgram.ADHAN[phrase];
         }
+        if (phrase >= 0 && u >= 0) {
+            StringBuilder d = new StringBuilder();
+            for (int i = 0; i < TvProgram.ADHAN_REP[phrase]; i++) d.append(i > 0 ? "   " : "").append(i <= rep ? "●" : "○");
+            repTv.setText(d.toString());
+        } else repTv.setText("");
+        if (key.equals(adKey)) return;
+        adKey = key;
+        TextView out = big[front], in = big[1 - front];
+        front = 1 - front;
+        int len = text.length();
+        float size = len <= 4 ? 150 : len <= 12 ? 128 : len <= 26 ? 100 : len <= 50 ? 76 : len <= 90 ? 60 : 50;
+        in.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s);
+        in.setTypeface(quran ? Fonts.typeface(a, "q") : Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        in.setText(text);
+        // العبارة الجديدة تأتي من عمق الشاشة (صغيرة شفافة) وتكبر، والسابقة تتقدّم نحو المصلين وتتلاشى
+        in.animate().cancel();
+        in.setScaleX(0.35f); in.setScaleY(0.35f); in.setAlpha(0f); in.setTranslationY(px(40));
+        in.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0).setDuration(700)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f)).start();
+        out.animate().cancel();
+        out.animate().scaleX(1.45f).scaleY(1.45f).alpha(0f).translationY(-px(20)).setDuration(450)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f)).start();
+    }
+
+    private void parsePre(String raw) {
+        if (raw.equals(paRaw)) return;
+        paRaw = raw;
+        List<Long> at = new ArrayList<>();
+        List<String> tx = new ArrayList<>();
+        for (String e : raw.split("~")) {
+            int b = e.indexOf('|');
+            if (b <= 0) continue;
+            try { at.add(Long.parseLong(e.substring(0, b).trim())); tx.add(e.substring(b + 1).trim()); } catch (Exception ignored) { }
+        }
+        paAt = new long[at.size()];
+        for (int i = 0; i < paAt.length; i++) paAt[i] = at.get(i);
+        paTx = tx.toArray(new String[0]);
     }
 
     private void showLines(String tx, double frac, String title, JSONObject it, long offset) {
-        grid.setVisibility(View.GONE);
+        stopTick();
+        stage.setVisibility(View.GONE);
         if (!tx.equals(linesKey)) {
             // قراءة النص (والمصحف أول مرة) في الخلفية حتى لا تتقطع الشاشة
             final String key = tx;

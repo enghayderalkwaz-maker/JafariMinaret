@@ -178,12 +178,116 @@ def align_lines(em, stride, lines, tok, block=12, log=print):
     return [max(0.0, s - 0.12) for s in starts], ends + 0.3
 
 
+# ================================================================ الأذان
+# فصول الأذان بتكرارها (٢٠ وحدة) — بالترتيب نفسه في التطبيق (TvProgram.ADHAN / ADHAN_REP)
+ADHAN = ["اللهُ أكبر", "أشهدُ أنْ لا إلهَ إلّا الله", "أشهدُ أنَّ محمّداً رسولُ الله", "أشهدُ أنَّ عليّاً وليُّ الله",
+         "حيَّ على الصلاة", "حيَّ على الفلاح", "حيَّ على خيرِ العمل", "اللهُ أكبر", "لا إلهَ إلّا الله"]
+ADHAN_REP = [4, 2, 2, 2, 2, 2, 2, 2, 2]
+
+# ما يسبق الأذان عادة في التسجيلات: يُكشف أيّها قيل فعلاً، ويُعرض على الشاشة بتوقيته
+PRE = [
+    ("أعوذُ باللهِ من الشيطانِ الرجيم", "أعوذ بالله من الشيطان الرجيم"),
+    ("بسمِ اللهِ الرحمنِ الرحيم", "بسم الله الرحمن الرحيم"),
+    ("إنَّ اللهَ وملائكتَهُ يُصلّونَ على النبيّ، يا أيُّها الذينَ آمنوا صلّوا عليهِ وسلِّموا تسليماً",
+     "إن الله وملائكته يصلون على النبي يا أيها الذين آمنوا صلوا عليه وسلموا تسليما"),
+    ("اللهمَّ صلِّ على محمّدٍ وآلِ محمّد وعجِّلْ فرجَهم", "اللهم صل على محمد وآل محمد وعجل فرجهم"),
+    ("اللهمَّ صلِّ على محمّدٍ وآلِ محمّد", "اللهم صل على محمد وآل محمد"),
+    ("وإذا ناديتُم إلى الصلاةِ اتّخذوها هُزُواً ولَعِباً", "وإذا ناديتم إلى الصلاة اتخذوها هزوا ولعبا"),
+    ("يا أيُّها الذينَ آمنوا إذا نُوديَ للصلاةِ من يومِ الجمعةِ فاسعَوا إلى ذكرِ الله",
+     "يا أيها الذين آمنوا إذا نودي للصلاة من يوم الجمعة فاسعوا إلى ذكر الله"),
+    ("سبحانَ اللهِ والحمدُ للهِ ولا إلهَ إلّا اللهُ واللهُ أكبر", "سبحان الله والحمد لله ولا إله إلا الله والله أكبر"),
+]
+
+
+def adhan_lines():
+    return [ADHAN[i] for i in range(len(ADHAN)) for _ in range(ADHAN_REP[i])]
+
+
+def roman_str(text):
+    return "".join(romanize(w).replace(" ", "") for w in words_of(text))
+
+
+def greedy(em, tok):
+    """قراءة تقريبية للصوت (أكثر حرف احتمالاً لكل إطار) بالحروف اللاتينية التي يستعملها النموذج"""
+    import numpy as np
+    voc = {v: k.lower() for k, v in tok.get_vocab().items()}
+    blank = next((i for i, k in voc.items() if k in ("<blank>", "<pad>")), 0)
+    ids = np.argmax(em[:, :-1], axis=1)          # العمود الأخير لرمز * (ليس حرفاً)
+    out, last = [], -1
+    for i in ids:
+        i = int(i)
+        if i != last and i != blank:
+            ch = voc.get(i, "")
+            if len(ch) == 1 and ch.isalpha():
+                out.append(ch)
+        last = i
+    return "".join(out)
+
+
+def find_pre(em, stride, end_s, tok, log=print):
+    """أيّ عبارات المقدمة قيلت قبل أول «الله أكبر»، وبأي ترتيب ووقت. يعيد [(النص المعروض، البداية بالثواني)]"""
+    import difflib
+    fps = 1000.0 / stride
+    f1 = int(end_s * fps)
+    if end_s < 2.5 or f1 < 50:
+        return []
+    g = greedy(em[:f1], tok)
+    log(f"  المقدمة ({end_s:.1f} ث): {g[:120]}")
+    found = []
+    for disp, plain in PRE:
+        c = roman_str(plain)
+        if len(c) < 6 or not g:
+            continue
+        best, at = 0.0, 0
+        L = len(c)
+        for i in range(0, max(1, len(g) - L // 2), 2):
+            r = difflib.SequenceMatcher(None, c, g[i:i + L]).ratio()
+            if r > best:
+                best, at = r, i
+        if best >= 0.6:
+            found.append((best, at, at + L, disp, plain))
+    # الأطول أولاً عند التداخل (الصلاة مع «وعجل فرجهم» تغلب الصلاة وحدها)
+    found.sort(key=lambda x: (-x[0] * min(1.0, (x[2] - x[1]) / 30.0)))
+    keep = []
+    for f in found:
+        if all(f[2] <= k[1] or f[1] >= k[2] for k in keep):
+            keep.append(f)
+    keep.sort(key=lambda x: x[1])
+    if not keep:
+        return []
+    log("  وُجد: " + " | ".join(f"{k[4]} ({k[0]:.2f})" for k in keep))
+    toks_by = [[r for r in (romanize(w) for w in words_of(k[4])) if r] for k in keep]
+    toks = [t for ts in toks_by for t in ts]
+    r = align_block(em[:f1], stride, toks, tok)
+    if not r:
+        return []
+    out, w = [], 0
+    for k, ts in zip(keep, toks_by):
+        out.append((k[3], max(0.0, r[w][0] - 0.12)))
+        w += len(ts)
+    return out
+
+
+def norm_name(s):
+    s = unicodedata.normalize("NFC", s)
+    for a, b in (("ی", "ي"), ("ى", "ي"), ("ک", "ك"), ("ة", "ه"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا")):
+        s = s.replace(a, b)
+    return "".join(s.split()).lower()
+
+
 def main():
     cat = json.load(open("catalog.json", encoding="utf-8"))
     duas = {it["id"]: it for it in json.load(open("app/src/main/assets/duas.json", encoding="utf-8"))["items"]}
     idx = json.loads(fetch(f"https://github.com/{REPO}/releases/download/audio/audio-index.json"))
     asset_of = {(f["src"], f["name"]): f["asset"] for f in idx["files"]}
     base = idx["base"]
+    asset_norm = {(f["src"], norm_name(f["name"])): f["asset"] for f in idx["files"]}
+    jobs = []
+    for a in cat.get("audio", []):
+        if a.get("ref", "").startswith("D:"):
+            jobs.append({"id": a.get("id", ""), "url": a.get("url", ""), "name": a.get("name", ""), "ref": a["ref"]})
+    for m in cat.get("muezzins", []):   # الأذان: معرّفه M-<المؤذن>
+        jobs.append({"id": "M-" + m.get("id", ""), "url": m.get("url", ""), "name": m.get("name", ""), "ref": "A"})
 
     if sh("gh", "release", "view", TAG, check=False).returncode != 0:
         sh("gh", "release", "create", TAG, "--title", "توقيت الأدعية مع الصوت",
@@ -196,9 +300,9 @@ def main():
     if not one:
         # كل تسجيل في عملية مستقلة: إن نفدت الذاكرة في تسجيل واحد يُتجاوز ويكمل الباقي
         t0, done, failed = time.time(), 0, 0
-        for a in cat.get("audio", []):
-            ref, url, cid = a.get("ref", ""), a.get("url", ""), a.get("id", "")
-            if not ref.startswith("D:") or not (url.startswith("ia:") or url.startswith("https://")):
+        for a in jobs:
+            url, cid = a["url"], a["id"]
+            if not cid or not (url.startswith("ia:") or url.startswith("https://")):
                 continue
             if ONLY and cid not in ONLY:
                 continue
@@ -220,28 +324,28 @@ def main():
     model, tok = aligner.alignment_model, aligner.alignment_tokenizer
 
     t0, done, failed = time.time(), 0, 0
-    for a in cat.get("audio", []):
-        ref, url, cid = a.get("ref", ""), a.get("url", ""), a.get("id", "")
-        if not ref.startswith("D:") or not (url.startswith("ia:") or url.startswith("https://")):
-            continue
+    for a in jobs:
+        ref, url, cid = a["ref"], a["url"], a["id"]
         if cid != one:
             continue
         out_name = f"{cid}.json"
-        item = duas.get(ref[2:])
-        if not item:
+        adhan = ref == "A"
+        item = None if adhan else duas.get(ref[2:])
+        if not adhan and not item:
             print("لا نص لـ", ref)
             continue
         if url.startswith("ia:"):
             src, name = url[3:].split("/", 1)
-            asset = asset_of.get((src, name))
-            if not asset:
-                print("غير منسوخ:", url)
-                continue
-            dl = base + urllib.parse.quote(asset)
+            asset = asset_of.get((src, name)) or asset_norm.get((src, norm_name(name)))
+            if asset:
+                dl = base + urllib.parse.quote(asset)
+            else:                               # غير منسوخ إلى GitHub: من الأرشيف مباشرة
+                asset = "ia-" + cid + os.path.splitext(name)[1]
+                dl = "https://archive.org/download/" + urllib.parse.quote(src) + "/" + urllib.parse.quote(name)
         else:                                   # رابط مباشر، مثل ملف مرفوع إلى إصدار audio على GitHub
             asset = "x-" + cid + os.path.splitext(urllib.parse.urlparse(url).path)[1]
             dl = url
-        lines = lines_of(item)
+        lines = adhan_lines() if adhan else lines_of(item)
         audio = os.path.join("work", asset)
         print(f"• {a.get('name')} ({cid}) ← {asset} — {len(lines)} سطراً", flush=True)
         try:
@@ -249,11 +353,14 @@ def main():
             wav = audio + ".wav"
             sh("ffmpeg", "-y", "-loglevel", "error", "-i", audio, "-ac", "1", "-ar", "16000", wav)
             em, stride = generate_emissions(model, load_audio(wav), batch_size=4)
-            st, end = align_lines(em, stride, lines, tok)
+            st, end = align_lines(em, stride, lines, tok, block=len(lines) if adhan else 12)
             score = 0.0
             res = {"v": 1, "id": cid, "u": url, "n": len(lines),
                    "starts": [int(round(x * 1000)) for x in st], "end": int(round(end * 1000)),
                    "score": round(score, 3), "at": time.strftime("%Y-%m-%d")}
+            if adhan:
+                pre = find_pre(em, stride, st[0], tok)
+                res["pre"] = [{"t": t, "s": int(round(x * 1000))} for t, x in pre if x < st[0]]
             path = os.path.join("work", out_name)
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(res, f, ensure_ascii=False)

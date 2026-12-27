@@ -70,11 +70,14 @@ final class TvLive {
                 String tk = TvProgram.textKey(it.ref, adhan);
                 JSONObject x = new JSONObject().put("t", cut(it.title, 80)).put("d", d).put("tx", tk);
                 boolean needSync = false;
+                String first = "";
                 if (!tk.isEmpty()) {
                     int[] n = new int[2];
                     String ts = TvSyncAudio.timing(c, it, tk, false, n);
-                    if (!ts.isEmpty() && ts.length() <= 8000) x.put("ts", ts).put("tn", n[0]);
+                    if (!ts.isEmpty() && ts.length() <= 8000) { x.put("ts", ts).put("tn", n[0]); pre(c, x, it, tk); }
                     else if (n[0] > 1) needSync = true;   // لم يُحسب التوقيت لهذا التسجيل بعد
+                    if (TvSyncAudio.mayImprove(c, it, tk)) needSync = true;   // قد يتوفر الآن توقيت دقيق بدل التقدير
+                    first = ts;
                 }
                 curKey = key(it, tk);
                 curStart = startMs;
@@ -87,11 +90,12 @@ final class TvLive {
                 if (needSync) {
                     // يُحسب التوقيت الآن من التسجيل نفسه، ثم يُرسل ثانية فيتطابق النص مع القارئ من تلك اللحظة
                     final JSONObject fj = j;
+                    final String f0 = first;
                     SYNC.execute(() -> {
                         try {
                             int[] n = new int[2];
                             String ts = TvSyncAudio.timing(c, it, tk, true, n);
-                            if (ts.isEmpty() || ts.length() > 8000) return;
+                            if (ts.isEmpty() || ts.length() > 8000 || ts.equals(f0)) return;
                             EX.execute(() -> {
                                 try {
                                     JSONObject cur = local;
@@ -99,6 +103,7 @@ final class TvLive {
                                     JSONObject nj = new JSONObject(cur.toString());   // يحفظ أي تصحيح يدوي حصل أثناء الحساب
                                     JSONObject nx = nj.getJSONArray("a").getJSONObject(0);
                                     nx.put("ts", ts).put("tn", n[0]);
+                                    pre(c, nx, it, tk);
                                     local = nj;
                                     send(c, nj);
                                 } catch (Exception ignored) { }
@@ -108,6 +113,14 @@ final class TvLive {
                 }
             } catch (Exception ignored) { }
         });
+    }
+
+    /** مقدمة الأذان المكشوفة (الصلاة على محمد وآل محمد، آية …) بتوقيتها، لتظهر على الشاشة قبل فصول الأذان */
+    static void pre(Context c, JSONObject x, AudioItem it, String tk) {
+        try {
+            String pa = TvSyncAudio.preamble(c, it, tk);
+            if (!pa.isEmpty() && pa.length() <= 800) x.put("pa", pa);
+        } catch (Exception ignored) { }
     }
 
     private static void send(Context c, JSONObject j) {
