@@ -1,0 +1,49 @@
+name: Align duas
+
+on:
+  push:
+    branches: [main]
+    paths: [catalog.json, app/src/main/assets/duas.json]
+  workflow_run:
+    workflows: ["Mirror audio"]
+    types: [completed]
+  schedule:
+    - cron: '23 2 * * 5'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "معرّفات محددة مفصولة بفواصل (فارغ = الكل)"
+        required: false
+        default: ""
+      force:
+        description: "إعادة المطابقة حتى للمنجز (1 = نعم)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: align-duas
+  cancel-in-progress: false
+
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ONLY: ${{ github.event.inputs.only || '' }}
+      FORCE: ${{ github.event.inputs.force || '0' }}
+      BUDGET_MIN: "300"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install aligner
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q ctc-forced-aligner unidecode
+      - name: Align dua text with recitations
+        run: python3 tools/align_duas.py
