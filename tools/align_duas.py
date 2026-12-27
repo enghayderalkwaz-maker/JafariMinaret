@@ -215,24 +215,32 @@ def breaths(wav, sr=16000):
     fr = np.asarray(wav[:n * hop], dtype=np.float32).reshape(n, hop)
     db = 20 * np.log10(np.sqrt((fr ** 2).mean(axis=1) + 1e-9) + 1e-6)
     db = np.convolve(db, np.ones(5) / 5, "same")
-    sp = db > np.percentile(db, 95) - 25
-    segs, i = [], 0
-    while i < n:
-        if sp[i]:
-            j = i
-            while j < n and sp[j]:
-                j += 1
-            segs.append([i / 100.0, j / 100.0])
-            i = j
-        else:
-            i += 1
-    out = []
-    for a, b in segs:
-        if out and a - out[-1][1] < 0.25:
-            out[-1][1] = b
-        else:
-            out.append([a, b])
-    return [(a, b) for a, b in out if b - a > 0.3]
+    best = []
+    # التسجيلات ذات الصدى أو الضجيج لا تنزل فيها السكتات كثيراً: يُرفع الحدّ حتى تظهر الأنفاس
+    for drop in (25, 20, 16, 12, 9):
+        sp = db > np.percentile(db, 95) - drop
+        segs, i = [], 0
+        while i < n:
+            if sp[i]:
+                j = i
+                while j < n and sp[j]:
+                    j += 1
+                segs.append([i / 100.0, j / 100.0])
+                i = j
+            else:
+                i += 1
+        out = []
+        for a, b in segs:
+            if out and a - out[-1][1] < 0.25:
+                out[-1][1] = b
+            else:
+                out.append([a, b])
+        out = [(a, b) for a, b in out if b - a > 0.3]
+        if len(out) > len(best):
+            best = out
+        if len(out) >= 14:
+            break
+    return best
 
 
 def _ids(tok, toks):
@@ -281,6 +289,7 @@ def align_adhan(em, stride, wav, tok, log=print):
     U = sum(ADHAN_REP)
     unit_ph = [i for i in range(len(ADHAN)) for _ in range(ADHAN_REP[i])]
     if len(segs) < 6:
+        log(f"  الأنفاس: {len(segs)} فقط — تُستعمل المطابقة العامة")
         return None
     ph_toks = [[r for r in (romanize(w) for w in words_of(t)) if r] for t in ADHAN]
     fps = 1000.0 / stride
@@ -326,6 +335,7 @@ def align_adhan(em, stride, wav, tok, log=print):
                     if cost < dp[i + k][u + c]:
                         dp[i + k][u + c], bk[i + k][u + c] = cost, (i, u, "fit", (k, c, r[1]))
     if dp[n][U] == INF:
+        log(f"  الأنفاس: تعذّر ترتيب الفصول على {n} نفساً — تُستعمل المطابقة العامة")
         return None
     starts, i, u = [0.0] * U, n, U
     used = []

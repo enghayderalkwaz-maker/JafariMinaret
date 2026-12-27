@@ -41,6 +41,9 @@ final class TvLive {
      * المسؤول يرى الكتابة على الشاشة متأخرة (delta موجب) أو متقدمة (سالب) عن صوت القارئ:
      * يُزاح وقت البدء المعلن فتتقدّم الكتابة أو تتأخر فوراً على كل الشاشات، ويُحفظ التصحيح لهذا التسجيل.
      */
+    /** توقيت المقطع الحالي دقيق: تُخفى أزرار تصحيح النص عند المسؤول */
+    static volatile boolean exact;
+
     static void nudge(Context ctx, long delta) {
         final Context c = ctx.getApplicationContext();
         EX.execute(() -> {
@@ -79,9 +82,10 @@ final class TvLive {
                     if (TvSyncAudio.mayImprove(c, it, tk)) needSync = true;   // قد يتوفر الآن توقيت دقيق بدل التقدير
                     first = ts;
                 }
+                exact = TvSyncAudio.isExact(c, it, tk);
                 curKey = key(it, tk);
                 curStart = startMs;
-                long a = adj(c).getLong(curKey, 0);   // تصحيح محفوظ لهذا التسجيل
+                long a = exact ? 0 : adj(c).getLong(curKey, 0);   // تصحيح محفوظ لهذا التسجيل (لا يلزم مع التوقيت الدقيق)
                 JSONObject j = new JSONObject().put("s", startMs - a).put("e", startMs + d).put("k", kind)
                         .put("t", cut(title, 80)).put("a", new JSONArray().put(x));
                 if (adhan && prayer >= 0) j.put("p", prayer);
@@ -104,6 +108,7 @@ final class TvLive {
                                     JSONObject nx = nj.getJSONArray("a").getJSONObject(0);
                                     nx.put("ts", ts).put("tn", n[0]);
                                     pre(c, nx, it, tk);
+                                    if (TvSyncAudio.isExact(c, it, tk)) { exact = true; nj.put("s", curStart); }   // التوقيت الدقيق يلغي التصحيح اليدوي
                                     local = nj;
                                     send(c, nj);
                                 } catch (Exception ignored) { }

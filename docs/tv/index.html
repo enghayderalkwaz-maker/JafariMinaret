@@ -147,6 +147,20 @@
   #npLines.q .ln { font-family: 'AmiriQuranLocal', 'AmiriLocal', 'Amiri', serif; }
   .ln.cur { font-size: 5.4rem; line-height: 1.6; color: #fff; font-weight: 700; text-shadow: 0 0 2rem rgba(233,196,106,.45);
             white-space: normal; max-height: 26rem; }
+  /* القرآن: الآية الحالية وحدها بخط المصحف، بأكبر حجم يتسع للإطار */
+  #npQ { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+  #npQh { position: absolute; top: 1.2rem; left: 50%; transform: translateX(-50%); max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          font-family: 'AmiriLocal', 'Amiri', serif; font-weight: 700; font-size: 2.8rem; color: #F3DC9A; padding: .5rem 3rem .8rem;
+          border: .2rem solid rgba(233,196,106,.8); border-radius: 4rem; background: rgba(6,40,28,.6); }
+  #npQa { position: absolute; left: 4rem; right: 4rem; top: 8.6rem; bottom: 2.2rem; }
+  #npQa .qa { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+          font-family: 'AmiriQuranLocal', 'AmiriLocal', 'Amiri', serif; line-height: 1.85; color: #fff; text-shadow: 0 0 1.2rem rgba(233,196,106,.35);
+          opacity: 0; transition: opacity .5s ease, transform .5s cubic-bezier(.2,.8,.3,1); transform: translateY(1.6rem); }
+  #npQa .qa.on { opacity: 1; transform: none; }
+  #npQa .qa.off { opacity: 0; transform: translateY(-1.2rem); transition: opacity .38s ease, transform .38s ease; }
+  #npQa .qa.bas { color: #F3DC9A; }
+  #npQa .qa .n { color: #E9C46A; }
+  #npQa .qa > div { max-width: 100%; padding: .45em 0 .2em; }
   #npPlain { align-items: center; text-align: center; font-size: 6.4rem; font-weight: 700; color: #fff; line-height: 1.5; }
   #npGrid { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; padding: 1.8rem; }
   .gr { display: flex; height: 33.33%; }
@@ -210,7 +224,7 @@
       <div><div id="npK"></div><div id="npT"></div><div id="npS"></div></div>
       <div><div id="npC"></div><div id="npCs"></div></div>
     </div>
-    <div id="npMid"><div id="npLines"></div><div id="npGrid"></div><div id="npPlain" class="serif"></div></div>
+    <div id="npMid"><div id="npLines"></div><div id="npQ"><div id="npQh"></div><div id="npQa"><div class="qa" id="q0"></div><div class="qa" id="q1"></div></div></div><div id="npGrid"></div><div id="npPlain" class="serif"></div></div>
     <div id="npProg"><i id="npFill"></i></div>
     <div class="pfoot"><span id="npF1"></span><span id="npF2"></span><span id="npF3"></span></div>
   </div>
@@ -704,6 +718,66 @@
     if (out.textContent) out.className = 'big out' + (out.className.indexOf(' q') >= 0 ? ' q' : '');
   }
   setInterval(adTick, 80);
+  // ---------------------------------------------------------------- القرآن: آية واحدة تملأ الإطار
+  var qLive = null, qKey = null, qFront = 0, qLine = -1, qLineAt = 0, qPk = null, qPc = [];
+  function qHtml(t) {
+    var k = t.indexOf('﴿');
+    return '<div>' + (k < 0 ? esc(t) : esc(t.substring(0, k)) + '<span class="n">' + esc(t.substring(k)) + '</span>') + '</div>';
+  }
+  // يُقاس الغلاف الداخلي لأن التوسيط يخفي ما يفيض من الأعلى عن scrollHeight
+  function qFits(el, rem) { el.style.fontSize = rem + 'rem'; var c = el.firstChild; return !c || (c.offsetHeight <= el.clientHeight + 2 && c.offsetWidth <= el.clientWidth + 2); }
+  function qFit(el, html, maxR, minR) {
+    el.innerHTML = html;
+    if (qFits(el, maxR)) return maxR;
+    var lo = minR, hi = maxR;
+    for (var i = 0; i < 10; i++) { var m = (lo + hi) / 2; if (qFits(el, m)) lo = m; else hi = m; }
+    el.style.fontSize = lo + 'rem';
+    return lo;
+  }
+  function qParts(el, t, minR) {
+    el.innerHTML = qHtml(t);
+    if (qFits(el, minR)) return [t];
+    var ws = t.split(' '), out = [], cur = '';
+    for (var i = 0; i < ws.length; i++) {
+      var tr = cur ? cur + ' ' + ws[i] : ws[i];
+      el.innerHTML = qHtml(tr + ' …');
+      if (cur && !qFits(el, minR * 1.15)) { out.push(cur + ' …'); cur = ws[i]; } else cur = tr;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+  function qTick() {
+    if (!qLive || $('npQ').style.display !== 'block') return;
+    var L = qLive.lines, offset = Date.now() - qLive.base;
+    var sy = synced(qLive.it, L.length, offset);
+    var cur = sy >= 0 ? sy : lineAt(L.w, qLive.frac);
+    cur = Math.max(0, Math.min(L.length - 1, cur));
+    var now = Date.now();
+    if (cur !== qLine) { qLine = cur; qLineAt = now; }
+    var t = L[cur], bas = t.indexOf('﴿') < 0;
+    var inn = $('q' + (1 - qFront)), out = $('q' + qFront);
+    var pk = cur + '|' + t.length + '|' + $('npQa').clientWidth + 'x' + $('npQa').clientHeight;
+    if (qPk !== pk) { qPk = pk; qPc = qParts(inn, t, 3); }
+    var parts = qPc, part = 0;
+    if (parts.length > 1) {
+      var f;
+      if (sy >= 0 && tsVal && cur + 1 < tsVal.length) { var st = tsVal[cur], en = tsVal[cur + 1]; f = en > st ? (offset - st) / (en - st) : 0; }
+      else f = (now - qLineAt) / Math.max(4000, t.length * 95);
+      var tot = 0, acc = 0;
+      parts.forEach(function (p) { tot += p.length; });
+      for (var i = 0; i < parts.length; i++) { acc += parts[i].length; part = i; if (f * tot < acc) break; }
+    }
+    var key = cur + ':' + part;
+    if (key === qKey) return;
+    qKey = key;
+    qFit(inn, qHtml(parts[part]), bas ? 7 : 7.6, 3);
+    inn.className = 'qa' + (bas ? ' bas' : '');
+    void inn.offsetWidth;
+    inn.className = 'qa on' + (bas ? ' bas' : '');
+    out.className = 'qa off' + (out.className.indexOf('bas') >= 0 ? ' bas' : '');
+    qFront = 1 - qFront;
+  }
+  setInterval(qTick, 80);
   function showProgram(now, h24) {
     var ms = now.getTime(), pm = data && typeof data.pm === 'number' ? data.pm : 1;
     // ما يُقرأ الآن فعلاً في هاتف المئذنة (مجدولاً أو يدوياً) يتقدّم على الجدول
@@ -750,7 +824,17 @@
       adLive = null; adKey = null;
       $('npGrid').style.display = 'none';
       var lines = txLines(tx);
-      if (!lines || !lines.length) {
+      var isQ = /^[QJH]:/.test(tx) && lines && lines.length;
+      if (!isQ) { qLive = null; qKey = null; $('npQ').style.display = 'none'; }
+      if (isQ) {
+        $('npPlain').style.display = 'none'; $('npLines').style.display = 'none'; $('npQ').style.display = 'block';
+        var head = '۞  ' + (it.t || sl.t || '') + '  ۞';
+        if ($('npQh').textContent !== head) $('npQh').textContent = head;
+        var qb = Date.now() - np.offset;
+        if (!qLive || qLive.lines !== lines || Math.abs(qb - qLive.base) > 400) qLive = { it: it, base: qb, frac: frac, lines: lines };
+        else { qLive.frac = frac; qLive.it = it; }
+        qTick();
+      } else if (!lines || !lines.length) {
         $('npLines').style.display = 'none'; $('npPlain').style.display = 'flex';
         $('npPlain').textContent = '۞\n' + (it.t || sl.t || '') + '\n۞';
         $('npPlain').style.whiteSpace = 'pre-line';

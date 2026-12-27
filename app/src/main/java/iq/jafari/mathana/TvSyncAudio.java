@@ -27,7 +27,7 @@ final class TvSyncAudio {
 
     private static File cacheFile(Context c, AudioItem a, String tx, int n) {
         File f = new File(a.file);
-        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : tx.startsWith("D:") || "A".equals(tx) ? "|v4" : tx.startsWith("Q:") ? "|v5" : "|v1");   // v5: السور بتوقيت mp3quran الدقيق   // v4: الأدعية والأذان بالمطابقة الآلية (والتقدير في ملف منفصل)   // v2: الأجزاء بالتوقيت الدقيق
+        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v3" : tx.startsWith("D:") ? "|v4" : "A".equals(tx) ? "|v6" : tx.startsWith("Q:") ? "|v5" : "|v1");   // v6: الأذان بمطابقة الأنفاس   // v5: السور بتوقيت mp3quran الدقيق   // v4: الأدعية والأذان بالمطابقة الآلية (والتقدير في ملف منفصل)   // v2: الأجزاء بالتوقيت الدقيق
         return new File(dir(c), Integer.toHexString(key.hashCode()) + Integer.toHexString(key.length()) + ".txt");
     }
 
@@ -59,12 +59,22 @@ final class TvSyncAudio {
             if (w.length < 2 || w.length > 1500) return "";
             out[0] = w.length;
             File cf = cacheFile(c, a, tx, w.length);
-            if (cf.isFile() && cf.length() > 0) return read(cf);
+            String alId0 = alignId(a, tx);
+            if (cf.isFile() && cf.length() > 0) {
+                // التوقيت المطابَق آلياً قد يُحسَّن على GitHub: يُراجَع كل ثلاثة أيام
+                if (alId0 != null && compute && !a.src.isEmpty()
+                        && System.currentTimeMillis() - cf.lastModified() > 3 * 86_400_000L) {
+                    String al = aligned(c, a, alId0, w.length, new File(cf.getPath() + ".pre"));
+                    if (!al.isEmpty()) { writeX(cf, al); return al; }
+                    cf.setLastModified(System.currentTimeMillis());
+                }
+                return read(cf);
+            }
             // أجزاء القرآن وأحزابه (مكوّنة من ملفات الآيات): توقيت دقيق من حدود ملفات الآيات نفسها، بلا تقدير
             if (tx.startsWith("J:") || tx.startsWith("H:")) {
                 String exact = exactParts(a, w.length);
                 if (!exact.isEmpty()) {
-                    write(cf, exact);
+                    writeX(cf, exact);
                     return exact;
                 }
             }
@@ -73,7 +83,7 @@ final class TvSyncAudio {
             if (alId != null && !a.src.isEmpty() && compute) {
                 String al = aligned(c, a, alId, w.length, new File(cf.getPath() + ".pre"));
                 if (!al.isEmpty()) {
-                    write(cf, al);
+                    writeX(cf, al);
                     return al;
                 }
             }
@@ -83,7 +93,7 @@ final class TvSyncAudio {
                 int sn = Integer.parseInt(tx.substring(2));
                 String q = QuranTiming.timing(c, a, sn, w.length, Content.surahAyat(c, sn).length);
                 if (!q.isEmpty()) {
-                    write(cf, q);
+                    writeX(cf, q);
                     return q;
                 }
             }
@@ -100,6 +110,7 @@ final class TvSyncAudio {
             }
             // يُحفظ حتى الفشل (نص فارغ) كي لا يُعاد فكّ ترميز ملف لا يصلح كل مرة
             write(ef, enc);
+            if (ef == cf) new File(cf.getPath() + ".x").delete();
             return enc;
         } catch (Throwable e) {
             return "";
@@ -113,6 +124,22 @@ final class TvSyncAudio {
             if (alignId(a, tx) == null && !(tx.startsWith("Q:") && QuranTiming.supported(a))) return false;
             File cf = cacheFile(c, a, tx, weights(c, tx).length);
             return !(cf.isFile() && cf.length() > 0);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** يحفظ توقيتاً دقيقاً (لا تقديراً)، مع علامة تُخفي أزرار التصحيح عند المسؤول */
+    private static void writeX(File cf, String s) throws java.io.IOException {
+        write(cf, s);
+        write(new File(cf.getPath() + ".x"), "1");
+    }
+
+    /** هل توقيت هذا المقطع دقيق (من ملفات الآيات، أو mp3quran، أو المطابقة الآلية) فلا حاجة لتصحيحه يدوياً */
+    static boolean isExact(Context c, AudioItem a, String tx) {
+        try {
+            if (tx == null || tx.isEmpty() || a.file == null || !new File(a.file).isFile()) return false;
+            return new File(cacheFile(c, a, tx, weights(c, tx).length).getPath() + ".x").isFile();
         } catch (Throwable e) {
             return false;
         }
@@ -208,7 +235,7 @@ final class TvSyncAudio {
 
     /** حفظ توقيت معروف مسبقاً (مثل أجزاء القرآن المكوّنة من ملفات الآيات) فيُستعمل بدل التقدير */
     static void store(Context c, AudioItem a, String tx, int n, String enc) {
-        try (FileOutputStream o = new FileOutputStream(cacheFile(c, a, tx, n))) { o.write(enc.getBytes(StandardCharsets.UTF_8)); }
+        try { writeX(cacheFile(c, a, tx, n), enc); }
         catch (Exception ignored) { }
     }
 

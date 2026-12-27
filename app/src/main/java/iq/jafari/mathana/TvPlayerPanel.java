@@ -50,6 +50,10 @@ final class TvPlayerPanel {
     private final TextView[] big = new TextView[2];
     private final TextView repTv;
     private final TextView[] lineTv = new TextView[5];
+    // القرآن: الآية الحالية وحدها بخط المصحف، تُكبَّر حتى تملأ الإطار دون أن يُقطع شيء منها
+    private final FrameLayout qBox, qArea;
+    private final TextView qHead;
+    private final TextView[] qAy = new TextView[2];
     private final View fill, rest;
 
     private String linesKey = null;
@@ -116,6 +120,37 @@ final class TvPlayerPanel {
             linesBox.addView(lineTv[i], new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         mid.addView(linesBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        qBox = new FrameLayout(a);
+        qHead = tv("", 30, true, GOLD_L, true);
+        qHead.setGravity(Gravity.CENTER);
+        qHead.setSingleLine(true);
+        qHead.setEllipsize(TextUtils.TruncateAt.END);
+        qHead.setPadding(px(34), px(8), px(34), px(10));
+        GradientDrawable hb = new GradientDrawable();
+        hb.setCornerRadius(px(40));
+        hb.setColor(Color.argb(150, 6, 40, 28));
+        hb.setStroke(Math.max(1, px(2)), Color.argb(200, 233, 196, 106));
+        qHead.setBackground(hb);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        hlp.setMargins(px(90), px(14), px(90), 0);
+        qBox.addView(qHead, hlp);
+        qArea = new FrameLayout(a);
+        for (int i = 0; i < 2; i++) {
+            TextView t = tv("", 60, false, Color.WHITE, true);
+            t.setGravity(Gravity.CENTER);
+            t.setTypeface(Fonts.typeface(a, "q"));
+            t.setLineSpacing(0, 1.32f);
+            t.setShadowLayer(px(10), 0, 0, Color.argb(90, 233, 196, 106));
+            t.setAlpha(0f);
+            qAy[i] = t;
+            qArea.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        alp.setMargins(px(40), px(88), px(40), px(22));
+        qBox.addView(qArea, alp);
+        qBox.setVisibility(View.GONE);
+        mid.addView(qBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // زرّا تصحيح الكتابة مع صوت القارئ: على يسار ويمين النص، لمسؤول الجامع حين تُعرض الشاشة على هاتفه نفسه
         nudgeL = nudgeBtn("◀\nقدّم\nالكتابة", TvLive.NUDGE_MS);
         nudgeR = nudgeBtn("▶\nأخّر\nالكتابة", -TvLive.NUDGE_MS);
@@ -203,7 +238,7 @@ final class TvPlayerPanel {
 
     /** يظهر الزرّان لمسؤول الجامع على هاتفه (شاشة باللمس، غير مربوطة برقم جامع) وأثناء تشغيل له نص */
     private void showNudge(boolean on) {
-        boolean v = on && TvLive.local != null && !TvLive.local.has("x") && Role.manager(a) && TvLink.linked(a).isEmpty()
+        boolean v = on && !TvLive.exact && TvLive.local != null && !TvLive.local.has("x") && Role.manager(a) && TvLink.linked(a).isEmpty()
                 && a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
         int vis = v ? View.VISIBLE : View.GONE;
         if (nudgeL.getVisibility() != vis) {
@@ -315,11 +350,15 @@ final class TvPlayerPanel {
     private long[] paAt = new long[0];
     private String[] paTx = new String[0];
     private int front = 0;
+    private int mode = 0;               // ١ أذان، ٢ قرآن
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!ticking) return;
-            if (adBase >= 0) renderAdhan(android.os.SystemClock.uptimeMillis() - adBase);
+            if (adBase >= 0) {
+                long off = android.os.SystemClock.uptimeMillis() - adBase;
+                if (mode == 2) renderQuran(off); else renderAdhan(off);
+            }
             ui.postDelayed(this, 80);
         }
     };
@@ -328,13 +367,17 @@ final class TvPlayerPanel {
         ticking = false;
         ui.removeCallbacks(tick);
         adKey = null;
+        qKey = null;
+        mode = 0;
     }
 
     private void showAdhan(double frac, JSONObject it, long offset) {
         linesBox.setVisibility(View.GONE);
         plain.setVisibility(View.GONE);
+        qBox.setVisibility(View.GONE);
         stage.setVisibility(View.VISIBLE);
         showNudge(false);
+        if (mode != 1) { stopTick(); mode = 1; }
         adIt = it;
         adFrac = frac;
         long base = android.os.SystemClock.uptimeMillis() - offset;
@@ -409,8 +452,134 @@ final class TvPlayerPanel {
         paTx = tx.toArray(new String[0]);
     }
 
+    // ---------------------------------------------------------------- القرآن: آية واحدة بإطار المصحف
+    private String qKey = null, qTitle = "";
+    private double qFrac;
+    private JSONObject qIt;
+    private int qFront = 0, qLine = -1;
+    private long qLineAt = 0;
+    private String qPk = null;
+    private List<String> qParts = new ArrayList<>();
+
+    private void showQuran(String title, double frac, JSONObject it, long offset) {
+        if (mode != 2) { stopTick(); mode = 2; }
+        stage.setVisibility(View.GONE);
+        qBox.setVisibility(View.VISIBLE);
+        showNudge(true);
+        if (qBox.getPaddingLeft() != linesBox.getPaddingLeft() - px(40)) {
+            int side = Math.max(0, linesBox.getPaddingLeft() - px(40));   // مساحة أزرار التصحيح إن ظهرت
+            qBox.setPadding(side, 0, side, 0);
+        }
+        String head = "۞  " + title + "  ۞";
+        if (!head.equals(qTitle)) { qTitle = head; qHead.setText(head); }
+        qIt = it;
+        qFrac = frac;
+        long base = android.os.SystemClock.uptimeMillis() - offset;
+        if (adBase < 0 || Math.abs(base - adBase) > 400) adBase = base;
+        if (!ticking) { ticking = true; ui.post(tick); }
+    }
+
+    private void renderQuran(long offset) {
+        if (lines.isEmpty()) return;
+        int aw = qArea.getWidth(), ah = qArea.getHeight();
+        if (aw <= 0 || ah <= 0) return;
+        int sy = synced(qIt, lines.size(), offset);
+        int cur = sy >= 0 ? sy : TvProgram.lineAt(w, qFrac);
+        cur = Math.max(0, Math.min(lines.size() - 1, cur));
+        long now = android.os.SystemClock.uptimeMillis();
+        if (cur != qLine) { qLine = cur; qLineAt = now; }
+        String text = lines.get(cur);
+        boolean bas = !text.contains("﴿");    // سطر البسملة وحده
+        TextView probe = qAy[1 - qFront];
+        Typeface tf = Fonts.typeface(a, "q");
+        int pad = px(6);
+        int availW = aw - pad * 2, availH = (int) ((ah - pad * 2) * 0.86f);   // هامش لعلامات الوقف فوق السطر الأول
+        float max = (bas ? 70 : 76) * s, min = 30 * s;
+        // الآية الطويلة جداً تُعرض أجزاءً متتابعة مع صوت القارئ بدل تصغيرها حتى لا تُقرأ
+        String pk = cur + "|" + text.length() + "|" + availW + "x" + availH;
+        if (!pk.equals(qPk)) { qPk = pk; qParts = fitParts(text, tf, availW, availH, min); }
+        List<String> parts = qParts;
+        int part = 0;
+        if (parts.size() > 1) {
+            double f;
+            if (sy >= 0 && tsVal != null && cur + 1 < tsVal.length) {
+                long st = tsVal[cur], en = tsVal[cur + 1];
+                f = en > st ? (offset - st) / (double) (en - st) : 0;
+            } else {
+                f = (now - qLineAt) / (double) Math.max(4000, text.length() * 95L);
+            }
+            double tot = 0, acc = 0;
+            for (String pp : parts) tot += pp.length();
+            for (int i = 0; i < parts.size(); i++) {
+                acc += parts.get(i).length();
+                if (f * tot < acc) { part = i; break; }
+                part = i;
+            }
+        }
+        String key = cur + ":" + part;
+        if (key.equals(qKey)) return;
+        qKey = key;
+        String shown = parts.get(part);
+        float size = fitSize(shown, tf, availW, availH, max, min);
+        TextView in = probe, out = qAy[qFront];
+        qFront = 1 - qFront;
+        in.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+        in.setTextColor(bas ? GOLD_L : Color.WHITE);
+        android.text.SpannableString sp = new android.text.SpannableString(shown);
+        int k = shown.indexOf('﴿');
+        if (k >= 0) sp.setSpan(new android.text.style.ForegroundColorSpan(GOLD), k, shown.length(), 0);
+        in.setText(sp);
+        in.animate().cancel();
+        in.setAlpha(0f);
+        in.setTranslationY(px(18));
+        in.animate().alpha(1f).translationY(0).setDuration(520)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+        out.animate().cancel();
+        out.animate().alpha(0f).translationY(-px(14)).setDuration(380).start();
+    }
+
+    private android.text.StaticLayout layoutOf(CharSequence t, Typeface tf, float size, int width) {
+        android.text.TextPaint p = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(tf);
+        p.setTextSize(size);
+        return android.text.StaticLayout.Builder.obtain(t, 0, t.length(), p, Math.max(1, width))
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0, 1.32f).setIncludePad(false)
+                .setTextDirection(android.text.TextDirectionHeuristics.RTL).build();
+    }
+
+    /** أكبر حجم خط يتسع فيه النص كاملاً للإطار */
+    private float fitSize(String t, Typeface tf, int wpx, int hpx, float max, float min) {
+        float lo = min, hi = max;
+        if (layoutOf(t, tf, hi, wpx).getHeight() <= hpx) return hi;
+        for (int i = 0; i < 12; i++) {
+            float mid = (lo + hi) / 2;
+            if (layoutOf(t, tf, mid, wpx).getHeight() <= hpx) lo = mid; else hi = mid;
+        }
+        return lo;
+    }
+
+    /** يقسم الآية إلى أجزاء يتسع كل منها بأصغر حجم مقروء (جزء واحد في الغالب) */
+    private List<String> fitParts(String t, Typeface tf, int wpx, int hpx, float min) {
+        List<String> out = new ArrayList<>();
+        if (layoutOf(t, tf, min, wpx).getHeight() <= hpx) { out.add(t); return out; }
+        String[] ws = t.split(" ");
+        StringBuilder cur = new StringBuilder();
+        for (String wd : ws) {
+            String trial = cur.length() == 0 ? wd : cur + " " + wd;
+            if (cur.length() > 0 && layoutOf(trial + " …", tf, min * 1.15f, wpx).getHeight() > hpx) {
+                out.add(cur + " …");
+                cur = new StringBuilder(wd);
+            } else {
+                cur = new StringBuilder(trial);
+            }
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
+    }
+
     private void showLines(String tx, double frac, String title, JSONObject it, long offset) {
-        stopTick();
+        if (mode == 1) stopTick();
         stage.setVisibility(View.GONE);
         if (!tx.equals(linesKey)) {
             // قراءة النص (والمصحف أول مرة) في الخلفية حتى لا تتقطع الشاشة
@@ -427,15 +596,24 @@ final class TvPlayerPanel {
         }
         if (lines.isEmpty()) {
             showNudge(false);
+            if (mode == 2) stopTick();
+            qBox.setVisibility(View.GONE);
             linesBox.setVisibility(View.GONE);
             plain.setVisibility(View.VISIBLE);
             plain.setText("۞\n" + title + "\n۞");
             return;
         }
         plain.setVisibility(View.GONE);
+        boolean quran = tx.startsWith("Q:") || tx.startsWith("J:") || tx.startsWith("H:");
+        if (quran) {
+            linesBox.setVisibility(View.GONE);
+            showQuran(title, frac, it, offset);
+            return;
+        }
+        if (mode == 2) stopTick();
+        qBox.setVisibility(View.GONE);
         linesBox.setVisibility(View.VISIBLE);
         showNudge(true);
-        boolean quran = tx.startsWith("Q:") || tx.startsWith("J:") || tx.startsWith("H:");
         Typeface face = Fonts.typeface(a, quran ? "q" : "d");
         int sy = synced(it, lines.size(), offset);
         int cur = sy >= 0 ? sy : TvProgram.lineAt(w, frac);

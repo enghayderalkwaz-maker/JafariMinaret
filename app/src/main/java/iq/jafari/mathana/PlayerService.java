@@ -324,7 +324,7 @@ public class PlayerService extends Service {
                 .setContentIntent(open)
                 .setOngoing(true);
         // تصحيح كتابة شاشة الجامع مع صوت القارئ (لمسؤول الجامع، حين يكون للمقطع نص)
-        if (hasText && Role.manager(this)) {
+        if (hasText && !TvLive.exact && Role.manager(this)) {
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "◀ النص متأخر", nudge(1, TvLive.NUDGE_MS)).build());
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "النص متقدم ▶", nudge(2, -TvLive.NUDGE_MS)).build());
         }
