@@ -74,10 +74,18 @@ def align_block(em, stride, toks, tok):
         tokens += ["<star>", t]          # * قبل كل كلمة: يسمح بما يضيفه القارئ مما ليس في النص
     tokens.append("<star>")              # وفي النهاية: يمتص بقية الصوت بعد آخر كلمة في المقطع
     text = [x if x == "<star>" else "w" for x in tokens]
+    if em.shape[0] < need_frames(toks):
+        return None                      # الصوت أقصر من النص: المكتبة تنهار (bad_alloc) فلا نستدعيها
     segments, scores, blank = get_alignments(em, tokens, tok)
     spans = get_spans(tokens, segments, blank)
     res = postprocess_results(text, spans, stride, scores)
     return [(r["start"], r["end"], r["score"]) for r in res]
+
+
+def need_frames(toks):
+    """أقل عدد إطارات يكفي لرموز المقطع (حرف لكل إطار + * + فواصل التكرار) مع هامش"""
+    n = sum(len(t.split()) for t in toks) + 2 * len(toks) + 1
+    return int(n * 1.3) + 20
 
 
 MAX_WIN = 600.0   # أطول نافذة صوت لمقطع واحد (١٠ دقائق)
@@ -116,9 +124,9 @@ def align_lines(em, stride, lines, tok, block=12, log=print):
         r = None
         for attempt in range(4):
             # النافذة محدودة دائماً (حتى للمقطع الأخير): ذاكرة المطابقة تكبر بطول الصوت × طول النص
-            f1 = min(total_frames, pos + int(win * fps))
-            if f1 - pos < 10:
-                break
+            f1 = min(total_frames, pos + max(int(win * fps), need_frames(toks)))
+            if f1 - pos < need_frames(toks):
+                break                                                      # ما بقي من الصوت لا يتسع لهذا النص
             r = align_block(em[pos:f1], stride, toks, tok)
             used = r[-1][1] if r else 0
             if used < 0.85 * (f1 - pos) / fps or f1 >= total_frames or win >= MAX_WIN:
@@ -150,6 +158,16 @@ def align_lines(em, stride, lines, tok, block=12, log=print):
         nxt = next((got[k] for k in range(keep, j) if k in got), end_word)
         pos = max(pos + 1, int(max(0.0, nxt - 0.5) * fps))
         i = keep
+    # أسطر بقيت بلا توقيت في النهاية (النص أطول مما قُرئ): تُوزَّع على ما بقي من الصوت
+    audio_end = total_frames / fps
+    tail = [k for k in range(len(starts)) if starts[k] is None and any(starts[m] is None for m in range(k, len(starts)))]
+    known = [k for k in range(len(starts)) if starts[k] is not None]
+    if tail and known and tail[0] > known[-1]:
+        a = starts[known[-1]]
+        step = max(0.5, (audio_end - a) / (len(starts) - known[-1]))
+        for n, k in enumerate(range(known[-1] + 1, len(starts)), 1):
+            starts[k] = min(audio_end, a + n * step)
+        ends = max(ends, audio_end - 0.3)
     # الأسطر بلا كلمات تأخذ وقت ما قبلها، والتوقيت تصاعدي دائماً
     lastv = 0.0
     for k in range(len(starts)):
