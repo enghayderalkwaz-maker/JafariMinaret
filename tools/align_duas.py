@@ -7,7 +7,7 @@
 يُتجاوز تلقائياً (رموز * بين الكلمات).
 الناتج: sync/<المعرّف>.json في إصدار sync، يقرؤه التطبيق ويستعمله بدل التقدير من وقفات القارئ.
 """
-import json, os, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
+import json, os, re, shutil, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 
 TAG = "sync"
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -44,6 +44,23 @@ def fetch(url, dest=None, tries=4):
 def lines_of(item):
     """أسطر الدعاء كما تعرضها الشاشة (TvProgram.lines): كتل النص العربي غير الفارغة"""
     return [t.strip() for typ, t in item.get("b", []) if typ in ("a", "") and t and t.strip()]
+
+
+REPEAT_WORDS = {"عشر مرات": 10, "عشرة مرات": 10, "سبع مرات": 7, "ثلاث مرات": 3, "مئة مرة": 100, "مائة مرة": 100}
+
+
+def repeats_of(item):
+    """كم مرة يُقرأ كل سطر: الأسطر بعد ملاحظة مثل «كرر … عشر مرات» حتى الملاحظة التالية"""
+    out, k = [], 1
+    for typ, t in item.get("b", []):
+        if typ == "n":
+            k = 1
+            for w, n in REPEAT_WORDS.items():
+                if w in (t or "") and ("كرر" in t or "كرّر" in t or "تكرر" in t):
+                    k = n
+        elif typ in ("a", "") and t and t.strip():
+            out.append(k if k <= 12 else 1)
+    return out
 
 
 ARABIC = set(chr(c) for c in range(0x0621, 0x064B)) | set(chr(c) for c in range(0x0671, 0x06D4))
@@ -424,6 +441,40 @@ def find_pre(em, stride, end_s, tok, log=print):
     return out
 
 
+IA_SEARCH = ("shia_islam_audio_collection_aldirajix",)   # Media.AUDIO_SOURCES في التطبيق
+
+
+def norm_key(s):
+    """مثل Media.norm في التطبيق"""
+    t = re.sub(r"\.(mp3|opus|ogg|m4a|aac|wav)$", "", s)
+    mp = {"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ة": "ه", "ى": "ي", "ی": "ي", "ئ": "ي", "ؤ": "و", "ک": "ك"}
+    out = []
+    for ch in t:
+        o = ord(ch)
+        if 0x064B <= o <= 0x065F or o in (0x0670, 0x0640):
+            continue
+        if ch.isspace() or ch in "()[]-_—–.,،":
+            continue
+        out.append(mp.get(ch, ch).lower())
+    return "".join(out)
+
+
+def title_key(t):
+    """مثل Media.titleKey في التطبيق"""
+    s = t
+    for sep in (":", "—", " - ", "–"):
+        i = s.find(sep)
+        if i > 0:
+            s = s[:i]
+    s = re.sub(r"\((ع|ص|عج|عليه السلام|عليها السلام)\)", " ", s)
+    return norm_key(s)
+
+
+def src_hash(url):
+    import hashlib
+    return hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+
+
 def norm_name(s):
     s = unicodedata.normalize("NFC", s)
     for a, b in (("ی", "ي"), ("ى", "ي"), ("ک", "ك"), ("ة", "ه"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا")):
@@ -444,6 +495,18 @@ def main():
             jobs.append({"id": a.get("id", ""), "url": a.get("url", ""), "name": a.get("name", ""), "ref": a["ref"]})
     for m in cat.get("muezzins", []):   # الأذان: معرّفه M-<المؤذن>
         jobs.append({"id": "M-" + m.get("id", ""), "url": m.get("url", ""), "name": m.get("name", ""), "ref": "A"})
+    # تسجيلات المكتبة الصوتية غير المدرجة في الفهرس: يجدها المستخدم بزر «البحث عن تسجيل صوتي» في صفحة الدعاء
+    # فيُربط بالدعاء نفسه. تُطابق لكل دعاء يطابق اسمُه اسمَ الملف (بطريقة التطبيق نفسها)، باسم u-<بصمة الرابط>-<الدعاء>
+    have = {(a.get("url"), a.get("ref")) for a in cat.get("audio", [])}
+    keys = [(title_key(it.get("t", "")), i) for i, it in duas.items() if it.get("t")]
+    for f in idx["files"]:
+        if f["src"] not in IA_SEARCH:
+            continue
+        url = "ia:" + f["src"] + "/" + f["name"]
+        nn = norm_key(f["name"])
+        for key, did in keys:
+            if len(key) >= 4 and (key in nn or (len(nn) >= 6 and nn in key)) and (url, "D:" + did) not in have:
+                jobs.append({"id": "u-" + src_hash(url) + "-" + did, "url": url, "name": f["name"], "ref": "D:" + did})
 
     if sh("gh", "release", "view", TAG, check=False).returncode != 0:
         sh("gh", "release", "create", TAG, "--title", "توقيت الأدعية مع الصوت",
@@ -511,7 +574,20 @@ def main():
             audio_np = load_audio(wav)
             em, stride = generate_emissions(model, audio_np, batch_size=4)
             r = align_adhan(em, stride, audio_np, tok) if adhan else None
-            st, end = r if r else align_lines(em, stride, lines, tok, block=len(lines) if adhan else 12)
+            reps = [1] * len(lines) if adhan else repeats_of(item)
+            if r:
+                st, end = r
+            elif any(k > 1 for k in reps) and len(reps) == len(lines):
+                # الفقرات المكررة (عشر مرات…): يُطابَق النص مكرراً كما يقرؤه القارئ، ثم يأخذ كل سطر بداية أول تكرار له
+                big, first = [], []
+                for ln, k in zip(lines, reps):
+                    first.append(len(big))
+                    big.extend([ln] * k)
+                print(f"  بالتكرار: {len(big)} سطراً للمطابقة", flush=True)
+                bst, end = align_lines(em, stride, big, tok, block=12)
+                st = [bst[i] for i in first]
+            else:
+                st, end = align_lines(em, stride, lines, tok, block=12)
             score = 0.0
             res = {"v": 1, "id": cid, "u": url, "n": len(lines),
                    "starts": [int(round(x * 1000)) for x in st], "end": int(round(end * 1000)),

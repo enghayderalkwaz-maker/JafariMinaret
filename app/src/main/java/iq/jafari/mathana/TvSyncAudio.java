@@ -139,7 +139,12 @@ final class TvSyncAudio {
     static boolean isExact(Context c, AudioItem a, String tx) {
         try {
             if (tx == null || tx.isEmpty() || a.file == null || !new File(a.file).isFile()) return false;
-            return new File(cacheFile(c, a, tx, weights(c, tx).length).getPath() + ".x").isFile();
+            File cf = cacheFile(c, a, tx, weights(c, tx).length);
+            if (new File(cf.getPath() + ".x").isFile()) return true;
+            // الأدعية والأذان والسور: ملف التوقيت الرئيسي لا يحوي إلا الدقيق (التقدير في ملف .e)،
+            // ومنها ما حُفظ في 3.0.8 قبل وجود العلامة
+            return (alignId(a, tx) != null || (tx.startsWith("Q:") && QuranTiming.supported(a)))
+                    && cf.isFile() && cf.length() > 0;
         } catch (Throwable e) {
             return false;
         }
@@ -181,6 +186,25 @@ final class TvSyncAudio {
      * (رابط المصدر نفسه) ولنفس عدد الأسطر. يُعاد طلبه بعد ٦ ساعات إن لم يوجد بعد.
      */
     static String aligned(Context c, AudioItem a, String id, int lines, File preOut) {
+        String r = alignedOne(c, a, id, lines, preOut);
+        // تسجيل نُزّل بالبحث في المكتبة الصوتية (ليس في الفهرس): ملف مطابقته باسم مشتق من رابطه
+        if (r.isEmpty() && !id.startsWith("M-") && a.src != null && !a.src.isEmpty()) r = alignedOne(c, a, "u-" + srcHash(a.src) + "-" + id, lines, preOut);
+        return r;
+    }
+
+    /** أول ١٢ حرفاً من SHA-1 لرابط التسجيل (تُحسب بالطريقة نفسها في tools/align_duas.py) */
+    static String srcHash(String src) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(src.getBytes(StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 6; i++) b.append(String.format(java.util.Locale.US, "%02x", d[i] & 0xff));
+            return b.toString();
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    private static String alignedOne(Context c, AudioItem a, String id, int lines, File preOut) {
         android.content.SharedPreferences sp = c.getSharedPreferences("tvsync", Context.MODE_PRIVATE);
         String miss = "miss_" + id;
         if (System.currentTimeMillis() - sp.getLong(miss, 0) < 6 * 3600_000L) return "";
