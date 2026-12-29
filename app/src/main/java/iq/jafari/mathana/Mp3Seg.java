@@ -78,6 +78,20 @@ final class Mp3Seg {
         return r;
     }
 
+    /** مدة ملف MP3 واحد بالثواني من عدّ إطاراته الصوتية (بلا اعتماد على المعدّل المعلن)؛ ٠ عند الفشل */
+    static double duration(byte[] b) {
+        if (b == null) return 0;
+        int n = b.length, i = 0, frames = 0;
+        double t = 0;
+        while (i < n - 4) {
+            int[] h = header(b, i, n);
+            if (h == null || (i + h[0] < n - 4 && header(b, i + h[0], n) == null && !tagV1(b, i + h[0], n))) { i++; continue; }
+            if (!tagAt(b, i + h[3], n)) { t += (double) h[1] / h[2]; frames++; }
+            i += h[0];
+        }
+        return frames > 0 ? t : 0;
+    }
+
     /** وسم ID3v1 («TAG» ١٢٨ بايت) في آخر بعض الملفات */
     private static boolean tagV1(byte[] b, int p, int n) {
         return p + 3 <= n && b[p] == 'T' && b[p + 1] == 'A' && b[p + 2] == 'G';

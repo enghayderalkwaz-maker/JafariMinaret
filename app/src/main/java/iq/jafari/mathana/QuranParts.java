@@ -136,6 +136,7 @@ final class QuranParts {
         String base = "https://everyayah.com/data/" + folder + "/";
         byte[] basmala = null;
         List<Integer> seg = new ArrayList<>();   // حجم كل مقطع بترتيب أسطر النص (البسملة سطر مستقل)
+        List<Double> dur = new ArrayList<>();    // مدة كل مقطع من عدّ إطاراته (الأدق)
         try (OutputStream os = new FileOutputStream(tmp)) {
             for (int i = 0; i < l.size(); i++) {
                 if (cancel != null && cancel[0]) throw new InterruptedException("أُلغي");
@@ -144,10 +145,12 @@ final class QuranParts {
                     if (basmala == null) basmala = stripId3(fetch(base + "001001.mp3"));
                     os.write(basmala);
                     seg.add(basmala.length);
+                    dur.add(Mp3Seg.duration(basmala));
                 }
                 byte[] ab = stripId3(fetch(base + String.format(Locale.US, "%03d%03d.mp3", s, a)));
                 os.write(ab);
                 seg.add(ab.length);
+                dur.add(Mp3Seg.duration(ab));
                 if (pr != null) pr.on(i + 1, l.size(), "");
             }
         } catch (Exception e) {
@@ -162,7 +165,7 @@ final class QuranParts {
         it.file = out.getAbsolutePath();
         it.ref = ref(folder, kind, n);
         it.durationMs = Media.probe(out);
-        exactTiming(ctx, it, folder, seg);
+        exactTiming(ctx, it, folder, seg, dur);
         synchronized (Store.class) {
             Config cc = Store.get(ctx);
             cc.library.add(it);
@@ -175,8 +178,22 @@ final class QuranParts {
      * توقيت دقيق لأسطر الجزء/الحزب على الشاشة: كل آية ملف مستقل بمعدّل ثابت (مثل 128kbps)،
      * فبداية كل آية = مجموع أحجام ما قبلها ÷ المعدّل. يُحفظ في ذاكرة التوقيت بدل التقدير من علوّ الصوت.
      */
-    static void exactTiming(Context ctx, AudioItem it, String folder, List<Integer> seg) {
+    static void exactTiming(Context ctx, AudioItem it, String folder, List<Integer> seg, List<Double> dur) {
         try {
+            String tx0 = TvProgram.textKey(it.ref, false);
+            // الأدق دائماً: مدة كل آية من عدّ إطارات ملفها نفسه، فبداية كل آية = مجموع مدد ما قبلها
+            boolean ok = dur != null && dur.size() == seg.size() && !tx0.isEmpty()
+                    && TvSyncAudio.weights(ctx, tx0).length == seg.size();
+            for (int i = 0; ok && i < dur.size(); i++) if (dur.get(i) <= 0) ok = false;
+            if (ok) {
+                TvSync.Result r = new TvSync.Result();
+                r.starts = new double[seg.size()];
+                double t = 0;
+                for (int i = 0; i < seg.size(); i++) { r.starts[i] = t; t += dur.get(i); }
+                r.end = t;
+                TvSyncAudio.store(ctx, it, tx0, seg.size(), TvSync.encode(r));
+                return;
+            }
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)kbps").matcher(folder);
             if (!m.find()) return;
             double bytesPerSec = Integer.parseInt(m.group(1)) * 1000 / 8.0;

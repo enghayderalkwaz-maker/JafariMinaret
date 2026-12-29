@@ -27,7 +27,7 @@ final class TvSyncAudio {
 
     private static File cacheFile(Context c, AudioItem a, String tx, int n) {
         File f = new File(a.file);
-        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v3" : tx.startsWith("D:") ? "|v4" : "A".equals(tx) ? "|v6" : tx.startsWith("Q:") ? "|v5" : "|v1");   // v6: الأذان بمطابقة الأنفاس   // v5: السور بتوقيت mp3quran الدقيق   // v4: الأدعية والأذان بالمطابقة الآلية (والتقدير في ملف منفصل)   // v2: الأجزاء بالتوقيت الدقيق
+        String key = a.file + "|" + f.length() + "|" + f.lastModified() + "|" + tx + "|" + n + (tx.startsWith("J:") || tx.startsWith("H:") ? "|v2" : tx.startsWith("D:") ? "|v4" : "A".equals(tx) ? "|v6" : tx.startsWith("Q:") ? "|v5" : "|v1");   // v6: الأذان بمطابقة الأنفاس   // v5: السور بتوقيت mp3quran الدقيق   // v4: الأدعية والأذان بالمطابقة الآلية (والتقدير في ملف منفصل)   // v2: الأجزاء بالتوقيت الدقيق
         return new File(dir(c), Integer.toHexString(key.hashCode()) + Integer.toHexString(key.length()) + ".txt");
     }
 
