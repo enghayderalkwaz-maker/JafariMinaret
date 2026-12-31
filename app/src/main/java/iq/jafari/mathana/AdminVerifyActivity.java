@@ -17,7 +17,7 @@ import java.util.List;
  */
 public class AdminVerifyActivity extends BaseScreen {
 
-    static final class R { String code, name, phone, admin, rq, st, byn; long t; }
+    static final class R { String code, name, phone, admin, rq, st, byn, manager = "", address = ""; long t; }
 
     private volatile List<R> list;
     private volatile String err, myN = "", myName = "";
@@ -57,7 +57,8 @@ public class AdminVerifyActivity extends BaseScreen {
         for (R r : list) if (Verify.PEND.equals(r.st)) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.text(this, "🕌 " + r.name + " (" + r.code + ")", 15, true, Ui.INK));
-            c.addView(Ui.text(this, "رقم المسؤول: " + r.phone + "\nرمز الطلب: " + r.rq + " — أُرسل إلى: " + r.admin, 13, false, Ui.MUTED));
+            c.addView(Ui.text(this, "المسؤول: " + (r.manager.isEmpty() ? "—" : r.manager) + "\nالعنوان: " + (r.address.isEmpty() ? "—" : r.address)
+                    + "\nرقم المسؤول: " + r.phone + "\nرمز الطلب: " + r.rq + " — أُرسل إلى: " + r.admin, 13, false, Ui.MUTED));
             c.addView(Ui.text(this, "قارن رقم المرسل في الواتساب ورمز الطلب بما هنا قبل التأكيد.", 12, false, Ui.MUTED));
             LinearLayout row = Ui.hbox(this);
             row.addView(Ui.primary(this, "✓ تأكيد", v -> decide(r, true)), Ui.weight(1));
@@ -135,6 +136,9 @@ public class AdminVerifyActivity extends BaseScreen {
                 myName = mine.optString("name");
                 JSONObject v = json(MosqueNews.http("GET", db + "/verify.json?auth=" + tok, null));
                 JSONObject ms = v.length() == 0 ? new JSONObject() : json(MosqueNews.http("GET", db + "/mosques.json?auth=" + tok, null));
+                JSONObject mi;
+                try { mi = v.length() == 0 ? new JSONObject() : json(MosqueNews.http("GET", db + "/minfo.json?auth=" + tok, null)); }
+                catch (Exception e) { mi = new JSONObject(); }   // قبل نشر قواعد /minfo
                 List<R> l = new ArrayList<>();
                 for (Iterator<String> it = v.keys(); it.hasNext(); ) {
                     String k = it.next();
@@ -145,6 +149,8 @@ public class AdminVerifyActivity extends BaseScreen {
                     JSONObject m = ms.optJSONObject(k);
                     r.name = m == null ? "(جامع محذوف)" : m.optString("name", "—");
                     r.phone = x.optString("p");
+                    JSONObject inf = mi.optJSONObject(k);
+                    if (inf != null) { r.manager = inf.optString("n"); r.address = inf.optString("a"); }
                     r.admin = x.optString("a");
                     r.rq = x.optString("rq");
                     r.st = x.optString("st");

@@ -69,7 +69,7 @@ public class VerifyActivity extends BaseScreen {
             typed = e.getText().toString();
             String ph = Verify.normalize(typed);
             if (ph == null) { Ui.info(this, "رقم الهاتف", "الرقم غير صحيح. اكتبه بالصيغة 07701234567 أو بالرمز الدولي مثل +9647701234567."); return; }
-            send(ph);
+            MosqueInfo.ensure(this, () -> send(ph));   // لا يُرسل الطلب قبل اكتمال بيانات الجامع
         }));
     }
 

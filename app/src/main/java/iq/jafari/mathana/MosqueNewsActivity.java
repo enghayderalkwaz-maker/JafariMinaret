@@ -271,6 +271,19 @@ public class MosqueNewsActivity extends BaseScreen {
             }));
         }
         mine.addView(keyBox);
+        // بيانات الجامع الخاصة (المسؤول والعنوان): تظهر للمشرفين فقط، وإلزامية قبل النشر والتوثيق
+        if (!MosqueInfo.cachedOk(this, code)) {
+            mine.addView(Ui.text(this, "⚠ أكمل بيانات الجامع: اسم المسؤول والعنوان (لا يراها إلا المشرفون).", 13, true, Ui.RED));
+            mine.addView(Ui.button(this, "إكمال بيانات الجامع", v -> MosqueInfo.ensure(this, this::refresh)));
+        } else {
+            mine.addView(Ui.button(this, "تعديل بيانات الجامع (المسؤول والعنوان)", v -> {
+                Context app = getApplicationContext();
+                new Thread(() -> {
+                    MosqueInfo.Info i = MosqueInfo.fetch(app, code, null);
+                    runOnUiThread(() -> { if (!isFinishing()) MosqueInfo.form(this, code, i, null); });
+                }).start();
+            }));
+        }
         LinearLayout list = Ui.vbox(this);
         mine.addView(list);
         Context app = getApplicationContext();
@@ -293,15 +306,38 @@ public class MosqueNewsActivity extends BaseScreen {
 
     private void askRegister() {
         String def = MosqueTvActivity.mosqueName(this);
-        Ui.input(this, "اسم الجامع", def, false, n -> {
-            String name = GlobalKhatmaActivity.clean(n, 60);
-            if (name.length() < 2) return;
+        LinearLayout form = Ui.vbox(this);
+        int p = Ui.dp(this, 20);
+        form.setPadding(p, Ui.dp(this, 8), p, 0);
+        EditText en = MosqueInfo.field(this, "اسم الجامع", def);
+        EditText ea = MosqueInfo.field(this, "عنوان الجامع (المحافظة، المدينة، المنطقة)", "");
+        EditText em = MosqueInfo.field(this, "اسم مسؤول الجامع الكامل", "");
+        form.addView(en);
+        form.addView(ea);
+        form.addView(em);
+        form.addView(Ui.text(this, "🔒 العنوان واسم المسؤول إلزاميان. هذه البيانات لا يطّلع عليها أحد غير مشرفي التطبيق، فلا تظهر للمصلّين ولا على الشاشة، وهي لإثبات معلومات التسجيل فقط.", 12, false, Ui.MUTED));
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("تسجيل الجامع").setView(form)
+                .setPositiveButton("تسجيل", null).setNegativeButton("إلغاء", null).create();
+        dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = GlobalKhatmaActivity.clean(en.getText().toString(), 60);
+            String adr = MosqueInfo.clean(ea.getText().toString(), 120), mgr = MosqueInfo.clean(em.getText().toString(), 60);
+            if (name.length() < 2) { Ui.info(this, "تسجيل الجامع", "اكتب اسم الجامع."); return; }
+            String bad = MosqueInfo.check(mgr, adr);
+            if (bad != null) { Ui.info(this, "تسجيل الجامع", bad); return; }
+            dlg.dismiss();
+            register(name, adr, mgr);
+        }));
+        dlg.show();
+    }
+
+    private void register(String name, String adr, String mgr) {
+        {
             String city = GlobalKhatmaActivity.clean(Store.get(this).city, 40);
             Context app = getApplicationContext();
             AlertDialog wait = new AlertDialog.Builder(this).setMessage("جارٍ التسجيل…").setCancelable(false).show();
             new Thread(() -> {
                 String code = null, err = null;
-                try { code = MosqueNews.register(app, name, city); }
+                try { code = MosqueNews.register(app, name, city); MosqueInfo.save(app, code, mgr, adr); }
                 catch (Exception e) { err = "noconfig".equals(e.getMessage()) ? "الخدمة غير مهيأة بعد." : "تعذّر التسجيل. تحقق من الإنترنت وحاول مرة أخرى."; }
                 String fc = code, fe = err;
                 runOnUiThread(() -> {
@@ -318,7 +354,7 @@ public class MosqueNewsActivity extends BaseScreen {
                     }
                 });
             }).start();
-        });
+        }
     }
 
     private void askRecover() {

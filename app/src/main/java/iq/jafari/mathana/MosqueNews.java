@@ -39,7 +39,7 @@ public class MosqueNews extends JobService {
 
     static SharedPreferences sp(Context c) { return c.getSharedPreferences("mnews", Context.MODE_PRIVATE); }
 
-    private static String db(Context c) { Counter.refreshConfig(c); return Counter.db(c); }
+    static String db(Context c) { Counter.refreshConfig(c); return Counter.db(c); }
 
     // ================================================================ الشبكة
     static final class Resp { int code; String body = ""; }

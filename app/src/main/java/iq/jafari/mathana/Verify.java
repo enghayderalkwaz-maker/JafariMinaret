@@ -115,6 +115,10 @@ final class Verify {
      * قبل الإعلانات ومشاركة السباق: إن لم يكن رقم المسؤول موثّقاً تظهر رسالة تدعوه للتوثيق.
      */
     static void gate(Activity a, Runnable proceed) {
+        MosqueInfo.ensure(a, () -> gate2(a, proceed));   // بيانات الجامع (المسؤول والعنوان) أولاً
+    }
+
+    private static void gate2(Activity a, Runnable proceed) {
         String code = MosqueNews.myCode(a);
         if (code.isEmpty() || OK.equals(cached(a, code))) { proceed.run(); return; }
         Context app = a.getApplicationContext();

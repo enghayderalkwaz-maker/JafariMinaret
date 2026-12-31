@@ -18,10 +18,10 @@ import java.util.List;
  */
 public class AdminMosquesActivity extends BaseScreen {
 
-    static final class M { String code, name, city; long t; boolean race; }
+    static final class M { String code, name, city, manager = "", address = ""; long t; boolean race; }
 
     /** كل ما يُحفظ تحت رقم الجامع في القاعدة؛ /mosques آخرها */
-    static final String[] PATHS = {"/ann/", "/annr/", "/mk/", "/race/", "/tv/", "/tvlive/", "/tvon/", "/mkeys/", "/mclaim/", "/verify/", "/mosques/"};
+    static final String[] PATHS = {"/ann/", "/annr/", "/mk/", "/race/", "/tv/", "/tvlive/", "/tvon/", "/mkeys/", "/mclaim/", "/verify/", "/minfo/", "/mosques/"};
 
     private volatile List<M> all;
     private volatile String err;
@@ -69,12 +69,13 @@ public class AdminMosquesActivity extends BaseScreen {
         String q = Ui.norm(query.trim());
         int shown = 0;
         for (M m : all) {
-            if (!q.isEmpty() && !Ui.norm(m.name).contains(q) && !Ui.norm(m.city).contains(q) && !m.code.contains(q)) continue;
+            if (!q.isEmpty() && !Ui.norm(m.name).contains(q) && !Ui.norm(m.city).contains(q) && !m.code.contains(q)
+                    && !Ui.norm(m.manager).contains(q) && !Ui.norm(m.address).contains(q)) continue;
             if (++shown > 300) {
                 list.addView(Ui.text(this, "تظهر أول ٣٠٠ نتيجة — اكتب في البحث لتضييقها.", 13, false, Ui.MUTED));
                 break;
             }
-            String sub = (m.city.isEmpty() ? "بلا مدينة" : m.city) + " · رقم " + m.code
+            String sub = (!m.address.isEmpty() ? m.address : m.city.isEmpty() ? "بلا عنوان" : m.city) + " · رقم " + m.code
                     + (m.t > 0 ? " · سُجّل " + date(m.t) : "") + (m.race ? " · 🏆 مشارك في السباق" : "");
             list.addView(HomeUi.listRow(this, "dome", Ui.GREEN, m.name, sub, HomeUi.icon(this, "chev", Ui.MUTED, 18), v -> details(m)));
         }
@@ -88,7 +89,9 @@ public class AdminMosquesActivity extends BaseScreen {
 
     private void details(M m) {
         String msg = "الاسم: " + m.name
-                + "\nالمدينة: " + (m.city.isEmpty() ? "—" : m.city)
+                + "\nمسؤول الجامع: " + (m.manager.isEmpty() ? "— (لم يُكمل البيانات)" : m.manager)
+                + "\nالعنوان: " + (m.address.isEmpty() ? "—" : m.address)
+                + "\nمدينة الهاتف: " + (m.city.isEmpty() ? "—" : m.city)
                 + "\nالرقم: " + m.code
                 + (m.t > 0 ? "\nتاريخ التسجيل: " + date(m.t) : "")
                 + "\nسباق الخير: " + (m.race ? "مشارك" : "غير مشارك");
@@ -150,6 +153,18 @@ public class AdminMosquesActivity extends BaseScreen {
                         l.add(m);
                     }
                 }
+                // البيانات الخاصة (المسؤول والعنوان): للمشرفين فقط
+                try {
+                    MosqueNews.Resp ri = MosqueNews.http("GET", Counter.db(this) + "/minfo.json?auth=" + Admin.token(this), null);
+                    String bi = ri.body == null ? "" : ri.body.trim();
+                    if (ri.code == 200 && !bi.isEmpty() && !"null".equals(bi)) {
+                        JSONObject oi = new JSONObject(bi);
+                        for (M m : l) {
+                            JSONObject x = oi.optJSONObject(m.code);
+                            if (x != null) { m.manager = x.optString("n"); m.address = x.optString("a"); }
+                        }
+                    }
+                } catch (Exception ignored) { }
                 l.sort((a, b) -> Long.compare(b.t, a.t));   // الأحدث أولاً
                 all = l;
             } catch (Exception e) {
